@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--mcp` serves the Model Context Protocol on standard input and output,
+  so an MCP client can convert sample lines, see how each was read, test a
+  pattern file, and look up bundled mappings and CEF fields while you
+  develop a mapping or a pattern. It opens no file named by the client and
+  no network connection. No extra package is needed.
 - Cisco ASA, FTD and IOS traffic messages carry `act`, `proto`, `src`,
   `spt`, `dst`, `dpt`, `duser`, the interfaces, the access list (`cs2`),
   the NAT addresses and the connection number (`externalId`), taken from

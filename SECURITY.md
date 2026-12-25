@@ -70,6 +70,13 @@ scope and very welcome.
   syslog2cef validates pattern files at load but does not analyze regex
   complexity.
 
+- **`--mcp`** answers requests from the MCP client that started it, on
+  standard input and output. Its tools convert text and return the result:
+  they accept bundled mapping names or mapping objects, never paths, and
+  open no network connection. A regular expression the client supplies runs
+  in the server process, so a badly written one can stall that session.
+  Converted log text is returned to the client and stays untrusted there.
+
 ### Output / forwarding surfaces
 
 - **`--send udp://` / `tcp://` / `kafka://`** forward converted CEF to a

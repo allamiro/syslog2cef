@@ -654,6 +654,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--strict", action="store_true", help="Like --validate, but exit with an error on type/length violations")
     parser.add_argument("--explain", action="store_true", help="Instead of bare CEF, print one block per input line showing the parser, matching patterns, mapping, extracted fields and the CEF record (not with --send, --output or --multiprocess)")
     parser.add_argument("--stats", action="store_true", help="When input ends (or on interrupt), print to stderr how many lines each parser and msg pattern matched, plus samples of unmatched lines (not with --multiprocess)")
+    parser.add_argument("--mcp", action="store_true", help="Serve the Model Context Protocol on stdin/stdout, so an MCP client can convert sample lines, test patterns and look up CEF fields; may be combined with --patterns only")
     parser.add_argument("--log-level", default="WARNING", help="Logging level")
     parser.add_argument(
         "--version",
@@ -685,6 +686,15 @@ def _main(argv: Optional[list[str]] = None) -> int:
     if args.stats and args.multiprocess:
         parser.error("--stats cannot be combined with --multiprocess")
 
+    if args.mcp:
+        # stdout carries protocol messages and stdin requests, so every
+        # option that reads, writes or changes conversion is meaningless.
+        allowed = {"mcp", "patterns", "log_level"}
+        for name, value in vars(args).items():
+            if name not in allowed and value != parser.get_default(name) and value != []:
+                option = "PATHS" if name == "paths" else "--" + name.replace("_", "-")
+                parser.error(f"--mcp cannot be combined with {option}")
+
     if args.output:
         try:
             template_has_codes(str(args.output))
@@ -699,6 +709,11 @@ def _main(argv: Optional[list[str]] = None) -> int:
                 load_patterns(pattern_file)
             except PatternFileError as exc:
                 parser.error(str(exc))
+
+    if args.mcp:
+        from .mcp_server import serve
+
+        return serve()
 
     if args.check_patterns:
         if not args.patterns:

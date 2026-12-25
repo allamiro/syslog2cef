@@ -18,8 +18,8 @@ remote SIEM, or a Kafka topic.
 Ten input formats are detected automatically: RFC3164 (BSD, with or
 without a year in the timestamp), RFC5424 (including structured data),
 rsyslog JSON and file formats, systemd journal exports (JSON, short,
-and ISO), native Cisco console output (sequence numbers and clock-state
-markers), ISO-timestamp syslog with PRI, and key=value streams
+and ISO), native Cisco output (IOS, NX-OS, ASA; with or without
+sequence numbers, origin-id and timestamp), ISO-timestamp syslog with PRI, and key=value streams
 (Fortinet FortiGate, Sophos XG). Lines matching none of these are
 analyzed adaptively: a timestamp shape and host candidate are located
 and a pattern for the layout is synthesized and cached. With
@@ -232,6 +232,17 @@ and
 cannot be combined with
 .BR \-\-multiprocess .
 .SS General
+.TP
+.B \-\-mcp
+Serve the Model Context Protocol on standard input and output until
+input closes, so an MCP client can convert sample lines, see how each
+was read, test a pattern file, and look up bundled mappings and CEF
+fields. The tools open no file named by the client and no network
+connection. Combines with
+.B \-\-patterns
+and
+.B \-\-log\-level
+only.
 .TP
 .BI \-\-log\-level " LEVEL"
 Python logging level (default

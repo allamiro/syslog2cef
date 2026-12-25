@@ -111,6 +111,7 @@ _PAIR_KEYS = ("src", "spt", "dst", "dpt", "proto", "act", "suser", "duser")
 
 def _from_program(program: str, msg: str) -> Dict[str, Optional[str]]:
     if program.startswith("sshd"):
+        msg = msg.rstrip()
         for pattern in _SSHD:
             match = pattern.match(msg)
             if match:

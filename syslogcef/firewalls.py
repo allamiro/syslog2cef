@@ -95,6 +95,8 @@ _SRX_KEYS: Mapping[str, Any] = _DEVICES["juniper_srx"]["fields"]
 _SRX_ACTIONS: List[List[str]] = _DEVICES["juniper_srx"]["actions"]
 
 
+# The other programs name the platform too: "junos@2636.1.1.1.2.40".
+_JUNOS_ID_RE = re.compile(r"junos@\d{1,10}\.\d")
 _SRX_BARE_RE = re.compile(r'[\[ ]([a-z][a-z0-9-]{1,63})="([^"]*)"')
 
 
@@ -102,6 +104,12 @@ def _read_srx(msgid: str, sd: Mapping[str, Any]) -> Fields:
     # Flattened as "junos@2636.1.1.1.2.40.source-address".
     fields = pick({key.rpartition(".")[2]: value for key, value in sd.items() if key.startswith("junos@")}, _SRX_KEYS)
     fields.update(event_code=msgid, event_name=msgid)
+    if msgid.startswith("KMD_PM_SA_"):
+        # A tunnel; its first argument is the direction of the traffic.
+        ends = {key.rpartition(".")[2]: str(value) for key, value in sd.items()}
+        near, far = ends.get("local-address"), ends.get("remote-address")
+        if ends.get("argument1") in ("inbound", "outbound"):
+            fields["src"], fields["dst"] = (near, far) if ends["argument1"] == "outbound" else (far, near)
     if "act" not in fields:
         fields["act"] = next((act for part, act in _SRX_ACTIONS if part in msgid), None)
     _drop_untranslated(fields)
@@ -254,7 +262,7 @@ def read(app: Optional[str], msgid: Optional[str], sd: Mapping[str, Any], msg: s
         vendor, fields = "checkpoint", _checkpoint_fields({key.rpartition(".")[2]: str(value) for key, value in sd.items()})
     elif msg.startswith("time=") and _CP_PIPES_RE.match(msg):
         vendor, fields = "checkpoint", _read_checkpoint_pipes(msg)
-    elif msgid and app and app.startswith("RT_") and any(key.startswith("junos@") for key in sd):
+    elif msgid and app and any(key.startswith("junos@") and (app.startswith("RT_") or _JUNOS_ID_RE.match(key)) for key in sd):
         vendor, fields = "juniper_srx", _read_srx(msgid, sd)
     elif msgid and app and app.startswith("RT_") and msg.startswith(('[source-address="', '[reason="')):
         # Some releases leave the ID of the structured data out.
@@ -263,6 +271,9 @@ def read(app: Optional[str], msgid: Optional[str], sd: Mapping[str, Any], msg: s
     elif (app or "").startswith(("RT_FLOW", "RT_IDS")) or msg.startswith(("RT_FLOW", "RT_IDS")):
         vendor, fields = "juniper_srx", _read_srx_text(msg)
     else:
+        if app is None and msg.startswith("- "):
+            # Where the program name would stand.
+            msg = msg[2:]
         match = _PAN_RE.match(msg)
         vendor, fields = "palo_alto", _read_pan(msg, match) if match else None
     return None if fields is None else (vendor, tidy(fields))

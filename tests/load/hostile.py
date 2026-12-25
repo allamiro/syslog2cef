@@ -19,6 +19,7 @@ HOSTILE = {
     "deep JSON": b"[" * 30000,
     "long number": b'{"priority":' + b"9" * 30000 + b"}",
     "odd priority": b'{"priority":{"a":1},"message":"m"}',
+    "many separators": b"<13>2026-12-24 10:11:12 host" + b"," * 60000,
     "empty": b"",
 }
 
@@ -31,8 +32,8 @@ def main() -> int:
     sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sender.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
 
-    def comes_through(marker: str) -> bool:
-        end = time.monotonic() + 20
+    def comes_through(marker: str, seconds: float = 10) -> bool:
+        end = time.monotonic() + seconds
         while time.monotonic() < end:
             try:
                 sender.sendto(f"<13>Dec 24 10:11:12 h1 app: {marker}".encode(), ("127.0.0.1", listen))
@@ -43,11 +44,14 @@ def main() -> int:
                 continue
         return False
 
-    if not comes_through("marker-start"):
+    if not comes_through("marker-start", 30):
         print("the receiver does not answer")
         return 1
     for number, (name, message) in enumerate(HOSTILE.items()):
-        sender.sendto(message, ("127.0.0.1", listen))
+        # More than once, so that a message that takes seconds is noticed too.
+        for _ in range(3):
+            sender.sendto(message, ("127.0.0.1", listen))
+            time.sleep(0.05)
         alive = comes_through(f"marker-{number}-")
         print(f"{'ok' if alive else 'STOPPED':8}{name}")
         if not alive:

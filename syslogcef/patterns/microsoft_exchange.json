@@ -1,0 +1,39 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_exchange_proxy",
+      "description": "Microsoft Exchange HttpProxy logs.",
+      "match": "msg",
+      "contains": [
+        "Z,",
+        ",15,"
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z,[0-9a-f-]{36},15,\\d{1,2},\\d{1,5},\\d{1,4},",
+      "format": "csv",
+      "fields": {
+        "app_name": 8,
+        "dhost": 9,
+        "request": 10,
+        "duser": 14,
+        "requestClientApplication": 17,
+        "src": 18,
+        "outcome": 20,
+        "requestMethod": 23
+      },
+      "vendor": "Microsoft",
+      "product": "Exchange",
+      "examples": [
+        {
+          "line": "2026-12-24T10:11:12.957Z,3422ea93-768f-4cd4-8b0c-578038deb0b2,15,1,2507,35,,Mapi,mail.example.com,/mapi/emsmdb/,,Negotiate,true,EXAMPLE\\alice,example.com,,Microsoft Office/16.0,192.0.2.14,EX1,200,200,,POST,Proxy",
+          "expect": {
+            "src": "192.0.2.14",
+            "duser": "EXAMPLE\\alice",
+            "outcome": 200,
+            "requestMethod": "POST",
+            "dhost": "mail.example.com"
+          }
+        }
+      ]
+    }
+  ]
+}

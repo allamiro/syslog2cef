@@ -35,6 +35,38 @@
           }
         }
       ]
+    },
+    {
+      "name": "nozomi_variable",
+      "description": "Nozomi Networks variables: who read or wrote the value of a controller last.",
+      "match": "msg",
+      "contains": [
+        "\"last_client\"",
+        "\"var_key\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"last_client\" ?:)(?=.{0,20000}\"var_key\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "last_client",
+        "dst": "host",
+        "dhost": "host_label",
+        "app_name": "protocol",
+        "event_name": "name",
+        "externalId": "id"
+      },
+      "vendor": "Nozomi Networks",
+      "product": "Guardian",
+      "examples": [
+        {
+          "line": "{\"id\":\"e77d717d\",\"host\":\"192.0.2.10\",\"name\":\"ioa-2-206\",\"type\":\"analog\",\"var_key\":\"192.0.2.10/1/ioa-2-206\",\"protocol\":\"iec104\",\"host_label\":\"plc1\",\"last_client\":\"198.51.100.12\"}",
+          "expect": {
+            "src": "198.51.100.12",
+            "dst": "192.0.2.10",
+            "dhost": "plc1",
+            "app_name": "iec104"
+          }
+        }
+      ]
     }
   ]
 }

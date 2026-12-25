@@ -1,0 +1,39 @@
+{
+  "patterns": [
+    {
+      "name": "wiz_defend",
+      "description": "Wiz Defend detections.",
+      "match": "msg",
+      "contains": [
+        "\"triggeringEvents\"",
+        "\"cloudAccounts\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"triggeringEvents\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "triggeringEvents.nodes.0.actorIP",
+        "suser": "primaryActor.email",
+        "dhost": "primaryResource.name",
+        "event_code": "type",
+        "event_name": [
+          "title",
+          "ruleName",
+          "type"
+        ],
+        "externalId": "id"
+      },
+      "vendor": "Wiz",
+      "product": "Defend",
+      "examples": [
+        {
+          "line": "{\"type\":\"GENERATED_THREAT\",\"cloudAccounts\":[],\"id\":\"1456bbb9\",\"primaryResource\":{\"name\":\"srv1\"},\"triggeringEvents\":{\"nodes\":[{\"actorIP\":\"192.0.2.13\"}]}}",
+          "expect": {
+            "src": "192.0.2.13",
+            "dhost": "srv1",
+            "event_code": "GENERATED_THREAT"
+          }
+        }
+      ]
+    }
+  ]
+}

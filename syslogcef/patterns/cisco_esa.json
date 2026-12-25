@@ -1,0 +1,37 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_esa_gui",
+      "description": "Cisco Secure Email Gateway (ESA), log of the web interface.",
+      "match": "msg",
+      "contains": [
+        "rror ",
+        "- "
+      ],
+      "regex": "^(?:SSL error with client|Error in https connection from host) (?P<src>[0-9A-Fa-f:.]{2,45}?)(?::| port )(?P<spt>\\d{1,5}) - ",
+      "vendor": "Cisco",
+      "product": "Secure Email Gateway",
+      "examples": [
+        {
+          "line": "<166>Dec 24 10:11:12 gui_logs: Info: Error in https connection from host 192.0.2.4 port 50123 - [Errno 54] Connection reset by peer",
+          "expect": {
+            "src": "192.0.2.4",
+            "spt": 50123
+          }
+        },
+        {
+          "line": "<166>Dec 24 10:11:12 gui_logs: Warning: SSL error with client 192.0.2.4:50123 - (336151574, 'error:14094416:SSL routines:ssl3_read_bytes:sslv3 alert certificate unknown')",
+          "expect": {
+            "src": "192.0.2.4",
+            "spt": 50123
+          }
+        }
+      ],
+      "app": [
+        "Info",
+        "Warning",
+        "Critical"
+      ]
+    }
+  ]
+}

@@ -71,8 +71,8 @@ _LATE_YEAR = r"(?:\s+(?P<late_year>20\d\d)(?=\s))?"
 
 # A program name in the journal, which may hold spaces ("Oracle Audit").
 # Not one: text with a "=", or a date or address that starts the message.
-_NO_TAG = r"(?!\d{1,4}[-/.]\d|\d,\d|1 \d{4}-|[\s%{])"
-_TAG = rf"{_NO_TAG}[^:\[=]+"
+_NO_TAG = r"(?!\d{1,4}[-/.]\d|(?:- )?\d,\d|1 \d{4}-|[\s%{])"
+_TAG = rf"{_NO_TAG}[^:\[=%]+"
 
 _LEVELS = "emerg|panic|alert|crit|err|error|warning|warn|notice|info|debug"
 _FACILITIES = "kern|user|mail|daemon|auth|syslog|lpr|news|uucp|cron|authpriv|ftp|local[0-7]"

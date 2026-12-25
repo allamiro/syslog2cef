@@ -545,7 +545,7 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 
 | `format` | What `fields` holds | Options, in the object form |
 |---|---|---|
-| `"json"` | a key, or a path: `client.ip`, `peers.0.ip` | |
+| `"json"` | a key, or a path: `client.ip`, `peers.0.ip`; the last key may hold dots itself: `output_fields.fd.name` | |
 | `"kv"` | a key of the `key=value` pairs | `pair_separator` (default: white space), `value_separator` (default `=`) |
 | `"csv"` | a column number, counted from 1, or a name from `columns` | `delimiter` (default `,`), `columns` |
 
@@ -567,6 +567,11 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 - `regex` is optional here. When present it must match too, and its groups
   win over `fields`. Use it to tell a format apart from others: a pattern
   with neither `app`, `contains` nor `regex` reads every JSON message.
+- In a JSON file that ships with syslogcef, the names in `contains` and `regex`
+  must stand at the top level of the record, or in an object that one of its
+  `fields` is read from. So the query of a web request that another program logs
+  does not make its record look like one of this product. Your own files match
+  the names anywhere.
 - Text before a JSON record, as in `door event 7: {"client": ...}`, is what
   `regex` is for: `^door event \\d+: ` matches it, and the record is read from
   where the match ends. A single word such as `door: ` is the program name of

@@ -389,6 +389,22 @@
       "layouts": [
         "Configured from \\S{1,64} by (?P<user>\\S{1,256}) on (?P<src>[0-9A-Fa-f:.]{2,45})@\\S{1,64}\\s*$"
       ]
+    },
+    {
+      "messages": [
+        "CAPWAPAC_SMGR_TRACE_MESSAGE-AP_JOIN_DISJOIN"
+      ],
+      "layouts": [
+        "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?\\w{1,32}: AP Event: AP Name: \\S{1,64} Mac: \\S{1,17} Session-IP: (?P<src>[0-9A-Fa-f:.]{2,45})\\[(?P<spt>\\d{1,5})\\] (?P<dst>[0-9A-Fa-f:.]{2,45})\\[(?P<dpt>\\d{1,5})\\] "
+      ]
+    },
+    {
+      "messages": [
+        "LOADBALANCE_TRACE_MESSAGE-LB_LOG_MSG"
+      ],
+      "layouts": [
+        "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?\\w{1,32}: Loadbalancer Log : AP \\( (?P<src>[0-9A-Fa-f:.]{2,45}) \\) : "
+      ]
     }
   ],
   "any_firewall_message": [

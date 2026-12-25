@@ -10,14 +10,13 @@ consumer-scope keys in producer output warn without failing.
 
 from __future__ import annotations
 
-import ipaddress
 import re
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
 from .dictionary import cef_keys, consumer_keys
-from .utils import month_abbr_to_int
+from .utils import ip_version, month_abbr_to_int
 
 # type tags: str (with max length), int, long, float, port, ip (v4/v6),
 # ipv6, mac, ts (MMM dd yyyy HH:mm:ss or epoch milliseconds)
@@ -56,11 +55,8 @@ class Finding:
 
 
 def _is_ip(value: str, version: int | None = None) -> bool:
-    try:
-        addr = ipaddress.ip_address(value)
-    except ValueError:
-        return False
-    return version is None or addr.version == version
+    found = ip_version(value)
+    return found != 0 and (version is None or found == version)
 
 
 def value_problem(key: str, value: str) -> str | None:

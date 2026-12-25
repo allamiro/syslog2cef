@@ -1,0 +1,60 @@
+{
+  "patterns": [
+    {
+      "name": "symantec_endpoint_security",
+      "description": "Symantec Endpoint Security (cloud) events in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"feature_uid\"",
+        "\"product_uid\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"product_uid\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "connection.src_ip",
+          "sender_ip",
+          "device_ip"
+        ],
+        "spt": "connection.src_port",
+        "dst": "connection.dst_ip",
+        "dpt": "connection.dst_port",
+        "shost": "device_name",
+        "suser": "user_name",
+        "event_code": "type_id",
+        "event_name": [
+          "message",
+          "type"
+        ],
+        "fname": [
+          "file.name",
+          "actor.file.name"
+        ],
+        "reason": "reason"
+      },
+      "vendor": "Symantec",
+      "product": "Endpoint Security",
+      "examples": [
+        {
+          "line": "{\"type\":\"HOST_PROCESS_DETECTION\",\"type_id\":8027,\"category_id\":1,\"product_name\":\"Symantec Endpoint Security\",\"product_uid\":\"31B0C880-0229-49E8-94C5-48D56B1BD7B9\",\"feature_uid\":\"4F6F1B7E\",\"device_name\":\"PC1\",\"device_ip\":\"192.0.2.17\",\"user_name\":\"alice\",\"message\":\"A process was blocked\"}",
+          "expect": {
+            "src": "192.0.2.17",
+            "shost": "PC1",
+            "suser": "alice",
+            "event_code": 8027,
+            "event_name": "A process was blocked"
+          }
+        },
+        {
+          "line": "{\"type\":\"NETWORK\",\"type_id\":8007,\"product_uid\":\"31B0C880-0229-49E8-94C5-48D56B1BD7B9\",\"feature_uid\":\"4F6F1B7E\",\"device_name\":\"PC1\",\"device_ip\":\"192.0.2.17\",\"connection\":{\"src_ip\":\"192.0.2.33\",\"src_port\":50123,\"dst_ip\":\"198.51.100.32\",\"dst_port\":443}}",
+          "expect": {
+            "src": "192.0.2.33",
+            "spt": 50123,
+            "dst": "198.51.100.32",
+            "dpt": 443
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- The products in the first item under Added change vendor, product and event
+  class ID, as in 0.9.1. SIEM rules that find them as `Linux|Syslog` must use
+  the new names. For Falco and Symantec Endpoint Security (cloud) the user is
+  in `suser`, not `duser`.
+
 ### Security
 
 - One long line can no longer keep the program busy. In a line of unknown
@@ -30,6 +37,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The client is read from access log lines without a status, and from those
   with a URL of more than 4,096 characters.
+- A JSON record is no longer taken for one of another product, and its source
+  left out, because of names in an object that this product does not have, such
+  as the query of a web request. This concerned Cortex XDR, CrowdStrike, Menlo
+  Security and Nozomi Networks, for example.
+- `dvcpid` of an event read by a pattern file that ships with syslogcef is the
+  process ID of the header, never a `pid=` in a URL.
+
+### Added
+
+- More formats that are recognized now: Aruba CX switches, Azure network
+  security group flow logs, Cisco Secure Email Gateway (web interface),
+  Cloudflare Logpush (network analytics and device monitoring), Cortex XDR
+  agent events, Exchange HttpProxy, Falco, Kubernetes audit events from Azure,
+  Nozomi Networks variables, PingFederate, SentinelOne alerts, Sublime
+  Security, Symantec Endpoint Security (cloud), Trellix ePO in the cloud and
+  with the names of its database, version 3 of the AWS VPC flow logs, access to
+  ESXi with the shared secret, and Wiz Defend. Each is a pattern file.
+  FortiManager and structured messages of other Junos programs than the
+  firewall are recognized too.
+- The source, and more, from messages of products that were known: the client
+  behind the tunnel in Netskope records, IPv6 clients of Istio, ICMP in Azure
+  Firewall, Barracuda WAF users with a space in the name, PingDirectory over
+  syslog, QNAP and Veeam in more wordings, later parts of a Cisco ISE message,
+  Firepower events with `%NGIPS` or without a code, ASA messages without the
+  colon, access points that leave or are assigned, FortiMail virus events,
+  risks found by Symantec Endpoint Protection, Palo Alto records after a dash,
+  dhcpd leases for IPv6, audit records of new users and groups, HAProxy lines
+  without a header and access logs without a status.
+- Events read by a pattern file that ships with syslogcef state the program and
+  the process ID again (`sproc`, `dvcpid`). 0.9.1 left them out for the products
+  that it added. With the mapping `generic`, your own patterns report `dvcpid`.
+- In a pattern file with `"format": "json"`, the last name of a path may hold
+  dots itself: `output_fields.fd.name`.
 
 ## [0.9.1] - 2026-12-25
 

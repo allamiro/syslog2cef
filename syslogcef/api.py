@@ -443,7 +443,7 @@ class StreamConverter:
 _FORTINET_KEYS = frozenset({"devid", "devname", "type", "subtype", "vd"})
 _SOPHOS_KEYS = frozenset({"device", "device_name", "log_type", "log_component", "log_subtype"})
 # The first letters of the serial number of devices that write "log_id=".
-_FORTINET_PRODUCTS = {"FG": "FortiGate", "FW": "FortiGate", "FV": "FortiWeb", "FE": "FortiMail"}
+_FORTINET_PRODUCTS = {"FG": "FortiGate", "FW": "FortiGate", "FV": "FortiWeb", "FE": "FortiMail", "FM": "FortiManager"}
 
 # The product name, but not a visit to vmware.com seen by somebody's proxy
 # or name server, nor a file called vmware-something.
@@ -459,6 +459,9 @@ def _names(app: str, word: str) -> bool:
 def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
     if event.record_mapping is not None:
         return event.record_mapping
+    if event.vendor == "juniper_srx" and event.msgid and not (event.app or "").startswith("RT_"):
+        # What the other programs of Junos write is not about a firewall.
+        return {**BUNDLED[event.vendor], "deviceProduct": "Junos", "eventClassId": "junos.%(event_code)s"}
     if event.vendor is not None:
         return BUNDLED[event.vendor]
     if is_login_program(event.app):
@@ -472,7 +475,7 @@ def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
     # event_code= field from any other application must not.
     cisco_code = device_code(event) or ""
 
-    if _names(app_upper, "ASA") or cisco_code.startswith(("ASA-", "FTD-", "PIX-", "FWSM-")):
+    if _names(app_upper, "ASA") or cisco_code.startswith(("ASA-", "FTD-", "PIX-", "FWSM-", "NGIPS-")):
         return CISCO_ASA
     if _names(app_upper, "IOS"):
         return CISCO_IOS

@@ -9,6 +9,7 @@ A pattern file entry with a ``format`` key uses one of these::
      "vendor": "Acme", "product": "WAF"}
 
 ``json``  names are keys, or paths such as ``client.ip`` and ``peers.0.ip``.
+          The last key may hold dots itself: ``output_fields.fd.name``.
 ``kv``    names are keys; ``pair_separator`` and ``value_separator`` adapt it.
 ``csv``   names are column numbers counted from 1, or names from ``columns``.
 
@@ -19,6 +20,7 @@ so is a value that does not fit the CEF key it is meant for.
 from __future__ import annotations
 
 import csv
+import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -59,9 +61,13 @@ def _scalar(value: Any) -> Optional[str]:
 def _json_path(data: Any, path: str) -> Optional[str]:
     if isinstance(data, dict) and path in data:
         return _scalar(data[path])
-    for key in path.split("."):
+    keys = path.split(".")
+    for index, key in enumerate(keys):
         if isinstance(data, dict):
-            data = data.get(key)
+            if key not in data:
+                # A name may hold dots itself: "output_fields": {"fd.cip": ...}
+                return _scalar(data.get(".".join(keys[index:])))
+            data = data[key]
         elif isinstance(data, list) and key.isdecimal() and len(key) < 4 and int(key) < len(data):
             data = data[int(key)]
         else:
@@ -149,6 +155,22 @@ class MessageFormat:
         if self.fields is None:
             return {key: str(_scalar(value)) for key, value in data.items() if _FIELD_RE.fullmatch(key) and _scalar(value) is not None}
         return self._pick(lambda path: _json_path(data, path))
+
+    def own_part(self, text: str) -> Optional[str]:
+        """The JSON record with the objects emptied that no field is read from.
+
+        ``None`` when there are none. A record of another program may hold
+        anything in such an object, the query of a web request for example.
+        """
+        if self.fields is None:
+            return None
+        try:
+            data = load_json(text)
+        except ValueError:
+            return None
+        read = {path.split(".", 1)[0] for paths in self.fields.values() for path in map(str, paths)}
+        others = {key: type(value)() for key, value in data.items() if key not in read and value and isinstance(value, (dict, list))}
+        return json.dumps({**data, **others}, ensure_ascii=False) if others else None
 
     def _csv(self, text: str) -> Optional[Dict[str, str]]:
         try:

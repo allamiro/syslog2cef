@@ -1,0 +1,38 @@
+{
+  "patterns": [
+    {
+      "name": "sentinelone_alert",
+      "description": "SentinelOne unified alerts.",
+      "match": "msg",
+      "contains": [
+        "\"analystVerdict\"",
+        "\"detectionTime\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"analystVerdict\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "detectionTime.attacker.ip",
+        "shost": "detectionTime.attacker.host",
+        "dhost": "assets.0.name",
+        "duser": "detectionTime.targetUser.name",
+        "event_code": "classification",
+        "event_name": "name",
+        "externalId": "id"
+      },
+      "vendor": "SentinelOne",
+      "product": "Singularity",
+      "examples": [
+        {
+          "line": "{\"id\":\"01911119\",\"analystVerdict\":\"UNDEFINED\",\"assets\":[{\"name\":\"srv1\"}],\"classification\":\"MALWARE\",\"detectionTime\":{\"attacker\":{\"host\":\"pc7.example.com\",\"ip\":\"192.0.2.77\"},\"targetUser\":{\"name\":\"alice\"}},\"name\":\"eicar.com.txt detected as Malware\"}",
+          "expect": {
+            "src": "192.0.2.77",
+            "shost": "pc7.example.com",
+            "dhost": "srv1",
+            "duser": "alice",
+            "event_code": "MALWARE"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -442,14 +442,18 @@ Products that need no code of their own are described by pattern files in
 [syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
 Server error logs, Atlassian audit events, AWS (load balancers, CloudFront,
 Route 53, VPC and transit gateway flow logs, GuardDuty, Security Hub), Azure
-Firewall, Barracuda WAF, Blue Coat ProxySG, Cisco Stealthwatch and Umbrella,
-Claroty, CoreDNS, Cortex XDR, CrowdStrike Falcon, CyberArk Vault, F5 BIG-IP
-ASM, Istio and Envoy, Jamf Pro, Juniper firewall filters, Keycloak, Kubernetes
-audit events, Menlo Security, Microsoft DHCP and IIS, Mosquitto, Netskope,
-Nozomi Networks, pfSense web logins, PingDirectory, Proofpoint on Demand, QNAP,
-Snort and Suricata, Sophos Web Appliance, Squid, Trellix ePO and Network
-Security, Unbound, Vectra, Veeam, VMware vCenter and Zscaler. They are used
-when the message fits and no other rule knows the device.
+Firewall and network security groups, Barracuda WAF, Blue Coat ProxySG, Cisco
+Secure Email Gateway (web interface), Stealthwatch and Umbrella, Claroty,
+Cloudflare Logpush (network analytics and device monitoring), CoreDNS, Cortex
+XDR, CrowdStrike Falcon, CyberArk Vault, Exchange HttpProxy, F5 BIG-IP ASM,
+Falco, HPE Aruba CX, Istio and Envoy, Jamf Pro, Juniper firewall filters,
+Keycloak, Kubernetes audit events (also from Azure), Menlo Security, Microsoft
+DHCP and IIS, Mosquitto, Netskope, Nozomi Networks, pfSense web logins,
+PingDirectory, PingFederate, Proofpoint on Demand, QNAP, SentinelOne alerts,
+Snort and Suricata, Sophos Web Appliance, Squid, Sublime Security, Symantec
+Endpoint Security (cloud), Trellix ePO and Network Security, Unbound, Vectra,
+Veeam, VMware vCenter and ESXi (shared secret), Wiz Defend and Zscaler. They
+are used when the message fits and no other rule knows the device.
 
 Any other JSON message reports the addresses, ports, user, request and
 status that it states under a usual name, such as `client_ip`, `srcIp` or

@@ -7,7 +7,7 @@
       "contains": [
         " log: Users: "
       ],
-      "regex": "^(?:conn|event) log: Users: (?:---|(?P<duser>[^,]{1,256})), Source IP: (?P<src>[0-9A-Fa-f:.]{2,45}), Computer name: (?:---|(?P<shost>[^,\\s]{1,255}))?, (?:Connection type: (?P<app_name>[^,]{1,64}), )?.*(?:Action|Content): (?P<act>[^,]{1,63})$",
+      "regex": "^(?:conn|event) log: Users: (?:---|(?P<duser>[^,]{1,256})), Source IP: (?P<src>[0-9A-Fa-f:.]{2,45}), Computer name: (?:---|(?P<shost>[^,\\s]{1,255}))?, (?:Connection type: (?P<app_name>[^,]{1,64}), )?(?:.*(?:Action|Content): (?P<act>[^,]{1,63})$|(?=.{0,4000}(?:Action|Content): ))",
       "values": {
         "act": {
           "Login Success": "permitted",
@@ -24,6 +24,13 @@
             "duser": "bob",
             "act": "denied",
             "shost": "laptop7"
+          }
+        },
+        {
+          "line": "event log: Users: alice, Source IP: 192.0.2.33, Computer name: ---, Application: Network & Virtual Switch, Category: Static Route, Content: [Network & Virtual Switch] Added static route. Interface:  , Destination: 198.51.100.0.",
+          "expect": {
+            "src": "192.0.2.33",
+            "duser": "alice"
           }
         }
       ]

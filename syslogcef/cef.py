@@ -103,8 +103,10 @@ def split_addresses(raw: Mapping[str, str]) -> Dict[str, str]:
     """
     out: Dict[str, str] = {}
     for key, value in raw.items():
-        if key in _TRANSLATED_PORTS and _TRANSLATED_PORTS[key] not in raw:
-            continue
+        if key in _TRANSLATED_PORTS:
+            address = _TRANSLATED_PORTS[key]
+            if address not in raw and _IPV6_KEYS[address][0] not in raw:
+                continue
         if ":" in value and key in _IPV6_KEYS:
             key6, label = _IPV6_KEYS[key]
             if key6 not in raw and is_ip(value):

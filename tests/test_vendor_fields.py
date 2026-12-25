@@ -95,6 +95,13 @@ def test_ipv6_addresses_use_the_ipv6_keys(line, mapping):
     })
 
 
+@pytest.mark.parametrize("port, key6", [("sourceTranslatedPort", "c6a4"), ("destinationTranslatedPort", "c6a1")])
+def test_translated_port_stays_with_an_ipv6_address_the_mapping_set(port, key6):
+    mapping = {"split_addresses": True, "extensions": {port: "%(port)s", f"{key6}Label": "NAT", key6: "%(nat)s"}}
+    assert f" {port}=60000 " in convert_line("nat=2001:db8::9 port=60000", mapping=mapping)
+    assert f" {port}=" not in convert_line("port=60000", mapping=mapping)
+
+
 def test_translated_ipv6_address_is_kept():
     line = FORTIGATE.format(src="2001:db8::1", dst="2001:db8::2").replace("203.0.113.4", "2001:db8:f::9")
     ext = extensions(line, "fortinet")

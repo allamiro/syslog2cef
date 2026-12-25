@@ -49,6 +49,12 @@ from a file, standard input, or the network.
   parser rejects is still converted as a raw-message event and a warning is
   logged for the first such line (later ones at DEBUG); the quoted excerpt
   is truncated to 200 characters.
+- Input that is not UTF-8, on standard input, in files or from the network,
+  and JSON escapes that name half of a character become U+FFFD, so a record
+  can always be written.
+- `--strict` ends the run on the first value that breaks a limit of the CEF
+  dictionary. A sender can cause that, so do not use it with `--listen` or
+  `--tail`; `--validate` reports the same and goes on.
 
 Reports of any bypass of the above — content that still results in header
 injection, record splitting, or a crash on attacker-controlled input — are in

@@ -214,6 +214,18 @@ def load_json(text: str) -> Any:
     return data
 
 
+_SURROGATE_RE = re.compile("[\ud800-\udfff]")
+
+
+def encodable(text: str) -> str:
+    """Replace what cannot be written as UTF-8.
+
+    A JSON log may hold half of a character, as in ``"bob\\ud800"``. Python
+    accepts it in a string and fails when that string is written or sent.
+    """
+    return text if text.isascii() else _SURROGATE_RE.sub(UTF8_REPLACEMENT_CHAR, text)
+
+
 def sanitize_message(msg: str) -> str:
     return msg.encode("utf-8", "replace").decode("utf-8").replace("\u0000", UTF8_REPLACEMENT_CHAR)
 

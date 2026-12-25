@@ -141,6 +141,7 @@ def one_input(data: bytes) -> None:
     for value in headers[-1].values():
         if len(_split_unescaped_pipes(value)) != 1:
             raise AssertionError(f"unescaped pipe in CEF header for line {line[:80]!r}")
+    cef.encode("utf-8")  # half of a character cannot be written or sent
     # Extension values may hold pipes, so stop after the seventh.
     parts = _split_unescaped_pipes(cef, 7)
     if len(parts) != 8 or parts[0] != "CEF:0":

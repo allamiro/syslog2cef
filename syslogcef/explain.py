@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from . import custom
 from .mappings import BUNDLED
+from .utils import encodable
 
 MAX_VALUE_LEN = 200
 MAX_SAMPLES = 5
@@ -77,7 +78,7 @@ def format_explain(index: int, event: Any, cef: str, label: str) -> str:
             continue
         lines.append(f"  {key} = {truncate(str(fields[key]))}")
     lines.append(f"cef:     {cef}")
-    return "\n".join(lines)
+    return encodable("\n".join(lines))
 
 
 class Stats:
@@ -112,7 +113,7 @@ class Stats:
             lines.extend(f"    {name}  {count}" for name, count in _sorted_counts(self.by_msg_pattern))
         lines.append(f"  unmatched (adaptive or unknown): {self.unmatched}")
         lines.extend(f"    {sample}" for sample in self.samples)
-        return "\n".join(lines)
+        return encodable("\n".join(lines))
 
 
 def _sorted_counts(counts: Mapping[str, int]) -> List[tuple]:

@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- One JSON message with half of a character in it, such as
+  `{"username":"bob\ud800"}`, can no longer stop the program. The record could
+  not be written, whatever the output, so anyone who could send a message to a
+  receiver (`--listen`) or write a line to a followed file could end it. `\ufffd`
+  now stands in its place.
+- One byte that is not UTF-8 no longer stops `... | syslogcef`. Standard input
+  is read like a file: as UTF-8, with `\ufffd` for what is not.
+
+### Fixed
+
+- An input file that cannot be read no longer empties the file named with
+  `--output`: inputs are checked before the output is opened.
+- A missing, unreadable or unwritable file, a folder given as a file, and a
+  port of `--listen` that is in use end the run with one line that says why,
+  and status 1, not a Python traceback. `| head` ends it silently with status
+  141.
+- Standard output is always UTF-8, like output files. In another locale a
+  character that it lacks ended the run.
+
 ## [0.9.0] - 2026-12-25
 
 ### Upgrade notes

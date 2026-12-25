@@ -98,6 +98,14 @@ def listen_lines(
         yield from _listen_tcp(host, port, max_messages, ready_callback)
 
 
+def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
+    try:
+        sock.bind((host, port))
+    except OSError as exc:
+        sock.close()
+        raise OSError(exc.errno, f"cannot listen on {proto}:{host}:{port}: {exc.strerror}") from exc
+
+
 def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -105,7 +113,7 @@ def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
     except OSError:
         pass  # BSD and macOS refuse a size above their limit; keep the default
-    sock.bind((host, port))
+    _bind(sock, "udp", host, port)
     if ready_callback:
         ready_callback(sock.getsockname()[1])
     logger.info("Listening on udp:%s:%s", *sock.getsockname())
@@ -126,7 +134,7 @@ def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
 def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind((host, port))
+    _bind(server, "tcp", host, port)
     server.listen(128)
     server.setblocking(False)
     if ready_callback:

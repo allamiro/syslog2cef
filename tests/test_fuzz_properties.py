@@ -23,6 +23,7 @@ SYSLOGCEF_HYPOTHESIS_PROFILE=deep for the scheduled long run.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -85,6 +86,7 @@ def split_unescaped_pipes(record: str, limit: int = -1) -> list:
 
 
 def assert_valid_cef(cef: str) -> None:
+    cef.encode("utf-8")  # raises on half of a character, as writing it would
     # Extension values may hold pipes, so stop after the seventh.
     # test_header_values_escape_pipes covers pipes in header values.
     parts = split_unescaped_pipes(cef, 7)
@@ -107,6 +109,21 @@ def assert_valid_cef(cef: str) -> None:
 def _header(line: str) -> dict:
     event = normalize_event(parse_syslog(line))
     return MappingResolver(_guess_mapping(event)).resolve_header(event.as_field_dict())
+
+
+# "Cs" are halves of characters, which st.text() leaves out by default.
+_half = st.characters(whitelist_categories=("Cs",))
+_broken_text = st.builds("{}{}{}".format, st.text(max_size=16), _half, st.text(max_size=16))
+
+
+@given(
+    record=st.fixed_dictionaries({"username": _broken_text, "message": _broken_text, "host": _broken_text}),
+    more=st.dictionaries(st.one_of(st.sampled_from(["sourceIPAddress", "request", "programname"]), _broken_text), _broken_text, max_size=4),
+    header=st.sampled_from(["", "<13>Jan  6 11:07:53 h a: "]),
+)
+def test_json_with_broken_characters_can_be_written(record, more, header):
+    # json.dumps writes "\\ud800" escapes, which a line read as UTF-8 can hold.
+    assert_valid_cef(convert_line(header + json.dumps({**more, **record})))
 
 
 @given(seed=st.sampled_from(["", *SEEDS]), pos=st.integers(0, 200), junk=line_text)

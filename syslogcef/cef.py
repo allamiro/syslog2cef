@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Any, Dict, Mapping, Optional
 
 from .normalizer import NormalizedEvent
-from .utils import cef_escape, cef_escape_header, is_ip
+from .utils import cef_escape, cef_escape_header, encodable, is_ip
 
 logger = logging.getLogger(__name__)
 
@@ -138,10 +138,10 @@ class CEFEvent:
 
     def render(self) -> str:
         extension_str = " ".join(f"{k}={v}" for k, v in self.extensions.items())
-        return "CEF:0|{deviceVendor}|{deviceProduct}|{deviceVersion}|{eventClassId}|{name}|{severity}|{extension}".format(
+        return encodable("CEF:0|{deviceVendor}|{deviceProduct}|{deviceVersion}|{eventClassId}|{name}|{severity}|{extension}".format(
             extension=extension_str,
             **self.header,
-        )
+        ))
 
 
 class MappingResolver:

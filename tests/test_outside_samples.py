@@ -80,6 +80,7 @@ def test_records_are_well_formed(path):
         assert _UNESCAPED_KEY.match(parts[7]), record["line"]
 
 
+@pytest.mark.skipif(not (Path(__file__).parent / "samples").is_dir(), reason="the sdist has no samples")
 def test_samples_are_there():
     assert {path.stem for path in SAMPLES} == {"azure-sentinel", "crowdsec-hub", "logstash-patterns-core", "sc4s"}
     assert sum(len(read(path)) for path in SAMPLES) > 1000

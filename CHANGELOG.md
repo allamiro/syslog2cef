@@ -105,6 +105,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   RFC 5424 without a version or with `app[pid]`.
 - Cisco FTD access control messages no longer add the prefilter policy to the
   name of the rule.
+- A time with a fraction of other than three or six digits
+  (`12:36:54.17`, or the nanoseconds of container logs) is read on Python
+  3.9 and 3.10 too, where such lines lost their host and program.
+- Container logs (`... stdout F message`) no longer report `stdout` as the
+  host, and SQL Server logs no longer report `Logon` or `spid51`.
 - A time in epoch seconds with a fraction (`1798107072.899`) keeps the
   fraction, which used to end up at the start of the message.
 - A translated address of `0.0.0.0` or `::` is left out, since devices write

@@ -58,8 +58,11 @@ _HOST = r"(?:\[[0-9A-Fa-f]*[:.][0-9A-Fa-f:.]*\]|[^\s=%\[][^\s=\[]*?)"
 
 # Some devices write the year after the time ("Dec 24 10:11:12 2026 fw1").
 # What applications write after an ISO timestamp where syslog has the host:
-# a level, a zone, a number, an Exim message ID or the client's address.
+# a level, a zone, a number, an Exim message ID, the client's address, the
+# stream of a container ("stdout F ") or a source of SQL Server ("spid51   ").
+_CONTAINER_STREAM = r"std(?:out|err)\s[FP]\s"
 _NOT_ISO_HOST = (
+    rf"(?:{_CONTAINER_STREAM}|(?:Logon|Server|Backup|spid\d{{1,6}}s?)\s{{2}})|"
     r"(?:(?:(?i:trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|fatal|emerg|utc|gmt|ces?t)|[ZIWEFD]):?"
     r"|[+-]\d\d:?\d\d|\d{1,16}(?:\.\d{1,6})?%?|[|(*-]\S{0,255}|[0-9A-Za-z]{6}-[0-9A-Za-z]{6,11}-[0-9A-Za-z]{2,4}"
     r"|\d{1,3}(?:\.\d{1,3}){3}:\d{1,5})\s|(?:CEF|LEEF):"
@@ -196,7 +199,7 @@ _SPACED_PRI_RE = re.compile(r"(?P<pri><\d{1,3}>)\s+(?=\d{4}-|\d \d{4}-|[A-Z][a-z
 ISO_SYSLOG_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
     r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?|\s[+-]\d{2}:?\d{2}(?=\s))?)\s+"
-    rf"(?:(?={_NO_HOST}|{_NOT_ISO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
+    rf"(?:{_CONTAINER_STREAM}\s*|(?={_NO_HOST}|{_NOT_ISO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
     rf"(?:(?P<tag>(?!{_LEVEL_WORD}:){_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )

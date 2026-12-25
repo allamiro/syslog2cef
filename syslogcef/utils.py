@@ -51,6 +51,7 @@ _NUL = "\x00"
 
 # A trailing "+HH", "+HHMM", or "+HH:MM" offset, required to follow a
 # time-of-day component so a bare "2026-07" is never treated as offset.
+_FRACTION_RE = re.compile(r"(?<=:\d{2})[.,](\d{1,32})")
 _TZ_OFFSET_RE = re.compile(r"^(.*\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)([+-]\d{2}):?(\d{2})?$")
 
 
@@ -96,6 +97,11 @@ def parse_iso8601(value: str) -> datetime:
         raise ValueError(f"ambiguous epoch precision ({digits} digits): {value!r}")
     if value.endswith("Z"):
         value = value[:-1] + "+00:00"
+    # Python < 3.11 reads a fraction of three or six digits only, and no
+    # version keeps more than six.
+    fraction = _FRACTION_RE.search(value)
+    if fraction:
+        value = f"{value[:fraction.start()]}.{fraction.group(1)[:6].ljust(6, '0')}{value[fraction.end():]}"
     # Normalize compact UTC offsets ("+02", "+0200") to "+02:00": macOS
     # install.log stamps hour-only offsets, and Python < 3.11
     # fromisoformat only accepts the colon form.

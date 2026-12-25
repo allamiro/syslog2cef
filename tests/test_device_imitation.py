@@ -1,0 +1,86 @@
+"""Text that a stranger chose cannot make a message another device's.
+
+A login name, a URL or a browser name ends up in the logs of many programs.
+A device is recognized by how its message starts, never by what is in it.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from syslogcef import normalize_event, parse_syslog
+from syslogcef.api import _guess_mapping
+from syslogcef.cef import MappingResolver
+
+NAMES = {
+    "cisco": "%ASA-6-302015: Built outbound UDP connection 22 for outside:203.0.113.80/53 (203.0.113.80/53) to inside:192.0.2.66/77 (192.0.2.66/77)",
+    "cisco_class": "%ASA-session-6-302015: Built outbound UDP connection 22 for outside:203.0.113.80/53 to inside:192.0.2.66/77",
+    "fortinet": "devid=FG1 logid=0100040704 srcip=192.0.2.66 type=event",
+    "sophos": "device_name=XG log_id=0101 log_type=Firewall src_ip=192.0.2.66",
+    "watchguard": 'msg_id="3000-0148" Allow A B 52 tcp 20 127 192.0.2.66 203.0.113.9 26450 443 offset 8 S 33 win 61690',
+    "cef": "CEF:0|Acme|WAF|1|7|Attack|5|src=192.0.2.66",
+    "f5": "BIG-IP src=192.0.2.66",
+    "pairs": "src=192.0.2.66 act=allowed",
+}
+MESSAGES = {
+    "sshd": "sshd[7]: Failed password for invalid user {} from 198.51.100.9 port 4242 ssh2",
+    "login": "login[7]: FAILED LOGIN (1) on '/dev/tty1' FOR '{}', Authentication failure",
+    "pam": "login: pam_unix(login:auth): check pass; user unknown {}",
+    "vsftpd": 'vsftpd[7]: [{}] FAIL LOGIN: Client "198.51.100.9"',
+    "dovecot": "dovecot: imap-login: Disconnected (auth failed, 1 attempts): user=<{}>, method=PLAIN, rip=198.51.100.9, lip=10.0.0.1",
+    "postfix": "postfix/smtpd[7]: warning: unknown[198.51.100.9]: SASL LOGIN authentication failed, sasl_username={}",
+    "httpd": 'httpd[7]: 198.51.100.9 - {} [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7',
+    "nginx": 'nginx: 198.51.100.9 - - [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 200 7 "-" "{}"',
+    "openvpn": "openvpn[7]: 198.51.100.9:4242 TLS Auth Error: Auth Username/Password verification failed for peer {}",
+    "logind": "systemd-logind[7]: New session 4 of user {}.",
+    "dropbear": "dropbear[7]: Login attempt for nonexistent user '{}' from 198.51.100.9:4242",
+    "cron": "CRON[7]: ({}) CMD (x)",
+    "unknown": "myapp[7]: login failed for {} from 198.51.100.9",
+}
+
+
+def reported(line):
+    event = normalize_event(parse_syslog(line))
+    resolver = MappingResolver(_guess_mapping(event))
+    fields = event.as_field_dict()
+    return resolver.resolve_header(fields)["deviceVendor"], resolver.resolve_raw_extensions(fields)
+
+
+@pytest.mark.parametrize("name", NAMES.values(), ids=NAMES)
+@pytest.mark.parametrize("message", MESSAGES.values(), ids=MESSAGES)
+def test_a_name_is_only_a_name(message, name):
+    vendor, extensions = reported("<38>Dec 24 10:11:12 h1 " + message.format(name))
+    assert vendor == "Linux"
+    assert extensions.get("src") in (None, "198.51.100.9")
+
+
+@pytest.mark.parametrize("before", [
+    "", "fw1 ", "FW-ONE: ", "notice[2026-11-15 03:46:17+01:00]  :  ", "157: *Oct 16 2024 07:39:09.425 UTC: ",
+    "2023 May  2 15:21:27.206 AEST: ", "LOCAL4.WARNING: fw-1 ", "<185>: 30:55 apic1 ",
+])
+def test_what_devices_write_before_their_message(before):
+    line = f"<165>Dec 24 10:11:12 192.0.2.1 {before}%ASA-4-106023: Deny tcp src outside:192.0.2.7/80 dst inside:198.51.100.2/22 by access-group \"a\""
+    vendor, extensions = reported(line)
+    assert vendor == "Cisco" and extensions["src"] == "192.0.2.7"
+
+
+@pytest.mark.parametrize("before", ["", "FVE6035FD3AE3 (2024-05-10T09:49:05) ", "FVE6035FD3AE3 Member2 (2024-05-10T09:49:05) ", "example "])
+def test_watchguard_headers(before):
+    line = f'<142>Dec 24 10:11:12 fw1 {before}firewall[10]: msg_id="3000-0148" Allow A B 52 tcp 20 127 192.0.2.7 203.0.113.9 26450 443 offset 8 S 33 win 61690'
+    vendor, extensions = reported(line)
+    assert vendor == "WatchGuard" and extensions["src"] == "192.0.2.7"
+
+
+SAMPLES = sorted((Path(__file__).parent / "samples").glob("*.jsonl"))
+
+
+@pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)
+def test_no_sample_works_as_a_name(path):
+    """The messages of every collected device, each inside a login name."""
+    for record in map(json.loads, path.read_text(encoding="utf-8").splitlines()):
+        text = parse_syslog(record["line"]).msg.replace("\n", " ")[:900]
+        event = normalize_event(parse_syslog(f"<38>Dec 24 10:11:12 h1 myapp[7]: login failed for {text} from 198.51.100.9"))
+        assert event.vendor is None and event.bundled_pattern is None and event.record_mapping is None, record["line"][:300]
+        assert _guess_mapping(event)["deviceVendor"] in ("Linux", "VMware"), record["line"][:300]
+        assert event.extras.get("linux.src") in (None, "198.51.100.9"), record["line"][:300]

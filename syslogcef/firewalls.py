@@ -63,7 +63,7 @@ def _drop_untranslated(fields: Fields) -> None:
 
 # -- Palo Alto PAN-OS: CSV, positions from "Syslog Field Descriptions" --------
 
-_PAN_RE = re.compile(r"[^,]{0,32},\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
+_PAN_RE = re.compile(r"[^,\s]{0,32},\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
 _PAN_LAYOUTS: Mapping[str, Mapping[str, int]] = _DEVICES["palo_alto"]
 
 

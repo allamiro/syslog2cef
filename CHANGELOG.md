@@ -16,6 +16,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `key=value` pairs after words such as "login failed for" no longer
   fill `src`, `dst` and `act`.
 
+### Added
+
+- Pattern files for Azure Firewall, Cortex XDR, CrowdStrike Falcon, CyberArk
+  Vault, Istio and Envoy access logs, Kubernetes audit events, PingDirectory,
+  Proofpoint on Demand, Trellix ePolicy Orchestrator, Vectra and Veeam; and
+  for network load balancer and Route 53 logs of AWS, DNS and firewall logs of
+  Zscaler NSS in JSON, network and attack logs of the Barracuda WAF, and
+  connections of Mosquitto. **These events change vendor, product and event
+  class ID**: most were reported as `Linux|Syslog|...|linux.syslog`.
+- A pattern file can read JSON that follows other text, such as
+  `door event 7: {...}`: the record starts where the `regex` match ends.
+
+### Changed
+
+- WatchGuard messages about VPN negotiations, logins and spoofed addresses
+  report the address, user and verdict they state.
+- FortiGate VPN and administrator events report `src` from `remip` or from
+  `ui="ssh(192.0.2.1)"`, and Sophos threat events from `sourceip`.
+- Cisco ASA messages 106016, 315011, 716059, 725001, 725002, 750002 and
+  113005 report the address in more of their wordings, and Juniper SRX events
+  whose structured data starts with `reason`.
+- `sourceAddress`, `destinationPort` and other full names in a CEF record are
+  written with their keys, `src` and `dpt`.
+
+### Fixed
+
+- A JSON record that stands directly after the host name or program of an
+  RFC 5424 header, as CyberArk sends it, was cut apart and lost its start.
+
 ## [0.8.0] - 2026-12-25
 
 ### Upgrade notes

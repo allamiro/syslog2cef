@@ -200,11 +200,21 @@ _WATCHGUARD_ATTACK_RE = re.compile(
     r"(?P<threat>(?:IPv[46] )?[A-Za-z][\w -]{2,48}?) (?:against (?P<dst>[0-9A-Fa-f:.]{2,45}) )?from (?:client )?(?P<src>[0-9A-Fa-f:.]{2,45}) detected\."
 )
 _WATCHGUARD_ENDS_RE = re.compile(
-    r"Source IP Address: (?P<src>[0-9A-Fa-f:.]{2,45})(?: Source Port: (?P<spt>\d{1,5}))? Destination IP Address: (?P<dst>[0-9A-Fa-f:.]{2,45})(?: Destination Port: (?P<dpt>\d{1,5}))?(?:\s|$)"
+    r"Source IP(?: Address)?: (?P<src>[0-9A-Fa-f:.]{2,45})(?: Source Port: (?P<spt>\d{1,5}))? Destination IP(?: Address)?: (?P<dst>[0-9A-Fa-f:.]{2,45})(?: Destination Port: (?P<dpt>\d{1,5}))?(?:\s|$)"
 )
 _WATCHGUARD_FROM_RE = re.compile(
-    r"(?:(?:Blocked \w{4,8}: )?Traffic detected|[\w -]{3,48} negotiation) from (?P<src>[0-9A-Fa-f:.]{2,45}) to (?P<dst>[0-9A-Fa-f:.]{2,45})(?: on port (?P<dpt>\d{1,5}))?[.\s]"
+    r"(?:(?:(?:Blocked \w{4,8}|IP spoofing): )?Traffic detected|[\w -]{3,64} (?:negotiation|exchange)) from (?P<src>[0-9A-Fa-f:.]{2,45}) to (?P<dst>[0-9A-Fa-f:.]{2,45})(?: on port (?P<dpt>\d{1,5}))?[.\s]"
 )
+_WATCHGUARD_GATEWAYS_RE = re.compile(r" as (?P<role>initiator|responder) .{0,300}? local-?gw:(?P<local>\S{2,51}) remote-?gw:(?P<remote>\S{2,51})(?:\s|$)", re.DOTALL)
+_WATCHGUARD_BLOCKED_RE = re.compile(r"Temporarily blocking host (?P<src>[0-9A-Fa-f:.]{2,45})(?:\s|$)")
+# The user name is what somebody typed, so a message that states two addresses
+# this way is not read.
+_WATCHGUARD_USER_RE = re.compile(
+    r"(?:SSL VPN user|Mobile VPN with [\w-]{2,8} user|Management user|WSM User|Authentication of [A-Za-z ]{3,32}(?:user|client)) \[?(?P<suser>[^\s\[\]]{1,256})\]? "
+    r"(?:from (?P<src>[0-9A-Fa-f:.]{2,45}) )?(?:(?P<yes>logged in|was accepted)|(?P<no>log in attempt was rejected|was rejected)|logged out|modified)(?=[\s.,]|$)"
+)
+_WATCHGUARD_ADDRESS_RE = re.compile(r" (?:from|Real IP address is) [0-9A-Fa-f:.]{2,45}(?=\s|$)")
+_WATCHGUARD_REAL_IP_RE = re.compile(r" Real IP address is (?P<src>[0-9A-Fa-f:.]{2,45}?)\.?\s*$")
 _WATCHGUARD_POLICY_RE = re.compile(r"\((?P<rule>[^()]{1,128})\)\s*$")
 
 
@@ -240,7 +250,34 @@ def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
             fields["dpt"] = fields["dpt"] or found.group("dpt")
         elif len(ends) == 1:
             fields.update(zip(("src", "spt", "dst", "dpt"), ends[0]))
+        else:
+            _read_watchguard_vpn(msg[start.end():], fields)
     return fields
+
+
+def _read_watchguard_vpn(text: str, fields: Fields) -> None:
+    user = _WATCHGUARD_USER_RE.match(text)
+    if user:
+        addresses = len(_WATCHGUARD_ADDRESS_RE.findall(text))
+        if addresses > 1:
+            # The name itself holds an address: nothing here can be trusted.
+            return
+        fields["suser"] = user.group("suser")
+        fields["act"] = "permitted" if user.group("yes") else "denied" if user.group("no") else None
+        address = user if user.group("src") else _WATCHGUARD_REAL_IP_RE.search(text)
+        if address and addresses == 1:
+            fields["src"] = address.group("src")
+        return
+    blocked = _WATCHGUARD_BLOCKED_RE.match(text)
+    if blocked:
+        fields["src"] = blocked.group("src")
+        return
+    gateways = _WATCHGUARD_GATEWAYS_RE.search(text)
+    if gateways:
+        ends = [_endpoint(gateways.group("local")), _endpoint(gateways.group("remote"))]
+        if gateways.group("role") == "responder":
+            ends.reverse()
+        (fields["src"], fields["spt"]), (fields["dst"], fields["dpt"]) = ends
 
 
 # -- Symantec Endpoint Protection Manager ------------------------------------------

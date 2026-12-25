@@ -1,0 +1,47 @@
+{
+  "patterns": [
+    {
+      "name": "ping_directory",
+      "description": "PingDirectory LDAP access and audit logs.",
+      "match": "msg",
+      "contains": [
+        " instanceName=\"",
+        " threadID="
+      ],
+      "regex": "^\\[\\d\\d/[A-Z][a-z]{2}/\\d{4}:[\\d:.]{8,16} [+-]\\d{4}\\] (?P<event_name>[A-Z][A-Z-]{2,32}(?: [A-Z][A-Z-]{2,32}){0,3}) (?=[A-Za-z]{2,32}=)(?:.{0,2000}? from=\"(?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}):(?P<spt>\\d{1,5})\")?",
+      "format": "kv",
+      "fields": {
+        "src": [
+          "requesterIP",
+          "from"
+        ],
+        "spt": "fromPort",
+        "dst": "to",
+        "dpt": "toPort",
+        "reason": "reason",
+        "outcome": "resultCodeName"
+      },
+      "vendor": "Ping Identity",
+      "product": "PingDirectory",
+      "examples": [
+        {
+          "line": "[24/Dec/2026:10:11:12.408 +0100] BIND RESULT instanceName=\"ds1\" threadID=10 conn=0 op=0 requesterIP=\"192.0.2.7\" dn=\"\" authType=\"SIMPLE\" resultCode=0 resultCodeName=\"Success\"",
+          "expect": {
+            "src": "192.0.2.7",
+            "event_name": "BIND RESULT",
+            "outcome": "Success"
+          }
+        },
+        {
+          "line": "[24/Dec/2026:10:11:12.267 +0100] CONNECT instanceName=\"ds1\" threadID=198 conn=0 from=\"192.0.2.7\" fromPort=44560 to=\"198.51.100.3\" toPort=1636 protocol=\"LDAP+TLS\"",
+          "expect": {
+            "src": "192.0.2.7",
+            "spt": 44560,
+            "dst": "198.51.100.3",
+            "dpt": 1636
+          }
+        }
+      ]
+    }
+  ]
+}

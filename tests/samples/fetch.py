@@ -31,8 +31,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from syslogcef import convert_line, normalize_event, parse_syslog  # noqa: E402
+from syslogcef.api import _guess_mapping  # noqa: E402
+from syslogcef.cef import MappingResolver  # noqa: E402
 
-Sample = Tuple[str, str, Optional[Dict[str, str]]]
+Truth = Dict[str, List[str]]
+Sample = Tuple[str, str, Optional[Truth]]
 
 # name -> (repository, commit, files to check out)
 SOURCES = {
@@ -71,7 +74,7 @@ def download(name: str, directory: Path) -> Path:
     return target
 
 
-def expected(path: Path) -> Dict[str, Dict[str, str]]:
+def expected(path: Path) -> Dict[str, Truth]:
     """Original line -> addresses and ports, from an Elastic test."""
     try:
         events = json.loads(Path(f"{path}-expected.json").read_text(encoding="utf-8"))["expected"]
@@ -82,7 +85,11 @@ def expected(path: Path) -> Dict[str, Dict[str, str]]:
         original = ((event or {}).get("event") or {}).get("original")
         if isinstance(original, str):
             values = {name: (event.get(group) or {}).get(key) for name, (group, key) in FIELDS.items() if isinstance(event.get(group), dict)}
-            found[original.strip()] = {name: str(value) for name, value in values.items() if value is not None}
+            found[original.strip()] = {
+                # A field with several values is a list.
+                name: [str(item) for item in (value if isinstance(value, list) else [value])]
+                for name, value in values.items() if value is not None
+            }
     return found
 
 
@@ -104,7 +111,8 @@ def convert(sample: Sample) -> Dict[str, Any]:
     start = time.perf_counter()
     try:
         record = convert_line(line)
-        fields = normalize_event(parse_syslog(line)).as_field_dict()
+        event = normalize_event(parse_syslog(line))
+        fields = MappingResolver(_guess_mapping(event)).resolve_raw_extensions(event.as_field_dict())
     except Exception as exc:  # what this script is looking for
         return {"device": device, "line": line, "problem": f"crash: {exc!r}"}
     result: Dict[str, Any] = {"device": device, "line": line, "seconds": time.perf_counter() - start}
@@ -114,8 +122,10 @@ def convert(sample: Sample) -> Dict[str, Any]:
     elif result["seconds"] > SLOW_SECONDS:
         result["problem"] = f"slow: {result['seconds']:.1f} s"
     result["scores"] = {
-        name: "missing" if not fields.get(name) else "right" if str(fields[name]) == value else "different"
-        for name, value in (truth or {}).items()
+        name: "missing" if not reported else "right" if reported in values else "different"
+        for name, values in (truth or {}).items()
+        # IPv6 addresses have fields of their own.
+        for reported in [fields.get(name) or fields.get({"src": "c6a2", "dst": "c6a3"}.get(name, ""))]
     }
     return result
 

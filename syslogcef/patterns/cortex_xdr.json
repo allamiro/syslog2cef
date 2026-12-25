@@ -1,0 +1,73 @@
+{
+  "patterns": [
+    {
+      "name": "cortex_xdr_alert",
+      "description": "Palo Alto Networks Cortex XDR alerts.",
+      "match": "msg",
+      "contains": [
+        "\"action_local_ip\"",
+        "\"action_remote_ip\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"action_local_ip\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "events.0.action_local_ip",
+          "events.action_local_ip",
+          "action_local_ip.0",
+          "action_local_ip",
+          "host_ip.0",
+          "host_ip"
+        ],
+        "spt": [
+          "events.0.action_local_port",
+          "events.action_local_port",
+          "action_local_port.0",
+          "action_local_port"
+        ],
+        "dst": [
+          "events.0.action_remote_ip",
+          "events.action_remote_ip",
+          "action_remote_ip.0",
+          "action_remote_ip"
+        ],
+        "dpt": [
+          "events.0.action_remote_port",
+          "events.action_remote_port",
+          "action_remote_port.0",
+          "action_remote_port"
+        ],
+        "shost": "host_name",
+        "suser": [
+          "user_name.0",
+          "user_name"
+        ],
+        "act": "action_pretty",
+        "event_code": "alert_id",
+        "event_name": "name",
+        "cat": "category"
+      },
+      "vendor": "Palo Alto Networks",
+      "product": "Cortex XDR",
+      "examples": [
+        {
+          "line": "{\"alert_id\":\"7\",\"name\":\"Rare connection\",\"category\":\"Exfiltration\",\"host_name\":\"pc1\",\"action_local_ip\":[\"192.0.2.30\"],\"action_local_port\":[50123],\"action_remote_ip\":[\"198.51.100.8\"],\"action_remote_port\":[443],\"action_pretty\":\"Detected\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 50123,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "event_name": "Rare connection"
+          }
+        },
+        {
+          "line": "{\"alert_id\":\"8\",\"name\":\"Rare connection\",\"action_local_ip\":\"192.0.2.30\",\"action_remote_ip\":\"198.51.100.8\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "dst": "198.51.100.8"
+          }
+        }
+      ]
+    }
+  ]
+}

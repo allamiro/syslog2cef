@@ -39,6 +39,13 @@ _LEEF_KEYS = {
 }
 
 
+# Some products write the full name of a field where its key belongs.
+_CEF_FULL_NAMES = {
+    "sourceAddress": "src", "sourcePort": "spt", "sourceUserName": "suser", "sourceHostName": "shost",
+    "destinationAddress": "dst", "destinationPort": "dpt", "destinationUserName": "duser", "destinationHostName": "dhost",
+}
+
+
 def _unescape_value(value: str) -> str:
     return _CEF_ESCAPE_RE.sub(lambda m: {"n": "\n", "r": "\r"}.get(m.group(1), m.group(1)), value)
 
@@ -75,7 +82,7 @@ def _read_cef(text: str) -> Optional[Tuple[Dict[str, Any], Dict[str, str], Optio
     extensions = {name: f"%(cef.ext.{name})s" for name in ("msg", "shost", "cs1", "cs1Label")}
     for index, key in enumerate(keys):
         end = keys[index + 1].start() if index + 1 < len(keys) else len(body)
-        name = key.group(1)
+        name = _CEF_FULL_NAMES.get(key.group(1), key.group(1))
         # A repeated key is not valid CEF; the first is the product's own.
         if f"cef.ext.{name}" not in fields:
             fields[f"cef.ext.{name}"] = _unescape_value(body[key.end():end].strip())

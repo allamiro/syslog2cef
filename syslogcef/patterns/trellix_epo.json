@@ -1,0 +1,57 @@
+{
+  "patterns": [
+    {
+      "name": "trellix_epo",
+      "description": "Trellix (McAfee) ePolicy Orchestrator threat events in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"EPOEvent\"",
+        "\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"(?:AgentGUID|AutoGUID|AnalyzerName)\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "EPOEvent.SourceIPv4",
+          "EPOEvent.SourceIPv6"
+        ],
+        "spt": "EPOEvent.SourcePort",
+        "dst": [
+          "EPOEvent.TargetIPv4",
+          "EPOEvent.TargetIPv6"
+        ],
+        "dpt": "EPOEvent.TargetPort",
+        "suser": "EPOEvent.SourceUserName",
+        "duser": "EPOEvent.TargetUserName",
+        "shost": "EPOEvent.SourceHostName",
+        "dhost": "EPOEvent.TargetHostName",
+        "proto": "EPOEvent.TargetProtocol",
+        "act": "EPOEvent.ThreatActionTaken",
+        "event_code": [
+          "EPOEvent.ThreatEventID",
+          "EPOEvent.Analyzer"
+        ],
+        "event_name": [
+          "EPOEvent.ThreatName",
+          "EPOEvent.Subject"
+        ],
+        "fname": "EPOEvent.TargetFileName"
+      },
+      "vendor": "Trellix",
+      "product": "ePolicy Orchestrator",
+      "examples": [
+        {
+          "line": "{\"EPOEvent\":{\"AgentGUID\":\"01234567\",\"AnalyzerName\":\"Trellix Endpoint Security\",\"ThreatEventID\":\"1278\",\"Subject\":\"Malware Detected\",\"SourceIPv4\":\"192.0.2.30\",\"SourcePort\":\"49152\",\"TargetIPv4\":\"198.51.100.7\",\"TargetPort\":\"443\",\"TargetUserName\":\"EXAMPLE\\\\\\\\alice\",\"ThreatActionTaken\":\"deleted\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 49152,
+            "dst": "198.51.100.7",
+            "dpt": 443,
+            "event_code": 1278,
+            "event_name": "Malware Detected"
+          }
+        }
+      ]
+    }
+  ]
+}

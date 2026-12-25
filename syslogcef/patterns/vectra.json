@@ -1,0 +1,81 @@
+{
+  "patterns": [
+    {
+      "name": "vectra_detect",
+      "description": "Vectra Detect events: a tag, then JSON.",
+      "match": "msg",
+      "contains": [
+        "vectra_json"
+      ],
+      "regex": "^vectra_json\\w{0,48}(?: -)?: ?(?=\\{)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "src_ip",
+          "source_ip",
+          "host_ip",
+          "account_ip"
+        ],
+        "spt": "src_port",
+        "dst": [
+          "dest_ip",
+          "dd_dst_ip",
+          "dd_dst_ip.0"
+        ],
+        "dpt": [
+          "dest_port",
+          "dd_dst_port"
+        ],
+        "proto": [
+          "proto",
+          "dd_proto"
+        ],
+        "suser": [
+          "user",
+          "username",
+          "account_uid"
+        ],
+        "shost": [
+          "src_name",
+          "host_name"
+        ],
+        "dvchost": "dvchost",
+        "act": [
+          "action",
+          "event_action",
+          "result"
+        ],
+        "event_code": [
+          "d_type",
+          "campaign_name",
+          "event_object"
+        ],
+        "event_name": [
+          "d_type_vname",
+          "alert_signature",
+          "message",
+          "campaign_name"
+        ],
+        "cat": [
+          "category",
+          "alert_category"
+        ],
+        "reason": "reason"
+      },
+      "vendor": "Vectra",
+      "product": "Detect",
+      "examples": [
+        {
+          "line": "vectra_json_v2 -: {\"category\":\"LATERAL MOVEMENT\",\"d_type\":\"brute_force_i2i\",\"d_type_vname\":\"Brute-Force\",\"host_name\":\"pc1\",\"host_ip\":\"192.0.2.30\",\"dd_dst_ip\":\"198.51.100.7\",\"dd_dst_port\":443,\"headend_addr\":\"203.0.113.5\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "dst": "198.51.100.7",
+            "dpt": 443,
+            "event_code": "brute_force_i2i",
+            "event_name": "Brute-Force"
+          }
+        }
+      ]
+    }
+  ]
+}

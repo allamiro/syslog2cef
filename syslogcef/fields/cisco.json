@@ -13,6 +13,7 @@
         "106021"
       ],
       "layouts": [
+        "(?P<act>Deny) (?P<proto>IP) spoof from \\((?P<src>[^()\\s]{2,45})\\) to %{EP:dst}%{ON_INTERFACE}",
         "(?P<act>Deny) (?:inbound )?(?P<proto>\\w{1,16}) (?:\\(no connection\\) |reverse path check |spoof |due to Land Attack )?from \\(?%{EP:src} to %{EP:dst}%{ON_INTERFACE}",
         "Inbound (?P<proto>\\w{1,16}) connection (?P<act>denied) from %{EP:src} to %{EP:dst}%{ON_INTERFACE}"
       ]
@@ -141,7 +142,7 @@
         "315011"
       ],
       "layouts": [
-        "SSH session from %{EP:src} on interface (?P<in_if>\\S{1,128}) for user (?P<user>\\S{1,256}) disconnected"
+        "SSH session from %{EP:src} on interface (?P<in_if>\\S{1,128}) for user \"?(?P<user>[^\"]{1,256}?)\"? (?:disconnected|terminated)"
       ]
     },
     {
@@ -254,7 +255,8 @@
         "725016"
       ],
       "layouts": [
-        "(?:Starting SSL handshake with|Device completed SSL handshake with|SSL session with|Device selects trust-point \\S{1,128} for|Device failed SSL handshake with) (?:client|peer) %{EP:src} to %{EP:dst}"
+        "(?:Starting SSL handshake with|Device completed SSL handshake with|SSL session with|Device selects trust-point \\S{1,128} for|Device failed SSL handshake with) (?:client|peer) %{EP:src} to %{EP:dst}",
+        "(?:Starting SSL handshake with|Device completed SSL handshake with|SSL session with) (?:client|peer) %{EP:src}(?= |$)"
       ]
     },
     {
@@ -268,7 +270,8 @@
         "751025"
       ],
       "layouts": [
-        "Local:(?P<dst>\\S{2,45}):(?P<dpt>\\d{1,5}) Remote:(?P<src>\\S{2,45}):(?P<spt>\\d{1,5}) Username:(?P<user>\\S{1,256}) "
+        "Local:(?P<dst>\\S{2,45}):(?P<dpt>\\d{1,5}) Remote:(?P<src>\\S{2,45}):(?P<spt>\\d{1,5}) Username:(?P<user>\\S{1,256}) ",
+        "Local:(?P<dst>\\S{2,45}):(?P<dpt>\\d{1,5}) Remote:[A-Za-z0-9][\\w.-]{0,253}:(?P<spt>\\d{1,5}) Username:(?P<user>\\S{1,256}) "
       ]
     },
     {
@@ -344,6 +347,8 @@
     }
   ],
   "any_firewall_message": [
+    "Group <[^<>]{0,256}> User IP <\\S{2,45}> AnyConnect session resumed(?:\\. Connection| connection) from (?:IP )?<(?P<src>[^<>\\s]{2,45})>",
+    "AAA user (?:authentication|authorization) (?P<act>Rejected|Successful) ?: (?:reason = [^:]{1,256}: )?(?:local database|server = {1,2}[^:]{1,256}) ?: user = {1,2}: user IP = (?P<src>\\S{2,45})$",
     "Group <[^<>]{0,256}> User <(?P<user>[^<>]{1,256})> IP <\\S{2,45}> AnyConnect session resumed(?:\\. Connection| connection) from (?:IP )?<(?P<src>[^<>\\s]{2,45})>",
     "Group \\S{1,256} User (?P<user>\\S{1,256}) IP \\S{2,45} AnyConnect session resumed(?:\\. Connection| connection) from (?:IP )?(?P<src>[0-9A-Fa-f:.]{2,45}?)\\.?$",
     "(?:TunnelGroup <[^<>]{0,256}> GroupPolicy|Group) <[^<>]{0,256}> User <(?P<user>[^<>]{1,256})> IP <(?P<src>[^<>\\s]{2,45})>(?: |$)",

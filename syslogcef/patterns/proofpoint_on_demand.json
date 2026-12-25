@@ -1,0 +1,36 @@
+{
+  "patterns": [
+    {
+      "name": "proofpoint_on_demand",
+      "description": "Proofpoint on Demand message records.",
+      "match": "msg",
+      "contains": [
+        "\"connection\"",
+        "\"envelope\"",
+        "\"resolveStatus\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"resolveStatus\")",
+      "format": "json",
+      "fields": {
+        "src": "connection.ip",
+        "shost": "connection.host",
+        "suser": "envelope.from",
+        "duser": "envelope.rcpts.0",
+        "act": "filter.disposition"
+      },
+      "vendor": "Proofpoint",
+      "product": "on Demand",
+      "examples": [
+        {
+          "line": "{\"connection\":{\"country\":\"us\",\"helo\":\"mx.example.net\",\"host\":\"mx.example.net\",\"ip\":\"192.0.2.25\",\"resolveStatus\":\"ok\"},\"envelope\":{\"from\":\"alice@example.net\",\"rcpts\":[\"bob@example.com\"]},\"filter\":{\"disposition\":\"continue\"}}",
+          "expect": {
+            "src": "192.0.2.25",
+            "shost": "mx.example.net",
+            "suser": "alice@example.net",
+            "duser": "bob@example.com"
+          }
+        }
+      ]
+    }
+  ]
+}

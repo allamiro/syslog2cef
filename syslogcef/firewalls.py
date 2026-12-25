@@ -253,7 +253,7 @@ def read(app: Optional[str], msgid: Optional[str], sd: Mapping[str, Any], msg: s
         vendor, fields = "checkpoint", _read_checkpoint_pipes(msg)
     elif msgid and app and app.startswith("RT_") and any(key.startswith("junos@") for key in sd):
         vendor, fields = "juniper_srx", _read_srx(msgid, sd)
-    elif msgid and app and app.startswith("RT_") and msg.startswith('[source-address="'):
+    elif msgid and app and app.startswith("RT_") and msg.startswith(('[source-address="', '[reason="')):
         # Some releases leave the ID of the structured data out.
         found = dict(_SRX_BARE_RE.findall(msg))
         vendor, fields = "juniper_srx", _read_srx(msgid, {f"junos@.{key}": value for key, value in found.items()})

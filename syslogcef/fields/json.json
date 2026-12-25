@@ -4,6 +4,7 @@
     "src": [
       "sourceip",
       "srcip",
+      "ipsource",
       "sourceipaddress",
       "sourceaddress",
       "srcaddr",
@@ -57,6 +58,7 @@
       "destinationip",
       "destip",
       "dstip",
+      "ipdestination",
       "destinationipaddress",
       "destinationaddress",
       "destaddr",

@@ -44,6 +44,8 @@ def fields(line):
     ("1798107072: New client connected from 2001:db8::5:1883 as gw (p5, c1, k60).", {"c6a2": "2001:db8::5", "spt": "1883"}),
     ("1798107072: New client connected from 2001:db8:1:2:3:4:5:6:80 as gw (p5, c1, k60).", {"c6a2": "2001:db8:1:2:3:4:5:6", "spt": "80"}),
     ("1798107072: New client connected from 2001:db8:1:2:3:4:5:1883 as gw (p5, c1, k60).", {"c6a2": "2001:db8:1:2:3:4:5:1883", "spt": None}),
+    ("1798107072: New client connected from ::ffff:192.0.2.24:43985 as gw (p5, c1, k30).", {"vendor": "Eclipse", "c6a2": "::ffff:192.0.2.24", "spt": "43985"}),
+    ("1798107072: New connection from ::ffff:192.0.2.24:80 on port 1883.", {"c6a2": "::ffff:192.0.2.24", "spt": "80", "dpt": "1883"}),
     ("1798107072: New connection from 2001:db8::5:1024 on port 1883.", {"c6a2": "2001:db8::5", "spt": "1024", "dpt": "1883"}),
     ("1798107072: New client connected from 2001:db8::5 as gw (p5, c1, k60).", {"vendor": "Eclipse", "c6a2": "2001:db8::5"}),
 ])

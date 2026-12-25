@@ -7,17 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.1] - 2026-12-25
-
-### Security
-
-- A login name, URL or other text that a stranger chooses can no longer make
-  a message of a mail, FTP, web or any other server look like an event of a
-  Cisco, FortiGate, Sophos or WatchGuard device. 0.8.0 fixed this for sshd,
-  sudo and su only. A device is now recognized by how its message starts,
-  and `key=value` pairs after words such as "login failed for" no longer
-  fill `src`, `dst` and `act`.
-
 ### Added
 
 - Pattern files for Azure Firewall, Cortex XDR, CrowdStrike Falcon, CyberArk
@@ -46,6 +35,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A JSON record that stands directly after the host name or program of an
   RFC 5424 header, as CyberArk sends it, was cut apart and lost its start.
+
+## [0.8.1] - 2026-12-25
+
+### Security
+
+- A login name, URL or other text that a stranger chooses can no longer make
+  a message of a mail, FTP, web or any other server look like an event of a
+  Cisco, FortiGate, Sophos or WatchGuard device. 0.8.0 fixed this for sshd,
+  sudo and su only. A device is now recognized by how its message starts,
+  and `key=value` pairs after words such as "login failed for" no longer
+  fill `src`, `dst` and `act`.
 
 ## [0.8.0] - 2026-12-25
 

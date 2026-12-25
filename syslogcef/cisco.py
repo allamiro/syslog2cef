@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from functools import lru_cache
 from typing import Dict, List, Optional, Pattern, Tuple
 
 # An endpoint token: "outside:198.51.100.7/5555", "outside/198.51.100.7(5555)",
@@ -135,6 +136,9 @@ _IDENTITY_RE = re.compile(r"\([^()]*[^()\d][^()]*\)$")
 _PORT_RE = re.compile(r"^(?P<head>.+?)(?:/(?P<slash>\d{1,5})|\((?P<paren>\d{1,5})\))$", re.DOTALL)
 
 
+# Cached: a message repeats its addresses (real and mapped), and so do the
+# messages of a stream.
+@lru_cache(maxsize=4096)
 def _address(text: str) -> Optional[str]:
     try:
         return str(ipaddress.ip_address(text))

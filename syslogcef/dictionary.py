@@ -49,6 +49,12 @@ def cef_keys() -> Dict[str, Tuple[str, int]]:
 
 
 @lru_cache(maxsize=1)
+def cef_keys_by_lower() -> Dict[str, str]:
+    """Lowercase spelling -> CEF key, to restore a key's exact spelling."""
+    return {key.lower(): key for key in cef_keys()}
+
+
+@lru_cache(maxsize=1)
 def consumer_keys() -> FrozenSet[str]:
     """Keys the ArcSight side sets; producers should not emit these."""
     return frozenset(
@@ -62,4 +68,4 @@ def field_aliases() -> Dict[str, str]:
     return dict(_load()["aliases"])
 
 
-__all__ = ["cef_keys", "consumer_keys", "field_aliases"]
+__all__ = ["cef_keys", "cef_keys_by_lower", "consumer_keys", "field_aliases"]

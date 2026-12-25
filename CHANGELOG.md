@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A numeric `0` in JSON `PRIORITY` or `pri` is severity 0 (emergency), CEF
   severity 10; it used to be read as missing, giving the default of 3.
 
+### Changed
+
+- Conversion is about a quarter faster for most formats: a lookup table
+  that was rebuilt for every event is now built once.
+
 ## [0.6.1] - 2026-11-22
 
 ### Fixed

@@ -169,7 +169,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     # including kv pairs extracted from adaptive-parsed lines — so
     # mappings and validation always see canonical CEF keys. Original
     # keys are kept; an existing canonical key is never overwritten.
-    from .dictionary import cef_keys, field_aliases
+    from .dictionary import cef_keys_by_lower, field_aliases
 
     # Source formats frequently vary only in field-name casing (SRCIP,
     # SrcIp, srcip). Preserve every original key, add a lowercase spelling,
@@ -182,7 +182,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
 
     # Restore the dictionary's exact spelling for canonical camelCase CEF
     # keys (DeviceExternalId -> deviceExternalId), again without overwrite.
-    canonical_by_lower = {key.lower(): key for key in cef_keys()}
+    canonical_by_lower = cef_keys_by_lower()
     for key in list(event.kv):
         lower = key.lower()
         canonical = canonical_by_lower.get(lower)

@@ -1,0 +1,38 @@
+{
+  "patterns": [
+    {
+      "name": "veeam_backup",
+      "description": "Veeam Backup & Replication events.",
+      "match": "msg",
+      "contains": [
+        "[categoryId=",
+        "VbrHostName=\""
+      ],
+      "regex": "^\\[categoryId=\\d{1,8} instanceId=(?P<event_code>\\d{1,10}) (?:.{0,4000}? Endpoint=\"(?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}):(?P<spt>\\d{1,5})\" )?",
+      "format": "kv",
+      "fields": {
+        "src": "SourceIpAddress",
+        "duser": "UserName",
+        "event_name": "Description"
+      },
+      "vendor": "Veeam",
+      "product": "Backup & Replication",
+      "examples": [
+        {
+          "line": "[categoryId=0 instanceId=44100 RequestID=\"8f3c1d64\" SourceIpAddress=\"198.51.100.42\" UserName=\"EXAMPLE\\alice\" VbrHostName=\"vbr1\" Version=\"1\" Description=\"A restore request has been received.\"]",
+          "expect": {
+            "src": "198.51.100.42",
+            "event_code": 44100
+          }
+        },
+        {
+          "line": "[categoryId=0 instanceId=41800 EventType=\"Unsuccessful\" Endpoint=\"198.51.100.20:56164\" UserName=\"EXAMPLE\\alice\" VbrHostName=\"vbr1\" Version=\"1\" Description=\"Failed attempt to delete backup.\"]",
+          "expect": {
+            "src": "198.51.100.20",
+            "spt": 56164
+          }
+        }
+      ]
+    }
+  ]
+}

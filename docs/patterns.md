@@ -567,6 +567,10 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 - `regex` is optional here. When present it must match too, and its groups
   win over `fields`. Use it to tell a format apart from others: a pattern
   with neither `app`, `contains` nor `regex` reads every JSON message.
+- Text before a JSON record, as in `door event 7: {"client": ...}`, is what
+  `regex` is for: `^door event \\d+: ` matches it, and the record is read from
+  where the match ends. A single word such as `door: ` is the program name of
+  the syslog header; name it in `app`.
 - Placeholders such as `-` and `N/A` are left out, and so is a value that
   does not fit its CEF key, such as a name in `src`. A pair that occurs twice
   with different values is left out as well: whoever writes the text inside

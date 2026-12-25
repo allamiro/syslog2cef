@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pattern files for Azure Firewall, Cortex XDR, CrowdStrike Falcon, CyberArk
+  Vault, Istio and Envoy access logs, Kubernetes audit events, PingDirectory,
+  Proofpoint on Demand, Trellix ePolicy Orchestrator, Vectra and Veeam; and
+  for network load balancer and Route 53 logs of AWS, DNS and firewall logs of
+  Zscaler NSS in JSON, network and attack logs of the Barracuda WAF, and
+  connections of Mosquitto. **These events change vendor, product and event
+  class ID**: most were reported as `Linux|Syslog|...|linux.syslog`.
+- A pattern file can read JSON that follows other text, such as
+  `door event 7: {...}`: the record starts where the `regex` match ends.
 - `--validate` and `--strict` know the CEF keys `dvcmac`,
   `destinationTranslatedZoneKey`, `parserVersion` and `parserIdentifier`.
   They were reported as "not in the ArcSight dictionary", and their values
@@ -22,6 +31,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- WatchGuard messages about VPN negotiations, logins and spoofed addresses
+  report the address, user and verdict they state.
+- FortiGate VPN and administrator events report `src` from `remip` or from
+  `ui="ssh(192.0.2.1)"`, and Sophos threat events from `sourceip`.
+- Cisco ASA messages 106016, 315011, 716059, 725001, 725002, 750002 and
+  113005 report the address in more of their wordings, and Juniper SRX events
+  whose structured data starts with `reason`.
+- `sourceAddress`, `destinationPort` and other full names in a CEF record are
+  written with their keys, `src` and `dpt`.
 - **A pipe in an extension value is written as `|`, no longer as `\|`.** The
   CEF standard escapes pipes in the header only, so a SIEM could show the
   backslash as part of the value. Rules or parsers that look for `\|` in
@@ -30,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A JSON record that stands directly after the host name or program of an
+  RFC 5424 header, as CyberArk sends it, was cut apart and lost its start.
 - `--strict` no longer rejects dates that the CEF standard allows: without a
   year, with milliseconds, or with a time zone
   (`Jan 18 2026 11:07:53.250 UTC`). Only `MMM dd yyyy HH:mm:ss` and epoch

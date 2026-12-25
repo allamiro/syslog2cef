@@ -1,0 +1,239 @@
+{
+  "patterns": [
+    {
+      "name": "crowdstrike_firewall",
+      "description": "CrowdStrike Falcon firewall matches of a connection from outside.",
+      "match": "msg",
+      "contains": [
+        "\"FirewallMatchEvent\"",
+        "\"ConnectionDirection\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ConnectionDirection\" ?: ?\"1\")",
+      "format": "json",
+      "fields": {
+        "src": "event.RemoteAddress",
+        "spt": "event.RemotePort",
+        "dst": "event.LocalAddress",
+        "dpt": "event.LocalPort",
+        "dhost": "event.HostName",
+        "event_code": "metadata.eventType",
+        "event_name": "event.RuleName"
+      },
+      "vendor": "CrowdStrike",
+      "product": "Falcon",
+      "examples": [
+        {
+          "line": "{\"metadata\":{\"customerIDString\":\"abc\",\"eventType\":\"FirewallMatchEvent\"},\"event\":{\"ConnectionDirection\":\"1\",\"HostName\":\"PC1\",\"LocalAddress\":\"192.0.2.30\",\"LocalPort\":\"445\",\"RemoteAddress\":\"198.51.100.8\",\"RemotePort\":\"53452\",\"RuleName\":\"Inbound SMB\"}}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 53452,
+            "dst": "192.0.2.30",
+            "dpt": 445,
+            "event_name": "Inbound SMB"
+          }
+        }
+      ]
+    },
+    {
+      "name": "crowdstrike_alert",
+      "description": "CrowdStrike Falcon alerts.",
+      "match": "msg",
+      "contains": [
+        "\"composite_id\"",
+        "\"cid\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"composite_id\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "source_endpoint_address_ip4",
+          "source_ips.0",
+          "device.local_ip",
+          "local_ip"
+        ],
+        "dst": [
+          "target_endpoint_address_ip4",
+          "destination_ips.0"
+        ],
+        "shost": [
+          "source_endpoint_host_name",
+          "source_hosts.0",
+          "device.hostname"
+        ],
+        "suser": [
+          "source_account_name",
+          "user_name",
+          "user_names.0"
+        ],
+        "duser": "target_account_name",
+        "event_code": "name",
+        "event_name": [
+          "display_name",
+          "name"
+        ],
+        "act": "pattern_disposition_description",
+        "fname": "filename"
+      },
+      "vendor": "CrowdStrike",
+      "product": "Falcon",
+      "examples": [
+        {
+          "line": "{\"cid\":\"abc\",\"composite_id\":\"abc:ind:1\",\"name\":\"IdpPolicyDenied\",\"display_name\":\"Identity verification denied\",\"source_account_name\":\"alice\",\"source_endpoint_address_ip4\":\"192.0.2.30\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice",
+            "event_code": "IdpPolicyDenied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "crowdstrike_falcon",
+      "description": "CrowdStrike Falcon detections and audit events.",
+      "match": "msg",
+      "contains": [
+        ":"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"(?:customerIDString|CustomerIdString|FalconHostLink)\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "event.LocalIP",
+          "event.LocalAddress",
+          "event.LocalIPv6",
+          "event.UserIp",
+          "event.SourceIp",
+          "LocalIP",
+          "LocalIPv6",
+          "UserIp"
+        ],
+        "spt": "event.LocalPort",
+        "dst": "event.RemoteAddress",
+        "dpt": "event.RemotePort",
+        "shost": [
+          "event.ComputerName",
+          "event.Hostname",
+          "ComputerName",
+          "Hostname"
+        ],
+        "suser": [
+          "event.UserName",
+          "event.UserId",
+          "UserName",
+          "UserId"
+        ],
+        "event_code": [
+          "metadata.eventType",
+          "event.Name",
+          "EventType",
+          "Name"
+        ],
+        "event_name": [
+          "event.DetectName",
+          "event.Name",
+          "event.OperationName",
+          "DetectName",
+          "Name",
+          "OperationName"
+        ],
+        "act": [
+          "event.PatternDispositionDescription",
+          "PatternDispositionDescription"
+        ],
+        "fname": [
+          "event.FileName",
+          "FileName"
+        ]
+      },
+      "vendor": "CrowdStrike",
+      "product": "Falcon",
+      "examples": [
+        {
+          "line": "{\"metadata\":{\"customerIDString\":\"abc\",\"eventType\":\"DetectionSummaryEvent\"},\"event\":{\"ComputerName\":\"PC1\",\"UserName\":\"alice\",\"DetectName\":\"Suspicious Activity\",\"FileName\":\"rundll32.exe\",\"LocalIP\":\"192.0.2.30\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice",
+            "event_code": "DetectionSummaryEvent",
+            "event_name": "Suspicious Activity"
+          }
+        }
+      ]
+    },
+    {
+      "name": "crowdstrike_sensor_inbound",
+      "description": "CrowdStrike sensor events of a connection from outside.",
+      "match": "msg",
+      "contains": [
+        "\"event_simpleName\"",
+        "\"ConnectionDirection\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ConnectionDirection\" ?: ?\"1\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "RemoteAddressIP4",
+          "RemoteAddressIP6"
+        ],
+        "spt": "RemotePort",
+        "dst": [
+          "LocalAddressIP4",
+          "LocalAddressIP6"
+        ],
+        "dpt": "LocalPort",
+        "event_code": "event_simpleName",
+        "event_name": "event_simpleName"
+      },
+      "vendor": "CrowdStrike",
+      "product": "Falcon",
+      "examples": [
+        {
+          "line": "{\"event_simpleName\":\"NetworkReceiveAcceptIP4\",\"ConnectionDirection\":\"1\",\"LocalAddressIP4\":\"192.0.2.30\",\"LocalPort\":\"22\",\"RemoteAddressIP4\":\"198.51.100.8\",\"RemotePort\":\"50123\",\"aip\":\"203.0.113.1\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 50123,
+            "dst": "192.0.2.30",
+            "dpt": 22
+          }
+        }
+      ]
+    },
+    {
+      "name": "crowdstrike_sensor",
+      "description": "CrowdStrike sensor events.",
+      "match": "msg",
+      "contains": [
+        "\"event_simpleName\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"event_simpleName\")",
+      "format": "json",
+      "fields": {
+        "dst": [
+          "RemoteAddressIP4",
+          "RemoteAddressIP6"
+        ],
+        "dpt": "RemotePort",
+        "src": [
+          "LocalAddressIP4",
+          "LocalAddressIP6"
+        ],
+        "spt": "LocalPort",
+        "event_code": "event_simpleName",
+        "event_name": "event_simpleName"
+      },
+      "vendor": "CrowdStrike",
+      "product": "Falcon",
+      "examples": [
+        {
+          "line": "{\"event_simpleName\":\"NetworkConnectIP4\",\"ConnectionDirection\":\"0\",\"LocalAddressIP4\":\"192.0.2.30\",\"LocalPort\":\"50123\",\"RemoteAddressIP4\":\"198.51.100.8\",\"RemotePort\":\"443\",\"aip\":\"203.0.113.1\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 50123,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "event_code": "NetworkConnectIP4"
+          }
+        }
+      ]
+    }
+  ]
+}

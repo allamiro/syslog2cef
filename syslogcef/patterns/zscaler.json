@@ -59,6 +59,94 @@
           }
         }
       ]
+    },
+    {
+      "name": "zscaler_nss_dns",
+      "description": "Zscaler NSS DNS logs in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"zscalernss-dns\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"sourcetype\" ?: ?\"zscalernss-dns\")",
+      "format": "json",
+      "fields": {
+        "src": "event.clt_sip",
+        "dst": "event.srv_dip",
+        "dpt": "event.srv_dport",
+        "duser": "event.user",
+        "destinationDnsDomain": "event.dns_req",
+        "act": "event.reqaction",
+        "reason": "event.error"
+      },
+      "values": {
+        "act": {
+          "REQ_ALLOW": "permitted",
+          "REQ_BLOCK": "denied"
+        }
+      },
+      "vendor": "Zscaler",
+      "product": "NSS",
+      "examples": [
+        {
+          "line": "{\"sourcetype\":\"zscalernss-dns\",\"event\":{\"clt_sip\":\"192.0.2.38\",\"srv_dip\":\"198.51.100.53\",\"srv_dport\":\"53\",\"user\":\"bob@example.com\",\"dns_req\":\"www.example.com\",\"reqaction\":\"REQ_ALLOW\"}}",
+          "expect": {
+            "src": "192.0.2.38",
+            "dst": "198.51.100.53",
+            "dpt": 53,
+            "act": "permitted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "zscaler_nss_firewall",
+      "description": "Zscaler NSS firewall logs in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"zscalernss-fw\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"sourcetype\" ?: ?\"zscalernss-fw\")",
+      "format": "json",
+      "fields": {
+        "src": "event.csip",
+        "spt": "event.csport",
+        "dst": [
+          "event.cdip",
+          "event.sdip"
+        ],
+        "dpt": [
+          "event.cdport",
+          "event.sdport"
+        ],
+        "proto": "event.proto",
+        "act": "event.action",
+        "duser": "event.user",
+        "in": "event.inbytes",
+        "out": "event.outbytes"
+      },
+      "values": {
+        "act": {
+          "Allow": "permitted",
+          "Allowed": "permitted",
+          "Deny": "denied",
+          "Blocked": "denied",
+          "Block": "denied"
+        }
+      },
+      "vendor": "Zscaler",
+      "product": "NSS",
+      "examples": [
+        {
+          "line": "{\"sourcetype\":\"zscalernss-fw\",\"event\":{\"csip\":\"192.0.2.38\",\"csport\":\"5022\",\"cdip\":\"198.51.100.9\",\"cdport\":\"443\",\"proto\":\"TCP\",\"action\":\"Blocked\",\"user\":\"bob@example.com\"}}",
+          "expect": {
+            "src": "192.0.2.38",
+            "spt": 5022,
+            "dst": "198.51.100.9",
+            "dpt": 443,
+            "act": "denied"
+          }
+        }
+      ]
     }
   ]
 }

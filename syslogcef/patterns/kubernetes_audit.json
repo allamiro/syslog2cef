@@ -1,0 +1,41 @@
+{
+  "patterns": [
+    {
+      "name": "kubernetes_audit",
+      "description": "Kubernetes API server audit events, also from managed clusters.",
+      "match": "msg",
+      "contains": [
+        "\"audit.k8s.io/"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"apiVersion\" ?: ?\"audit.k8s.io/)",
+      "format": "json",
+      "fields": {
+        "src": "sourceIPs.0",
+        "suser": "user.username",
+        "event_code": "verb",
+        "event_name": [
+          "objectRef.resource",
+          "verb"
+        ],
+        "request": "requestURI",
+        "outcome": "responseStatus.code",
+        "requestClientApplication": "userAgent",
+        "reason": "responseStatus.reason"
+      },
+      "vendor": "Kubernetes",
+      "product": "Audit",
+      "examples": [
+        {
+          "line": "{\"kind\":\"Event\",\"apiVersion\":\"audit.k8s.io/v1\",\"stage\":\"ResponseComplete\",\"verb\":\"get\",\"requestURI\":\"/api/v1/secrets\",\"sourceIPs\":[\"192.0.2.10\"],\"user\":{\"username\":\"alice\"},\"objectRef\":{\"resource\":\"secrets\"},\"responseStatus\":{\"code\":403,\"reason\":\"Forbidden\"}}",
+          "expect": {
+            "src": "192.0.2.10",
+            "suser": "alice",
+            "outcome": 403,
+            "event_code": "get",
+            "request": "/api/v1/secrets"
+          }
+        }
+      ]
+    }
+  ]
+}

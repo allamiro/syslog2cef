@@ -1,0 +1,39 @@
+{
+  "patterns": [
+    {
+      "name": "cyberark_vault",
+      "description": "CyberArk Vault audit records in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"audit_record\"",
+        "\"Cyber-Ark\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"audit_record\")",
+      "format": "json",
+      "fields": {
+        "src": "syslog.audit_record.Station",
+        "dst": "syslog.audit_record.GatewayStation",
+        "suser": "syslog.audit_record.Issuer",
+        "duser": "syslog.audit_record.TargetUser",
+        "event_code": "syslog.audit_record.MessageID",
+        "event_name": "syslog.audit_record.Desc",
+        "reason": "syslog.audit_record.Reason",
+        "fname": "syslog.audit_record.File"
+      },
+      "vendor": "CyberArk",
+      "product": "Vault",
+      "examples": [
+        {
+          "line": "{\"format\":\"elastic\",\"version\":\"1.0\",\"syslog\":{\"audit_record\":{\"Hostname\":\"VAULT\",\"Vendor\":\"Cyber-Ark\",\"Product\":\"Vault\",\"MessageID\":\"295\",\"Desc\":\"Retrieve password\",\"Issuer\":\"alice\",\"TargetUser\":\"\",\"File\":\"Root\\\\db-admin\",\"Station\":\"192.0.2.20\",\"GatewayStation\":\"198.51.100.4\",\"Reason\":\"ticket 7\"}}}",
+          "expect": {
+            "src": "192.0.2.20",
+            "dst": "198.51.100.4",
+            "suser": "alice",
+            "event_code": 295,
+            "event_name": "Retrieve password"
+          }
+        }
+      ]
+    }
+  ]
+}

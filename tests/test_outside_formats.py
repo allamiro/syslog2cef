@@ -163,7 +163,7 @@ def test_a_passed_on_record_gains_only_the_device():
 
 
 def test_json_behind_a_name():
-    check('vectra_json_audit -: {"user": "bob", "source_ip": "192.0.2.1"}', src="192.0.2.1", duser="bob")
+    check('vectra_json_audit -: {"user": "bob", "source_ip": "192.0.2.1"}', src="192.0.2.1", suser="bob")
     check('<13>Dec 24 10:11:12 h1 api: bad request {"source_ip": "192.0.2.66"}', src=None)
 
 

@@ -8,7 +8,7 @@
         "Z ",
         " \""
       ],
-      "regex": "^(?:\\w{2,5} )?\\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z (?:\\S{1,255}) (?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5}) (?:-|(?P<dst>[0-9A-Fa-f:.]{2,45}):(?P<dpt>\\d{1,5}))(?: -?[\\d.]{1,16}){3} (?P<outcome>\\d{3}|-) (?:\\d{3}|-) (?:\\d{1,20}) (?:\\d{1,20}) \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\\s\"]{1,8192})[^\"]{0,16}\"",
+      "regex": "^(?:(?:https?|h2|grpcs|wss?) )?\\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z (?:\\S{1,255}) (?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5}) (?:-|(?P<dst>[0-9A-Fa-f:.]{2,45}):(?P<dpt>\\d{1,5}))(?: -?[\\d.]{1,16}){3} (?P<outcome>\\d{3}|-) (?:\\d{3}|-) (?:\\d{1,20}) (?:\\d{1,20}) \"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\\s\"]{1,8192})|- )[^\"]{0,4096}\"",
       "vendor": "AWS",
       "product": "Elastic Load Balancing",
       "examples": [
@@ -54,6 +54,58 @@
             "spt": 11040,
             "outcome": 200,
             "request": "/index.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_network_load_balancer",
+      "description": "Access logs of network load balancers.",
+      "match": "msg",
+      "contains": [
+        "tls ",
+        " net/"
+      ],
+      "regex": "^tls \\d\\.\\d \\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z? net/\\S{1,255} \\S{1,64} (?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5}) (?P<dst>[0-9A-Fa-f:.]{2,45}):(?P<dpt>\\d{1,5}) \\d{1,20} (?:\\d{1,20}|-) \\d{1,20} \\d{1,20} ",
+      "vendor": "AWS",
+      "product": "Elastic Load Balancing",
+      "examples": [
+        {
+          "line": "tls 2.0 2026-12-24T10:11:12 net/my-nlb/c6e77e28c25b2234 g3d4b5e8bb8464cd 192.0.2.39:2817 10.0.0.1:80 5 2 98 246 - arn:aws:acm:us-east-2:123456789012:certificate/2a1 - ECDHE-RSA-AES128-SHA tlsv12 - www.example.com - - - 2026-12-24T10:11:12",
+          "expect": {
+            "src": "192.0.2.39",
+            "spt": 2817,
+            "dst": "10.0.0.1",
+            "dpt": 80
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_route53_query",
+      "description": "Route 53 public DNS query logs.",
+      "match": "msg",
+      "contains": [
+        "Z "
+      ],
+      "regex": "^\\d\\.\\d \\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z Z?\\w{4,32} (?P<destinationDnsDomain>\\S{1,255}) (?P<event_name>[A-Z0-9]{1,10}) (?P<outcome>[A-Z]{4,10}) (?P<proto>UDP|TCP) [A-Z]{3}\\d{1,3}(?:-\\w{1,8})? (?P<src>[0-9A-Fa-f:.]{2,45}) \\S{1,64}\\s*$",
+      "vendor": "AWS",
+      "product": "Route 53",
+      "examples": [
+        {
+          "line": "1.0 2026-12-24T10:11:12.130Z Z123412341234 example.com A NOERROR UDP FRA6 192.0.2.53 -",
+          "expect": {
+            "src": "192.0.2.53",
+            "proto": "UDP",
+            "outcome": "NOERROR",
+            "destinationDnsDomain": "example.com"
+          }
+        },
+        {
+          "line": "1.0 2026-12-24T10:11:12.130Z Z123412341234 missing.example.com A NXDOMAIN UDP IAD12 192.0.2.53 198.51.100.0/24",
+          "expect": {
+            "src": "192.0.2.53",
+            "outcome": "NXDOMAIN"
           }
         }
       ]

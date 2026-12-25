@@ -163,12 +163,17 @@ def _protocol_name(proto: str) -> str:
 
 def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
     """CEF names of the fields a pattern file captured; these always win."""
-    from .dictionary import field_aliases
+    from .dictionary import cef_keys_by_lower, field_aliases
 
     if not event.fields:
         return frozenset()
-    aliases = field_aliases()
-    return frozenset(event.fields) | {aliases.get(key.lower(), key) for key in event.fields}
+    aliases, canonical = field_aliases(), cef_keys_by_lower()
+    names = set(event.fields)
+    # A capture may be spelled SRC, externalid or srcip; resolve each the
+    # way _derive_common_fields does.
+    for lower in {name.lower() for name in event.fields}:
+        names |= {lower, canonical.get(lower, lower), aliases.get(lower, lower)}
+    return frozenset(names)
 
 
 def _derive_firewall_fields(event: NormalizedEvent) -> None:

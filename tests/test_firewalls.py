@@ -6,6 +6,7 @@ documentation addresses.
 
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -236,6 +237,19 @@ def test_pattern_captures_win(tmp_path):
         clear_patterns()
     assert event.kv["src"] == "em0"  # what the user's pattern says, right or wrong
     assert event.kv["dst"] == "198.51.100.7"
+
+
+@pytest.mark.parametrize("name, field", [("SRC", "src"), ("srcip", "src"), ("SRC_IP", "src"), ("externalid", "externalId")])
+def test_pattern_captures_win_in_any_spelling(tmp_path, name, field):
+    file = tmp_path / "p.json"
+    file.write_text(json.dumps({"patterns": [{"name": "x", "match": "msg", "regex": rf"^5,,,(?P<{name}>\d+),"}]}))
+    try:
+        load_patterns(file)
+        event = normalize_event(parse_syslog(pf(PF_CASES[0][0])))
+    finally:
+        clear_patterns()
+    assert event.vendor == "pfsense"
+    assert event.kv[field] == "1000000103"
 
 
 @pytest.mark.parametrize(

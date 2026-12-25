@@ -4,7 +4,7 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, FrozenSet, Optional
+from typing import Any, Dict, FrozenSet, Optional, Tuple
 
 from .cisco import extract_fields as extract_cisco_fields
 from .custom import read_bundled
@@ -15,6 +15,7 @@ from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
 from .linux import FIELD_NAMES, extract_fields, fields_from_pairs, is_login_program
 from .parsers import ParsedEvent
+from .services import is_access_log
 from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word, without_repeat
 
 logger = logging.getLogger(__name__)
@@ -244,6 +245,10 @@ def _derive_firewall_fields(event: NormalizedEvent) -> None:
                 event.kv[name] = fields[name]
 
 
+# Pairs that a login name, URL or command may hold.
+_TYPED_NAMES = ("src", "spt", "dst", "dpt", "act")
+
+
 def _derive_linux_fields(event: NormalizedEvent) -> None:
     """Provide the ``linux.*`` fields the Linux mapping reports.
 
@@ -271,6 +276,15 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
         for name, value in fields.items():
             if value and name not in captured:
                 event.kv[name] = value
+        typed: Tuple[str, ...] = ()
+        if is_access_log(event.msg):
+            typed = _TYPED_NAMES + ("suser", "duser")
+        elif is_login_program(event.app):
+            # Its users may be stated as a pair: "user=root" of PAM.
+            typed = _TYPED_NAMES
+        for name in typed:
+            if name not in captured and not fields.get(name):
+                event.kv.pop(name, None)
     # What a pattern file captured wins over the built-in reading.
     for name in captured:
         if name in FIELD_NAMES and event.kv.get(name):
@@ -412,11 +426,13 @@ _OPENING_RE = re.compile(rf"\s*(?:{_HEADER_TOKEN}\s+){{0,12}}")
 # Without a program, one more word can only be the name of the device.
 _OPENING_WITH_HOST_RE = re.compile(rf"\s*(?:{_HEADER_TOKEN}\s+){{0,6}}[\w.-]{{1,128}}:?\s+(?:{_HEADER_TOKEN}\s+){{0,8}}")
 _PAIR_START_RE = re.compile(r"[\w-]{1,64}=")
+# "client - name [time] ...": the name may be written like a device's code.
+_WEB_CLIENT_RE = re.compile(r"\s*(?:[^\s%]{1,255} ){1,2}- ")
 
 
 def _opens_with(event: ParsedEvent, regex: "re.Pattern[str]") -> "Optional[re.Match[str]]":
     """Match *regex* where the device's own message starts, and only there."""
-    if is_login_program(event.app):
+    if is_login_program(event.app) or (_WEB_CLIENT_RE.match(event.msg) and is_access_log(event.msg)):
         return None
     opening = _OPENING_RE.match(event.msg)
     match = regex.match(event.msg, opening.end()) if opening else None

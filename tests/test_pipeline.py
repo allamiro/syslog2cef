@@ -82,6 +82,6 @@ def test_unsatisfiable_template_warns_once_not_per_event(caplog, monkeypatch):
     mapping = {"extensions": {"dpt": "%(dpt)d"}}
     with caplog.at_level("DEBUG", logger="syslogcef.cef"):
         for port in ("a", "b", "c"):
-            convert_line(f"<13>Jan  2 10:00:00 web01 sshd[1]: dstport={port}", mapping=mapping)
+            convert_line(f"<13>Jan  2 10:00:00 web01 app[1]: dstport={port}", mapping=mapping)
     records = [r for r in caplog.records if "%(dpt)d" in r.getMessage()]
     assert [r.levelname for r in records] == ["WARNING", "DEBUG", "DEBUG"]

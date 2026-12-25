@@ -49,7 +49,7 @@ _ACCESS_COLUMN_RE = re.compile(r"[^\"\[\]|]{0,120}\| ?")
 _ACCESS_RE = re.compile(
     rf"(?:[^\s\"\[\]]{{0,255}}[A-Za-z][^\s\"\[\]]{{0,255}} )?(?P<src>{_IP}) "
     rf"(?:(?P<behind>{_IP}) )?\S{{1,64}} (?P<suser>(?:[^\"\\]|\\.){{1,8192}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}[: ][^\]]{{8,24}}\] "
-    r"\"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})(?: HTTP/[\d.]{1,4})?|(?:[^\"\\]|\\.){0,4096})\" (?P<outcome>\d{3})(?!\d)"
+    r"\"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,16384})(?: HTTP/[\d.]{1,4})?|(?:[^\"\\]|\\.){0,16384})\" (?P<outcome>\d{3})(?!\d)"
 )
 _NGINX_ERROR_RE = re.compile(r"(?:\d{4}/\d\d/\d\d \d\d:\d\d:\d\d )?\[(?:debug|info|notice|warn|error|crit|alert|emerg)\] \d{1,10}#\d{1,10}: ")
 _NGINX_CLIENT_RE = re.compile(rf", client: (?P<src>{_IP})(?=,|$)")
@@ -60,23 +60,61 @@ _HAPROXY_REQUEST_RE = re.compile(r" (?P<outcome>\d{3}) \d{1,12} .{0,512}? \"(?P<
 
 # Drupal's syslog module: site|time|type|address|request|referer|uid|link|text.
 _DRUPAL_RE = re.compile(rf"https?://[^|\s]{{1,255}}\|\d{{10}}\|(?P<act>[^|]{{1,64}})\|(?P<src>{_IP})\|(?P<request>[^|\s]{{0,2048}})\|")
+_ACCESS_TIME_RE = re.compile(r"\[\d\d/[A-Z][a-z]{2}/\d{4}[: ][^\]\"]{8,24}\] \"")
+
+
+def is_access_log(msg: str) -> bool:
+    """Whether *msg* has the time and the quoted request of a web server's log."""
+    return '"' in msg and _ACCESS_TIME_RE.search(msg) is not None
+
+
+def _skip_column(msg: str, start: int) -> Optional[int]:
+    """The end of the "thread |" column at *start*, if there is one.
+
+    A login name may hold "| 192.0.2.1 - x" itself: before that are the client
+    and a "-", which no column holds.
+    """
+    column = _ACCESS_COLUMN_RE.match(msg, start)
+    if column is None or any(word == "-" or is_ip(word) for word in column.group().split()):
+        return None
+    return column.end()
+
+
+def _access_client(msg: str) -> Optional[Fields]:
+    """What an access log line states that does not fit ``_ACCESS_RE``.
+
+    The client may be a host name, and a name or URL longer than expected.
+    ``src=`` in such a line is text of the client, so only the client itself
+    is read, or nothing.
+    """
+    if not is_access_log(msg):
+        return None
+    start = 0
+    for _ in range(3):
+        end = _skip_column(msg, start)
+        if end is None:
+            break
+        start = end
+    words = msg[start:start + 600].split(" ", 2)[:2]
+    if len(words) < 2 or any(char in word for word in words for char in "=\"[|"):
+        return None
+    # The virtual host may come first.
+    address = next(filter(None, (split_endpoint(word)[0] for word in words)), None)
+    return {"src": address.partition("%")[0] if address else None}
 
 
 def _web(app: str, msg: str) -> Optional[Fields]:
     match = _ACCESS_RE.match(msg) if '"' in msg else None
     if match is None and '"' in msg:
-        # The client stands after the first column that fits. A login name may
-        # hold "| 192.0.2.1 - x" itself: before that are the client and a "-",
-        # which no column holds.
-        end = 0
+        # The client stands after the first column that fits.
+        end = _skip_column(msg, 0)
         for _ in range(3):
-            column = _ACCESS_COLUMN_RE.match(msg, end)
-            if column is None or any(word == "-" or is_ip(word) for word in column.group().split()):
+            if end is None:
                 break
-            end = column.end()
             match = _ACCESS_RE.match(msg, end)
             if match:
                 break
+            end = _skip_column(msg, end)
     if match:
         fields: Fields = match.groupdict()
         behind = fields.pop("behind")
@@ -84,6 +122,9 @@ def _web(app: str, msg: str) -> Optional[Fields]:
             # A proxy on the same host passed the request on.
             fields["src"] = behind
         return fields
+    client = _access_client(msg)
+    if client is not None:
+        return client
     if app == "haproxy" and msg.startswith("Connect from "):
         match = _HAPROXY_CONNECT_RE.match(msg)
         return match.groupdict() if match else None
@@ -448,6 +489,11 @@ def read(app: Optional[str], msg: str, raw: str) -> Optional[Fields]:
     if program == "SFIMS":
         # Firepower Management Center writes the events FTD does.
         return dict(from_ftd_event(msg))
+    if is_access_log(msg):
+        # Before the rules below: a URL may hold "audit(1.1:1):" too.
+        fields = _web(program, msg)
+        if fields is not None:
+            return fields
     if "audit(" in msg[:320]:
         return _audit(program, msg)
     if msg.startswith("{"):
@@ -467,4 +513,4 @@ def read(app: Optional[str], msg: str, raw: str) -> Optional[Fields]:
     return _web(program, msg)
 
 
-__all__: List[str] = ["PROGRAMS", "read", "split_endpoint"]
+__all__: List[str] = ["PROGRAMS", "is_access_log", "read", "split_endpoint"]

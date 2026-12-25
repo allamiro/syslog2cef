@@ -14,11 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checked one after the other, which took ten seconds for 40,000 of them and
   far longer for the longest line that TCP accepts. Anyone who could send a
   message to a receiver could hold it up. Since 0.3.3.
-- The login name in a web access log can no longer choose the source address.
-  Such a name needs no valid password: a failed login is logged too. A name
-  like `a | 192.0.2.66 - b` was read as a column and a client of its own.
-  In a mapping of your own, `%(src)s` now is the source that was read from an
-  access log or a login message, not a `src=` in the name.
+- What a client sends to a web server can no longer choose the source address
+  of the event. A login name like `a | 192.0.2.66 - b` was read as a column
+  and a client of its own. In a line that was not recognized, because the
+  client was logged as a host name or the URL was longer than 4,096
+  characters, `src=`, `dst=`, `act=` and `suser=` in the name, the URL or the
+  user agent were reported. No valid login is needed. Since 0.8.0.
+- In a mapping of your own, `%(src)s`, `%(dst)s`, `%(spt)s`, `%(dpt)s` and
+  `%(act)s` no longer hold pairs that were typed into an access log or into
+  the message of a login program such as sshd or sudo. In an access log this
+  goes for `%(suser)s` and `%(duser)s` too. What was read from the message, or
+  by a pattern file of yours, is still there.
+
+### Fixed
+
+- The client is read from access log lines without a status, and from those
+  with a URL of more than 4,096 characters.
 
 ## [0.9.1] - 2026-12-25
 

@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Dict, Mapping, Optional
 
-from .services import read as read_service, split_endpoint
+from .services import is_access_log, read as read_service, split_endpoint
 from .validation import valid_fields
 
 _NAME = r".{0,1000}"
@@ -180,7 +180,7 @@ def extract_fields(app: Optional[str], msg: str, raw: str = "") -> Optional[Dict
         return valid_fields(_from_pam(msg))
     if app in _AUTH_PROGRAMS:
         return valid_fields(_from_program(app, msg))
-    if "SRC=" in msg:
+    if "SRC=" in msg and not is_access_log(msg):
         return valid_fields(_from_netfilter(app, msg))
     fields = read_service(app, msg, raw)
     if fields is None:

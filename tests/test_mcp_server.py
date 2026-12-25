@@ -139,6 +139,13 @@ def test_convert():
     assert data["lines_by_parser"]["unknown"] == data["unrecognized"] == 1
 
 
+def test_convert_explain_names_the_bundled_pattern():
+    line = "1798107072.899  16867 192.0.2.111 TCP_MISS/200 6256 GET http://www.example.com/ - HIER_DIRECT/203.0.113.134 -"
+    result = call("convert_syslog", lines=[line], explain=True)[0]
+    assert result["records"][0]["bundled_pattern"] == "squid"
+    assert result["unrecognized"] == 0
+
+
 def test_convert_explain():
     record = call("convert_syslog", lines=[ASA], explain=True)[0]["records"][0]
     assert (record["parser"], record["mapping"]) == ("rfc3164", "auto cisco_asa")

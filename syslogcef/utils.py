@@ -25,8 +25,12 @@ MONTHS = {
     "Dec": 12,
 }
 
+# The lookbehind lets a key start only at the beginning of a run of key
+# characters. It rejects no pair (a match starting later in the run would
+# have matched from its beginning too), and without it a long token holding
+# no "=" is rescanned from each of its characters, in quadratic time.
 KEY_VALUE_RE = re.compile(
-    r"(?P<key>[A-Za-z0-9_.-]+)="
+    r"(?<![A-Za-z0-9_.-])(?P<key>[A-Za-z0-9_.-]+)="
     r"(?P<value>\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|"
     r"\S+?(?=,\s*[A-Za-z0-9_.-]+=|\s|$))"
 )

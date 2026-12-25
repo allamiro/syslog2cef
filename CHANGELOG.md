@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Converting a line with a very long unbroken token (an encoded blob, for
+  example) takes time proportional to its length; it used to grow with the
+  square of the length, so a single such line could occupy the converter
+  for many seconds.
 - Cisco lines are recognized with every header IOS, NX-OS and ASA put in
   front of the `%CODE`: a message counter, an origin-id and a sequence
   number (`<189>123: rtr1: 000045: *Mar  1 18:46:11.123: %SYS-5-...`), the

@@ -169,7 +169,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     # including kv pairs extracted from adaptive-parsed lines — so
     # mappings and validation always see canonical CEF keys. Original
     # keys are kept; an existing canonical key is never overwritten.
-    from .dictionary import cef_keys, field_aliases
+    from .dictionary import cef_keys_by_lower, field_aliases
 
     # Source formats frequently vary only in field-name casing (SRCIP,
     # SrcIp, srcip). Preserve every original key, add a lowercase spelling,
@@ -182,7 +182,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
 
     # Restore the dictionary's exact spelling for canonical camelCase CEF
     # keys (DeviceExternalId -> deviceExternalId), again without overwrite.
-    canonical_by_lower = {key.lower(): key for key in cef_keys()}
+    canonical_by_lower = cef_keys_by_lower()
     for key in list(event.kv):
         lower = key.lower()
         canonical = canonical_by_lower.get(lower)
@@ -200,6 +200,12 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     cisco_code = _extract_event_code(event.msg)
     if cisco_code and "event_code" not in event.kv:
         event.kv["event_code"] = cisco_code
+    if cisco_code:
+        # Pairs and pattern captures already present win over the prose.
+        from .cisco import extract_fields
+
+        for key, value in extract_fields(cisco_code, event.msg).items():
+            event.kv.setdefault(key, value)
 
     # Cisco codes embed the severity digit (%SEC-6-IPACCESSLOGRP -> 6);
     # use it when the line carried no PRI. Only a code in Cisco syntax

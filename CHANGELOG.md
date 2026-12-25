@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Cisco ASA, FTD and IOS traffic messages carry `act`, `proto`, `src`,
+  `spt`, `dst`, `dpt`, `duser`, the interfaces, the access list (`cs2`),
+  the NAT addresses and the connection number (`externalId`), taken from
+  the message text. They used to carry only the text itself, so a SIEM
+  could not search them by address. `src` is the side that opened the
+  connection, also for `Built outbound`. The README lists the messages
+  covered.
+
 ### Removed
 
 - The container image's name before 0.4.1, `ghcr.io/allamiro/syslogcef`,
@@ -34,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of being rendered as `[72, 101, ...]`.
 - A numeric `0` in JSON `PRIORITY` or `pri` is severity 0 (emergency), CEF
   severity 10; it used to be read as missing, giving the default of 3.
+
+### Changed
+
+- Conversion is about a quarter faster for most formats: a lookup table
+  that was rebuilt for every event is now built once.
 
 ## [0.6.1] - 2026-11-22
 

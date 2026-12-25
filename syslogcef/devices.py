@@ -67,10 +67,18 @@ def _sonicwall_end(value: str) -> Tuple[Optional[str], Optional[str], Optional[s
     parts = value.split(":")
     if is_ip(value):
         return value, None, None
-    return parts[0], parts[1] if len(parts) > 1 else None, parts[2] if len(parts) > 2 else None
+    return parts[0] or None, parts[1] if len(parts) > 1 else None, parts[2] if len(parts) > 2 else None
+
+
+# "192.0.2.1 id=firewall sn=...": a relay put the address of the device in front.
+_SONICWALL_RELAYED_RE = re.compile(r"(?P<host>\d{1,3}(?:\.\d{1,3}){3})\s+(?=id=\S{1,64}\s+sn=)")
 
 
 def _read_sonicwall(app: Optional[str], msg: str) -> Optional[Fields]:
+    relayed = _SONICWALL_RELAYED_RE.match(msg) if app is None else None
+    if relayed:
+        fields = _read_sonicwall(app, msg[relayed.end():])
+        return None if fields is None else {**fields, "host": relayed.group("host")}
     if not _SONICWALL_RE.match(msg):
         return None
     pairs = _pairs(msg)
@@ -83,8 +91,10 @@ def _read_sonicwall(app: Optional[str], msg: str) -> Optional[Fields]:
         "out": pairs.get("sent"), "in": pairs.get("rcvd"), "rule": pairs.get("rule"),
         "smac": _mac(pairs.get("srcMac")), "dmac": _mac(pairs.get("dstMac")), "cat": pairs.get("Category"),
     }
-    fields["src"], fields["spt"], fields["deviceInboundInterface"] = _sonicwall_end(pairs.get("src") or pairs.get("srcV6", ""))
-    fields["dst"], fields["dpt"], fields["deviceOutboundInterface"] = _sonicwall_end(pairs.get("dst") or pairs.get("dstV6", ""))
+    fields["src"], fields["spt"], fields["deviceInboundInterface"] = _sonicwall_end(pairs.get("src", ""))
+    fields["dst"], fields["dpt"], fields["deviceOutboundInterface"] = _sonicwall_end(pairs.get("dst", ""))
+    # With IPv6 the address stands apart: "src=:28503:WAN srcV6=2001:db8::1".
+    fields["src"], fields["dst"] = fields["src"] or pairs.get("srcV6"), fields["dst"] or pairs.get("dstV6")
     for side, name in (("source", "natSrc"), ("destination", "natDst")):
         fields[f"{side}TranslatedAddress"], fields[f"{side}TranslatedPort"] = _endpoint(pairs.get(name, ""))
     fields["proto"], _, fields["app_name"] = pairs.get("proto", "").partition("/")
@@ -147,7 +157,9 @@ def _read_mikrotik(app: Optional[str], msg: str) -> Optional[Fields]:
 _MERAKI_VERDICT_RE = re.compile(r"(allow|deny)\s|.{0,1000}?\spattern: (allow|deny)\s", re.DOTALL)
 _MERAKI_REQUEST_RE = re.compile(r"(?:^|\s)request: (?P<method>[A-Z]{1,16}) (?P<url>\S+)\s*$")
 _MERAKI_MESSAGE_RE = re.compile(r"\smessage: (?P<name>.{1,512})$", re.DOTALL)
-_MERAKI_ARP_RE = re.compile(r"Blocked ARP Packet from (?P<smac>[0-9A-Fa-f:]{17}) with IP (?P<src>[0-9A-Fa-f:.]{2,45})(?:\s|$)")
+_MERAKI_BLOCKED_RE = re.compile(
+    r"(?P<name>Blocked (?:ARP|RA|DHCP) Packet) from (?P<smac>[0-9A-Fa-f:-]{17}) (?:with IP |\((?=[^\s()]{2,45}\)))(?P<src>[0-9A-Fa-f:.]{2,45})(?:[\s)]|$)"
+)
 
 
 def _read_meraki(app: Optional[str], msg: str) -> Optional[Fields]:
@@ -165,9 +177,9 @@ def _read_meraki(app: Optional[str], msg: str) -> Optional[Fields]:
     if fields["src"] is None:
         # Wireless events name the client in other ways.
         fields["src"] = _endpoint(pairs.get("ip_src") or pairs.get("client_ip") or "")[0]
-        blocked = _MERAKI_ARP_RE.match(msg)
+        blocked = _MERAKI_BLOCKED_RE.match(msg)
         if blocked:
-            fields.update(event_name="Blocked ARP Packet", act="denied", src=blocked.group("src"), smac=blocked.group("smac"))
+            fields.update(event_name=blocked.group("name"), act="denied", src=blocked.group("src"), smac=_mac(blocked.group("smac")))
     verdict = _MERAKI_VERDICT_RE.match(msg)
     if verdict:
         fields["act"] = "denied" if "deny" in verdict.groups() else "permitted"
@@ -192,8 +204,9 @@ _WATCHGUARD_RE = re.compile(r'(?:[0-9A-Z]{8,20} )?(?:\(?[\dT:.-]{5,32}\) )?(?:[\
 _WATCHGUARD_MEMBER_RE = re.compile(
     r'(?:[\w.-]{1,64} ){1,2}(?:\([\dT:.-]{10,32}\) )?[\w-]{1,32}(?:\[\d{1,10}\])?: msg_id="(?P<code>[0-9A-F]{4}-[0-9A-F]{4})"\s?'
 )
+_WATCHGUARD_SERIAL_RE = re.compile(r"[0-9A-Z]{8,20}")
 _WATCHGUARD_TRAFFIC_RE = re.compile(
-    r"(?P<act>Allow|Deny|Drop) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64}) (?:\d{1,5} )?(?P<proto>[a-z][\w-]{1,15}|\d{1,3}) "
+    r"(?:fqdn_(?:src|dst)_match=\"[^\"]{0,256}\" ){0,2}(?P<act>Allow|Deny|Drop) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64}) (?:\d{1,5} )?(?P<proto>[a-z][\w-]{1,15}|\d{1,3}) "
     r"(?:\d{1,3} \d{1,3} )?(?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?: (?P<spt>\d{1,5}) (?P<dpt>\d{1,5}))?(?:\s|$)"
 )
 _WATCHGUARD_ATTACK_RE = re.compile(
@@ -206,6 +219,7 @@ _WATCHGUARD_FROM_RE = re.compile(
     r"(?:(?:(?:Blocked \w{4,8}|IP spoofing): )?Traffic detected|[\w -]{3,64} (?:negotiation|exchange)) from (?P<src>[0-9A-Fa-f:.]{2,45}) to (?P<dst>[0-9A-Fa-f:.]{2,45})(?: on port (?P<dpt>\d{1,5}))?[.\s]"
 )
 _WATCHGUARD_GATEWAYS_RE = re.compile(r" as (?P<role>initiator|responder) .{0,300}? local-?gw:(?P<local>\S{2,51}) remote-?gw:(?P<remote>\S{2,51})(?:\s|$)", re.DOTALL)
+_WATCHGUARD_ARP_RE = re.compile(r"(?P<threat>ARP spoofing) attack detected, ip=(?P<src>[\d.]{7,15}), mac=(?P<smac>[0-9A-Fa-f:]{17})(?:,|$)")
 _WATCHGUARD_BLOCKED_RE = re.compile(r"Temporarily blocking host (?P<src>[0-9A-Fa-f:.]{2,45})(?:\s|$)")
 # The user name is what somebody typed, so a message that states two addresses
 # this way is not read.
@@ -220,6 +234,8 @@ _WATCHGUARD_POLICY_RE = re.compile(r"\((?P<rule>[^()]{1,128})\)\s*$")
 
 def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
     start = _WATCHGUARD_RE.match(msg) or (_WATCHGUARD_MEMBER_RE.match(msg) if app is None else None)
+    if start is not None and msg[:1] == "(" and app is not None and not _WATCHGUARD_SERIAL_RE.fullmatch(app):
+        return None  # a value in brackets that another program logged
     if start is None:
         return None
     fields: Fields = {"event_code": start.group("code"), "event_name": msg[start.end():start.end() + 200].strip() or "event"}
@@ -237,7 +253,7 @@ def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
         if policy:
             fields["rule"] = policy.group("rule")
         return fields
-    match = _WATCHGUARD_ATTACK_RE.match(msg, start.end())
+    match = _WATCHGUARD_ATTACK_RE.match(msg, start.end()) or _WATCHGUARD_ARP_RE.match(msg, start.end())
     if match:
         fields.update(match.groupdict())
         fields["event_name"] = fields["threat"]
@@ -287,9 +303,19 @@ _SEP_KEY_RE = re.compile(rf",\s?({'|'.join(sorted(map(re.escape, _SEP_KEYS), key
 _SEP_FLOW_RE = re.compile(r",(?:(TCP|UDP|ICMP|IP|ETHERNET|OTHERS),)?(Inbound|Outbound)(?:,(TCP|UDP|ICMP|IP|ETHERNET|OTHERS))?,")
 
 
+# The same text without its syslog tag: the computer, then a list of names, or
+# what application control did.
+_SEP_BARE_RE = re.compile(r"(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,[A-Z][a-z]{1,15},)?[\w.-]{1,255},(?:Event Description: |Local Host(?: IP)?: )")
+_SEP_CONTROL_RE = re.compile(r"[\w.-]{1,255},(?P<src>\d{1,3}(?:\.\d{1,3}){3}),(?P<act>Blocked|Allowed|Continue|Terminated),(?P<name>[^,]{0,512}),.{0,512}?,?Begin: \d{4}-", re.DOTALL)
+
+
 def _read_sep(app: Optional[str], msg: str) -> Optional[Fields]:
-    if app != "SymantecServer":
-        return None
+    if app != "SymantecServer" and (app is not None or not _SEP_BARE_RE.match(msg)):
+        control = _SEP_CONTROL_RE.match(msg) if app is None else None
+        if control is None:
+            return None
+        return {"event_code": "sep.control", "event_name": control.group("name") or "application control", "src": control.group("src"),
+                "act": _verdict(control.group("act")) or control.group("act")}
     values: Dict[str, str] = {}
     repeated = set()
     keys = list(_SEP_KEY_RE.finditer(msg))
@@ -371,7 +397,11 @@ def _read_ise(app: Optional[str], msg: str) -> Optional[Fields]:
 _NETSCALER_RE = re.compile(r"(?:[\w-]{1,32} : )?(?:(?P<partition>[a-z]\w{0,63}) )?(?:(?P<module>[A-Z][A-Z0-9_]{1,31}) )?(?P<event>[A-Za-z]\w{1,63}) \d{1,20}(?: \d{1,10})? :\s+")
 _NETSCALER_TAGS_RE = re.compile(r"(?:\[[^\[\]]{0,128}\]){1,16} ")
 # Values run up to " - "; a quoted one may hold anything.
-_NETSCALER_PART_RE = re.compile(r"(?P<key>[A-Z][A-Za-z_]{1,31}(?: ?ip)?):? (?P<value>\"[^\"]*\"|.*)", re.DOTALL)
+_NETSCALER_PART_RE = re.compile(r"(?P<key>[A-Za-z][A-Za-z_]{1,31}(?: ?ip)?):? (?P<value>\"[^\"]*\"|.*)", re.DOTALL)
+
+
+# The application firewall: "192.0.2.1 1000002-PPE1 - profile ...".
+_NETSCALER_APPFW_RE = re.compile(r"(?P<src>[0-9A-Fa-f:.]{2,45}) \d{1,20}-PPE\d{1,3} - ")
 
 
 def _read_netscaler(app: Optional[str], msg: str) -> Optional[Fields]:
@@ -385,11 +415,18 @@ def _read_netscaler(app: Optional[str], msg: str) -> Optional[Fields]:
         part = _NETSCALER_PART_RE.match(text.strip())
         if part:
             parts.setdefault(part.group("key").lower(), part.group("value").strip().strip('"'))
-    for key, side, port in (("source", "src", "spt"), ("client_ip", "src", "spt"), ("clientip", "src", "spt"), ("remote_ip", "src", "spt"), ("destination", "dst", "dpt"), ("vserver", "dst", "dpt")):
+    for key, side, port in (("source", "src", "spt"), ("client_ip", "src", "spt"), ("clientip", "src", "spt"), ("remote_ip", "src", "spt"), ("source_ip", "src", "spt"), ("nsica_session_client_ip", "src", "spt"),
+                            ("destination", "dst", "dpt"), ("vserver", "dst", "dpt"), ("destination_ip", "dst", "dpt"), ("serverip", "dst", "dpt"), ("server_ip", "dst", "dpt"), ("nsica_session_server_ip", "dst", "dpt")):
         address, number = _endpoint(parts.get(key, "").split(" ")[0])
         if address and not fields.get(side):
             fields[side], fields[port] = address, number
-    fields["spt"] = fields.get("spt") or parts.get("clientport")
+    for port, names in (("spt", ("clientport", "source_port", "nsica_session_client_port")), ("dpt", ("serverport", "server_port", "destination_port", "nsica_session_server_port"))):
+        fields[port] = fields.get(port) or next((parts[name] for name in names if parts.get(name)), None)
+    if module == "APPFW" and not fields.get("src"):
+        client = _NETSCALER_APPFW_RE.match(msg, match.end())
+        if client:
+            fields["src"] = client.group("src")
+            fields["act"] = "denied" if msg.rstrip().endswith("<blocked>") else None
     user, at, address = parts.get("context", "").rpartition("@")
     if at:
         fields["duser"] = user
@@ -426,6 +463,8 @@ _READERS: Tuple[Tuple[str, str, Callable[[Optional[str], str], Optional[Fields]]
     ("mikrotik", " via ", _read_mikrotik),
     ("watchguard", "msg_id=", _read_watchguard),
     ("symantec_ep", "SymantecServer", _read_sep),
+    ("symantec_ep", "Remote Host IP: ", _read_sep),
+    ("symantec_ep", "Begin: ", _read_sep),
     ("cisco_ise", ", ", _read_ise),
 )
 

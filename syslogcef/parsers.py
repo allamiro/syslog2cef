@@ -125,6 +125,9 @@ _BARE_RECORD_RE = re.compile(
 _INNER_RFC5424_RE = re.compile(r"1 \d{4}-\d\d-\d\dT\S{8,24} \S{1,255} \S{1,48} \S{1,128} \S{1,32} ")
 # Juniper releases that leave the version of RFC 5424 out.
 _NO_VERSION_RE = re.compile(r"(<\d{1,3}>)(?=\d{4}-\d\d-\d\dT\S{8,24} \S{1,255} RT_\w{1,32} \S{1,128} [A-Z][A-Z0-9_]{2,63} \[)")
+# "<14>1 2026-12-24 10:11:12.123 host app: ...": the version of RFC 5424, but
+# a space in the time and none of the other header fields.
+_VERSION_WITH_SPACED_TIME_RE = re.compile(r"(<\d{1,3}>)1 (?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 
 # Citrix NetScaler: "<134> 12/24/2026:10:11:12 GMT ns1 0-PPE-0 : ...", where
 # older releases leave the date out. The date is month first by default.
@@ -402,6 +405,10 @@ def parse_rfc3164(line: str, *, now: Optional[datetime]) -> ParsedEvent | None:
     )
 
 
+# PAN-OS puts its CSV right after the host: "1,2026/01/06 11:07:53,0011...".
+_CSV_AFTER_HOST_RE = re.compile(r"\d{0,10},\d{4}/\d\d/\d\d")
+
+
 def parse_rfc5424(line: str) -> ParsedEvent | None:
     json_record = _JSON_AFTER_HOST_RE.match(line)
     match = json_record or RFC5424_RE.match(line)
@@ -428,6 +435,9 @@ def parse_rfc5424(line: str) -> ParsedEvent | None:
         gd["app"] = with_pid.group(1)
         if gd["procid"] == "-":
             gd["procid"] = with_pid.group(2)
+    if _CSV_AFTER_HOST_RE.fullmatch(gd["app"]) and not json_record:
+        rest = line[match.start("app"):]
+        gd["app"] = gd["procid"] = gd["msgid"] = "-"
     record = _RECORD_AFTER_HOST_RE.match(line)
     if record:
         # A CEF or LEEF record in place of the remaining header fields.
@@ -499,7 +509,7 @@ def parse_rsyslog_json(line: str) -> ParsedEvent | None:
     except ValueError:
         return None
     pri = _first_value(data, "pri", "syslogpriority")
-    pri = int(pri) if pri is not None else None
+    pri = int(pri) if pri is not None and not isinstance(pri, (dict, list)) else None
     facility, severity = convert_pri(pri)
     # Each alias is tried independently: an invalid value in an earlier
     # key must not mask a valid one in a later key.
@@ -621,6 +631,8 @@ def parse_journalctl_json(line: str) -> ParsedEvent | None:
         if any(key in data for key in _RSYSLOG_MARKER_KEYS):
             return None
     pri_raw = _first_value(data, "PRIORITY", "priority")
+    if isinstance(pri_raw, (dict, list)):
+        return None  # another product's record, where the priority is an object
     pri = int(pri_raw) if pri_raw is not None else None
     facility, severity = convert_pri(pri)
     ts = None
@@ -846,7 +858,9 @@ def parse_meraki(line: str) -> ParsedEvent | None:
     gd = match.groupdict()
     pri = int(gd["pri"]) if gd.get("pri") else None
     facility, severity = convert_pri(pri)
-    seconds, fraction = gd["epoch"][:10], gd["epoch"][10:].lstrip(".")
+    seconds, _, fraction = gd["epoch"].partition(".")
+    if len(seconds) > 10:
+        seconds, fraction = seconds[:10], seconds[10:]  # milliseconds
     ts = datetime.fromtimestamp(int(seconds), tz=timezone.utc).replace(microsecond=int(fraction[:6].ljust(6, "0")))
     return ParsedEvent(
         pri=pri,
@@ -1078,6 +1092,8 @@ def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional
     spaced = _SPACED_PRI_RE.match(line) if "> " in line[:6] else None
     if spaced:
         line = _NO_VERSION_RE.sub(r"\g<1>1 ", spaced.group("pri") + line[spaced.end():], count=1)
+    elif ">1 " in line[:7]:
+        line = _VERSION_WITH_SPACED_TIME_RE.sub(r"\g<1>", line, count=1)
 
     def as_received(event: ParsedEvent) -> ParsedEvent:
         event.raw = original

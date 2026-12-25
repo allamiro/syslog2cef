@@ -63,8 +63,9 @@ def _drop_untranslated(fields: Fields) -> None:
 
 # -- Palo Alto PAN-OS: CSV, positions from "Syslog Field Descriptions" --------
 
-_PAN_RE = re.compile(r"[^,\s]{0,32},\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
-_PAN_LAYOUTS: Mapping[str, Mapping[str, int]] = _DEVICES["palo_alto"]
+# Text in brackets or quotes before the first comma is another program's.
+_PAN_RE = re.compile(r"[\w.:-]{0,32},\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
+_PAN_LAYOUTS: Mapping[str, Mapping[str, Any]] = _DEVICES["palo_alto"]
 
 
 def _read_pan(msg: str, match: "re.Match[str]") -> Fields:
@@ -77,9 +78,11 @@ def _read_pan(msg: str, match: "re.Match[str]") -> Fields:
         values = next(csv.reader([msg]))
     except (csv.Error, StopIteration):
         return fields
-    for name, column in layout.items():
-        if column <= len(values):
-            fields[name] = values[column - 1]
+    for name, columns in layout.items():
+        for column in columns if isinstance(columns, list) else (columns,):
+            if column <= len(values) and values[column - 1]:
+                fields[name] = values[column - 1]
+                break
     if kind == "THREAT" and len(values) > 31:
         fields["request" if subtype == "url" else "fname"] = values[31]
     _drop_untranslated(fields)

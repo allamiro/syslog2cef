@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **The products listed first under Added change vendor, product and event
+  class ID.** They were reported as `Linux|Syslog|...|linux.syslog`. SIEM
+  rules that find them that way must use the new names. Their events no longer
+  state the program and process ID (`sproc`, `dvcpid`), and the host is in
+  `dvchost`, as with other devices.
+
 ### Security
 
+- A login name in brackets can no longer pose as a device. As the user name of
+  a failed FTP login (`[NAME] FAIL LOGIN`) or in a cron line, the text of a
+  Palo Alto CSV record, a WatchGuard message or a CEF record after one word was
+  reported as an event of that device, with the addresses that it stated.
+- A JSON message whose priority is an object or a list no longer writes a
+  Python traceback to the log for each message.
 - One JSON message with half of a character in it, such as
   `{"username":"bob\ud800"}`, can no longer stop the program. The record could
   not be written, whatever the output, so anyone who could send a message to a
@@ -16,6 +30,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now stands in its place.
 - One byte that is not UTF-8 no longer stops `... | syslogcef`. Standard input
   is read like a file: as UTF-8, with `\ufffd` for what is not.
+
+### Added
+
+- Formats that are recognized now: Apache HTTP Server error logs, Atlassian
+  audit events, AWS VPC flow logs (also with more fields, and of ECS tasks),
+  transit gateway flow logs, GuardDuty and Security Hub, Cisco Umbrella proxy,
+  IP and intrusion logs, Claroty, F5 BIG-IP ASM, Jamf Pro, Juniper firewall
+  filters, Keycloak admin events, Menlo Security, Netskope, Nozomi Networks,
+  pfSense web logins, Squid's extended format and Trellix (FireEye) Network
+  Security. Each is a pattern file.
+- Messages that rsyslog shortened (`message repeated 2 times: [ ... ]`) are
+  read like the message inside. `msg` still holds the whole text.
+- Addresses, users and verdicts from more messages: Cisco ASA 304001, 313005
+  and 338301, IOS messages that name the module (`%SYS-SW1-6-LOGOUT`), IOS XE
+  firewall drops and Nexus logins; blocked DHCP and router advertisements of
+  Meraki; ARP spoofing and domain matches of WatchGuard; SonicWall over IPv6
+  or behind a relay; Symantec Endpoint Protection without its syslog tag, and
+  application control; the NetScaler application firewall; IIS connection
+  errors; vCenter logins and transfers; sshd's `PAM 2 more authentication
+  failures`; HAProxy, dhcpd with IPv6, dnsmasq, OpenVPN and audit records of
+  encryption keys.
+- More names of addresses in JSON, and lists that hold one value.
 
 ### Fixed
 
@@ -27,6 +63,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   141.
 - Standard output is always UTF-8, like output files. In another locale a
   character that it lacks ended the run.
+- Palo Alto records right after the host of an RFC 5424 header are read. Their
+  first columns were taken for the program and process ID.
+- Meraki times before September 2001, as sent by a device with an unset clock,
+  no longer keep the message from being read.
+- `<14>1 2026-12-24 10:11:12 host program: ...`, with a space in the time, as
+  vCenter sends it, is read with the right host.
+- A time among the values of a comma-separated list is no longer taken for the
+  time of a header.
 
 ## [0.9.0] - 2026-12-25
 

@@ -1,0 +1,46 @@
+{
+  "patterns": [
+    {
+      "name": "f5_asm",
+      "description": "F5 BIG-IP application security and bot defense events, as key=\"value\" pairs.",
+      "match": "msg",
+      "contains": [
+        "bigip_mgmt_ip=",
+        "client_ip="
+      ],
+      "regex": "^(?:[\\w-]{1,64}=\\\"[^\\\"]{0,256}\\\",){0,8}?bigip_mgmt_ip=\\\"",
+      "format": {
+        "type": "kv",
+        "pair_separator": ","
+      },
+      "fields": {
+        "src": "client_ip",
+        "spt": "client_port",
+        "dst": "dest_ip",
+        "dpt": "dest_port",
+        "request": "client_request_uri",
+        "requestMethod": "http_method",
+        "act": "action",
+        "outcome": "request_status",
+        "externalId": "support_id",
+        "dvchost": "hostname",
+        "event_code": "errdefs_msgno"
+      },
+      "vendor": "F5",
+      "product": "BIG-IP ASM",
+      "examples": [
+        {
+          "line": "hostname=\"asm.example.com\",bigip_mgmt_ip=\"10.10.100.100\",client_ip=\"192.0.2.10\",client_port=\"54389\",client_request_uri=\"/a.jpg\",dest_ip=\"10.10.10.10\",dest_port=\"80\",device_vendor=\"F5\",errdefs_msgno=\"23003147\",http_method=\"GET\",request_status=\"illegal\",action=\"blocked\"",
+          "expect": {
+            "src": "192.0.2.10",
+            "spt": 54389,
+            "dst": "10.10.10.10",
+            "dpt": 80,
+            "act": "blocked",
+            "outcome": "illegal"
+          }
+        }
+      ]
+    }
+  ]
+}

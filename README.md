@@ -439,14 +439,17 @@ configuration.
 ## Other products
 
 Products that need no code of their own are described by pattern files in
-[syslogcef/patterns/](syslogcef/patterns/), one per product: AWS load
-balancers, CloudFront and Route 53, Azure Firewall, Barracuda WAF, Blue Coat
-ProxySG, Cisco Stealthwatch and Umbrella, CoreDNS, Cortex XDR, CrowdStrike
-Falcon, CyberArk Vault, Istio and Envoy, Keycloak, Kubernetes audit events,
-Microsoft DHCP and IIS, Mosquitto, PingDirectory, Proofpoint on Demand, QNAP,
-Snort and Suricata, Sophos Web Appliance, Squid, Trellix ePO, Unbound, Vectra,
-Veeam, VMware vCenter and Zscaler. They are used when the message fits and no
-other rule knows the device.
+[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
+Server error logs, Atlassian audit events, AWS (load balancers, CloudFront,
+Route 53, VPC and transit gateway flow logs, GuardDuty, Security Hub), Azure
+Firewall, Barracuda WAF, Blue Coat ProxySG, Cisco Stealthwatch and Umbrella,
+Claroty, CoreDNS, Cortex XDR, CrowdStrike Falcon, CyberArk Vault, F5 BIG-IP
+ASM, Istio and Envoy, Jamf Pro, Juniper firewall filters, Keycloak, Kubernetes
+audit events, Menlo Security, Microsoft DHCP and IIS, Mosquitto, Netskope,
+Nozomi Networks, pfSense web logins, PingDirectory, Proofpoint on Demand, QNAP,
+Snort and Suricata, Sophos Web Appliance, Squid, Trellix ePO and Network
+Security, Unbound, Vectra, Veeam, VMware vCenter and Zscaler. They are used
+when the message fits and no other rule knows the device.
 
 Any other JSON message reports the addresses, ports, user, request and
 status that it states under a usual name, such as `client_ip`, `srcIp` or

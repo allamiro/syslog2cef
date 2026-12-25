@@ -100,7 +100,8 @@
         "304001"
       ],
       "layouts": [
-        "(?:(?P<user>[^\\s@]{1,256})@)?(?P<src>[0-9A-Fa-f:.]{2,45})(?:\\([^()\\s]{1,256}\\))? Accessed (?:JAVA )?URL (?:[^\\s@:]{1,256}@)?(?P<dst>[0-9A-Fa-f.]{2,45}):(?P<url>\\S{1,8192})"
+        "(?:(?P<user>[^\\s@]{1,256})@)?(?P<src>[0-9A-Fa-f:.]{2,45})(?:\\([^()\\s]{1,256}\\))? Accessed (?:JAVA )?URL (?:[^\\s@:]{1,256}@)?(?P<dst>[0-9A-Fa-f.]{2,45}):(?P<url>\\S{1,8192})",
+        "(?P<src>[0-9A-Fa-f:.]{2,45}) Accessed (?:JAVA )?URL [\\w.-]{1,255}:(?P<url>\\w{2,10}://\\S{1,8192})"
       ]
     },
     {
@@ -116,7 +117,8 @@
         "313005"
       ],
       "layouts": [
-        "No matching connection for ICMP error message: (?P<proto>icmp) src %{EP:src} dst %{EP:dst} \\(type [^()]{1,32}\\) on (?P<in_if>\\S{1,128}) interface"
+        "No matching connection for ICMP error message: (?P<proto>icmp) src %{EP:src} dst %{EP:dst} \\(type [^()]{1,32}\\) on (?P<in_if>\\S{1,128}) interface",
+        "No matching connection for ICMP error message: (?P<proto>icmp) src (?P<src>[^\\s(]{1,300})(?:\\s?\\([^()]{0,300}\\))? dst (?P<dst>[^\\s(]{1,300})(?:\\s?\\([^()]{0,300}\\))? \\(type [^()]{1,32}\\) on (?P<in_if>\\S{1,128}) interface"
       ]
     },
     {
@@ -300,13 +302,14 @@
         "ACL-IPV6_ACL-IPACCESSLOGP"
       ],
       "layouts": [
-        "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?(?:\\w{1,32}: {1,2})?(?:access-)?list (?P<acl>\\S{1,256}) (?P<act>denied|permitted|deny|permit) (?P<proto>\\w{1,16}) %{EP:src}(?: \\((?P<in_if>[^()\\s]{1,128})[^()]{0,128}\\))? -> %{EPC:dst}",
+        "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?(?:\\w{1,32}: {1,2}){0,2}(?:access-)?list (?P<acl>\\S{1,256}) (?P<act>denied|permitted|deny|permit) (?P<proto>\\w{1,16}) %{EP:src}(?: \\((?P<in_if>[^()\\s]{1,128})[^()]{0,128}\\))? -> %{EPC:dst}",
         "list (?P<acl>\\S{1,256}) (?P<act>denied|permitted) %{EP:src} "
       ]
     },
     {
       "messages": [
-        "SYS-LOGOUT"
+        "SYS-LOGOUT",
+        "SYS-LOGOUT_C6K"
       ],
       "layouts": [
         "User (?P<user>\\S{1,256}) has exited tty session \\d{1,5}\\((?P<src>[0-9A-Fa-f:.]{2,45})\\)"
@@ -343,6 +346,48 @@
       ],
       "layouts": [
         "(?:No|Invalid) MD5 digest from %{EP:src} to %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "338301"
+      ],
+      "layouts": [
+        "Intercepted DNS reply for (?:domain|name) \\S{1,255} from %{EP:src} to %{EP:dst}, matched "
+      ]
+    },
+    {
+      "messages": [
+        "PIM-INVALID_RP_JOIN"
+      ],
+      "layouts": [
+        "Received \\([^()]{1,100}\\) Join from (?P<src>[0-9A-Fa-f:.]{2,45}) for invalid RP (?P<dst>[0-9A-Fa-f:.]{2,45})\\s*$"
+      ]
+    },
+    {
+      "messages": [
+        "IOSXE-PLATFORM"
+      ],
+      "layouts": [
+        "(?:[\\w/]{1,16}: ){1,2}.{0,120}?%FW-\\d-DROP_PKT: (?P<act>Dropping) (?P<proto>\\w{1,16}) pkt from (?P<in_if>\\S{1,128}) (?P<src>[0-9A-Fa-f:.]{2,45}:\\d{1,5}) => (?P<dst>[0-9A-Fa-f:.]{2,45}:\\d{1,5})\\(",
+        "(?:[\\w/]{1,16}: ){1,2}.{0,120}?%FW-\\d-SESS_AUDIT_TRAIL(?:_START)?: .{0,300}?initiator \\((?P<src>[0-9A-Fa-f:.]{2,45}:\\d{1,5})\\) .{0,64}?responder \\((?P<dst>[0-9A-Fa-f:.]{2,45}:\\d{1,5})\\)"
+      ]
+    },
+    {
+      "messages": [
+        "AUTHPRIV-SYSTEM_MSG",
+        "DAEMON-SYSTEM_MSG"
+      ],
+      "layouts": [
+        "(?:pam_aaa: ?|error: PAM: )Authentication (?P<act>failed|failure) for (?:illegal |invalid )?(?:user )?(?P<user>\\S{1,256}) from (?P<src>[0-9A-Fa-f:.]{2,45}) - \\w{1,32}\\[\\d{1,10}\\]\\s*$"
+      ]
+    },
+    {
+      "messages": [
+        "VSHD-VSHD_SYSLOG_CONFIG_I"
+      ],
+      "layouts": [
+        "Configured from \\S{1,64} by (?P<user>\\S{1,256}) on (?P<src>[0-9A-Fa-f:.]{2,45})@\\S{1,64}\\s*$"
       ]
     }
   ],

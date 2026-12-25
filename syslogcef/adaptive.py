@@ -179,6 +179,11 @@ def _build_event(line, pri, ts, host, msg, app=None, pid=None, ts_orig=""):
     )
 
 
+# "pc1,192.0.2.1,Blocked,Begin: 2026-12-24 10:11:12": a time among the values
+# of a list, not the time of a header.
+_LABELLED_RE = re.compile(r",[A-Za-z ]{1,32}: $")
+
+
 def adaptive_parse(line: str, *, now: Optional[datetime] = None):
     """Parse an unknown-format line, learning its layout on first sight."""
 
@@ -226,6 +231,8 @@ def adaptive_parse(line: str, *, now: Optional[datetime] = None):
     if best is None:
         return None
     ts_match, name, src, conv = best
+    if _LABELLED_RE.search(line[:ts_match.start()]):
+        return None
     try:
         ts = conv(ts_match, now)
     except (ValueError, KeyError):

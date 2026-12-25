@@ -1,0 +1,40 @@
+{
+  "patterns": [
+    {
+      "name": "pfsense_login",
+      "description": "Logins to the web interface of pfSense.",
+      "match": "msg",
+      "app": [
+        "php-fpm"
+      ],
+      "contains": [
+        " for user '"
+      ],
+      "regex": "^/[\\w./-]{1,128}: (?P<act>Successful login|webConfigurator authentication error) for user '(?P<duser>.{0,256})' from: (?P<src>[0-9A-Fa-f:.]{2,45})(?: \\([^()']{1,128}\\))?$",
+      "values": {
+        "act": {
+          "Successful login": "permitted",
+          "webConfigurator authentication error": "denied"
+        }
+      },
+      "vendor": "pfSense",
+      "product": "webConfigurator",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 fw php-fpm[99932]: /index.php: Successful login for user 'admin' from: 192.0.2.77 (Local Database)",
+          "expect": {
+            "src": "192.0.2.77",
+            "duser": "admin",
+            "act": "permitted"
+          }
+        },
+        {
+          "line": "<134>Dec 24 10:11:12 fw php-fpm[99932]: /index.php: webConfigurator authentication error for user 'x' from: 192.0.2.77",
+          "expect": {
+            "act": "denied"
+          }
+        }
+      ]
+    }
+  ]
+}

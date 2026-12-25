@@ -1,0 +1,75 @@
+{
+  "patterns": [
+    {
+      "name": "menlo_security",
+      "description": "Menlo Security web and connection events.",
+      "match": "msg",
+      "contains": [
+        "\"Menlo Security\"",
+        "\"x-client-ip\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"x-client-ip\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "event.x-client-ip",
+          "x-client-ip"
+        ],
+        "spt": [
+          "event.srcPort",
+          "srcPort"
+        ],
+        "dst": [
+          "event.dst",
+          "dst"
+        ],
+        "dhost": [
+          "event.domain",
+          "domain"
+        ],
+        "duser": [
+          "event.userid",
+          "userid"
+        ],
+        "request": [
+          "event.url",
+          "url"
+        ],
+        "requestMethod": [
+          "event.request_type",
+          "request_type"
+        ],
+        "outcome": [
+          "event.response_code",
+          "response_code"
+        ],
+        "act": [
+          "event.pe_action",
+          "pe_action"
+        ],
+        "event_code": [
+          "event.name",
+          "name"
+        ],
+        "cat": [
+          "event.categories",
+          "categories"
+        ]
+      },
+      "vendor": "Menlo Security",
+      "product": "MSIP",
+      "examples": [
+        {
+          "line": "{\"event\":{\"domain\":\"example.com\",\"name\":\"page_request\",\"pe_action\":\"isolate\",\"request_type\":\"GET\",\"url\":\"http://example.com/\",\"userid\":\"bob\",\"dst\":\"198.51.100.1\",\"vendor\":\"Menlo Security\",\"x-client-ip\":\"192.0.2.3\"}}",
+          "expect": {
+            "src": "192.0.2.3",
+            "dst": "198.51.100.1",
+            "act": "isolate",
+            "event_code": "page_request",
+            "duser": "bob"
+          }
+        }
+      ]
+    }
+  ]
+}

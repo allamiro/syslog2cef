@@ -31,6 +31,40 @@
           }
         }
       ]
+    },
+    {
+      "name": "keycloak_admin",
+      "description": "Changes by administrators in the Keycloak server log.",
+      "match": "msg",
+      "contains": [
+        "org.keycloak.events",
+        "operationType="
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d[,.])?(?:\\d{1,9}(?:Z|[+-]\\d\\d:?\\d\\d)? {1,4})?(?:[A-Z]{4,7} {1,4})?\\[org\\.keycloak\\.events\\] \\([^()]{0,128}\\) operationType=\\\"?(?P<event_code>[A-Z][A-Z_]{2,64})\\\"?, ",
+      "format": {
+        "type": "kv",
+        "pair_separator": ", "
+      },
+      "fields": {
+        "src": "ipAddress",
+        "suser": "userId",
+        "fname": "resourcePath",
+        "cat": "resourceType",
+        "reason": "error"
+      },
+      "vendor": "Keycloak",
+      "product": "Keycloak",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12,871 DEBUG [org.keycloak.events] (default task-3) operationType=CREATE, realmId=test, clientId=7bcaf1cb, userId=ce637d23, ipAddress=192.0.2.156, resourceType=USER, resourcePath=users/07972d16",
+          "expect": {
+            "src": "192.0.2.156",
+            "event_code": "CREATE",
+            "cat": "USER",
+            "fname": "users/07972d16"
+          }
+        }
+      ]
     }
   ]
 }

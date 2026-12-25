@@ -1,0 +1,40 @@
+{
+  "patterns": [
+    {
+      "name": "nozomi_link",
+      "description": "Nozomi Networks, sessions and links between hosts.",
+      "match": "msg",
+      "contains": [
+        "\"from_zone\"",
+        "\"to_zone\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"from_zone\" ?:)(?=.{0,20000}\"to_zone\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "from",
+        "spt": "from_port",
+        "dst": "to",
+        "dpt": "to_port",
+        "proto": "transport_protocol",
+        "app_name": "protocol",
+        "source_zone": "from_zone",
+        "destination_zone": "to_zone",
+        "outcome": "status",
+        "externalId": "id"
+      },
+      "vendor": "Nozomi Networks",
+      "product": "Guardian",
+      "examples": [
+        {
+          "line": "{\"id\":\"s-001\",\"from\":\"10.10.10.1\",\"to\":\"10.10.10.2\",\"status\":\"ACTIVE\",\"protocol\":\"modbus\",\"from_port\":\"49740\",\"to_port\":\"502\",\"from_zone\":\"Z1\",\"to_zone\":\"Z2\",\"transport_protocol\":\"tcp\"}",
+          "expect": {
+            "src": "10.10.10.1",
+            "spt": 49740,
+            "dst": "10.10.10.2",
+            "dpt": 502
+          }
+        }
+      ]
+    }
+  ]
+}

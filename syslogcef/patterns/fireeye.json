@@ -1,0 +1,29 @@
+{
+  "patterns": [
+    {
+      "name": "fireeye_nx",
+      "description": "FireEye (Trellix) Network Security, events in \"rawmsg\".",
+      "match": "msg",
+      "contains": [
+        "\"rawmsg\"",
+        "src_ip"
+      ],
+      "regex": "^\\{\\s{0,4}\"rawmsg\"\\s{0,4}:\\s{0,4}\"\\{.{0,300}?\\\\\\\"event_type\\\\\\\":\\\\\\\"(?P<event_code>\\w{1,32})\\\\\\\",\\\\\\\"src_ip\\\\\\\":\\\\\\\"(?P<src>[0-9A-Fa-f:.]{2,45})\\\\\\\"(?:,\\\\\\\"src_port\\\\\\\":(?P<spt>\\d{1,5}))?,\\\\\\\"dest_ip\\\\\\\":\\\\\\\"(?P<dst>[0-9A-Fa-f:.]{2,45})\\\\\\\"(?:,\\\\\\\"dest_port\\\\\\\":(?P<dpt>\\d{1,5}))?,\\\\\\\"proto\\\\\\\":\\\\\\\"(?P<proto>[\\w-]{1,16})\\\\\\\"",
+      "vendor": "Trellix",
+      "product": "Network Security",
+      "examples": [
+        {
+          "line": "{\"rawmsg\":\"{\\\"timestamp\\\":\\\"2026-12-24T10:11:12.99+0000\\\",\\\"flow_id\\\":7,\\\"event_type\\\":\\\"tls\\\",\\\"src_ip\\\":\\\"192.0.2.99\\\",\\\"src_port\\\":53918,\\\"dest_ip\\\":\\\"198.51.100.13\\\",\\\"dest_port\\\":443,\\\"proto\\\":\\\"TCP\\\"}\\n\",\"meta_sip4\":\"192.0.2.99\"}",
+          "expect": {
+            "src": "192.0.2.99",
+            "spt": 53918,
+            "dst": "198.51.100.13",
+            "dpt": 443,
+            "proto": "TCP",
+            "event_code": "tls"
+          }
+        }
+      ]
+    }
+  ]
+}

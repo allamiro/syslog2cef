@@ -1,5 +1,5 @@
 {
-  "description": "What the supported devices call their fields: CEF or message field -> the name(s) in the log, best first, or the CSV column counted from 1.",
+  "description": "What the supported devices call their fields: CEF or message field -> the name(s) in the log, best first, or the CSV column counted from 1 (a list: the first one that holds a value).",
   "palo_alto": {
     "TRAFFIC": {
       "src": 8,
@@ -157,7 +157,10 @@
     "GLOBALPROTECT": {
       "suser": 13,
       "shost": 15,
-      "src": 16,
+      "src": [
+        16,
+        17
+      ],
       "outcome": 29
     },
     "USERID": {
@@ -290,7 +293,9 @@
   },
   "symantec_ep": {
     "local": [
-      "Local Host IP"
+      "Local Host IP",
+      "Local Host",
+      "Local"
     ],
     "local_port": [
       "Local Port"

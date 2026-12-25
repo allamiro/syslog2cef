@@ -109,6 +109,218 @@
           }
         }
       ]
+    },
+    {
+      "name": "aws_vpc_flow",
+      "description": "VPC flow logs in the default format of version 2, also with further fields after it.",
+      "match": "msg",
+      "contains": [
+        "eni-"
+      ],
+      "regex": "^\\d \\d{11,12} eni-\\w{8,17} (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) (?P<dpt>\\d{1,5}) (?P<proto>\\d{1,3}) \\d{1,20} \\d{1,20} \\d{8,10} \\d{8,10} (?P<act>ACCEPT|REJECT) [A-Z]{2,8}(?: |$)",
+      "values": {
+        "act": {
+          "ACCEPT": "permitted",
+          "REJECT": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "VPC Flow Logs",
+      "examples": [
+        {
+          "line": "2 123456789010 eni-1235b8ca123456789 192.0.2.20 10.0.0.62 20641 22 6 20 4249 1798107072 1798107132 REJECT OK",
+          "expect": {
+            "src": "192.0.2.20",
+            "spt": 20641,
+            "dst": "10.0.0.62",
+            "dpt": 22,
+            "act": "denied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_vpc_flow_ecs",
+      "description": "VPC flow logs with the fields of ECS tasks, which name no interface.",
+      "match": "msg",
+      "contains": [
+        "arn:aws"
+      ],
+      "regex": "^\\d \\d{12} - (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) (?P<dpt>\\d{1,5}) (?P<proto>\\d{1,3}) \\d{1,20} \\d{1,20} \\d{8,10} \\d{8,10} (?P<act>ACCEPT|REJECT) [A-Z]{2,8} ",
+      "values": {
+        "act": {
+          "ACCEPT": "permitted",
+          "REJECT": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "VPC Flow Logs",
+      "examples": [
+        {
+          "line": "3 123456789010 - 192.0.2.20 10.0.0.62 64072 22 6 46 14927 1798107072 1798107132 REJECT OK - - - ingress - arn:aws:ecs:us-east-1:123456789010:cluster/frontend frontend",
+          "expect": {
+            "src": "192.0.2.20",
+            "dst": "10.0.0.62",
+            "dpt": 22,
+            "act": "denied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_transit_gateway_flow",
+      "description": "Flow logs of a transit gateway in the default format.",
+      "match": "msg",
+      "contains": [
+        " tgw-attach-"
+      ],
+      "regex": "^\\d \\S{1,32} \\d{12} tgw-\\w{8,17} tgw-attach-\\w{8,17}(?: \\S{1,64}){11} (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) (?P<dpt>\\d{1,5}) (?P<proto>\\d{1,3}) \\d{1,20} \\d{1,20} \\d{8,10} \\d{8,10} (?P<outcome>[A-Z]{2,8})(?: |$)",
+      "vendor": "AWS",
+      "product": "Transit Gateway Flow Logs",
+      "examples": [
+        {
+          "line": "6 TransitGateway 123456789010 tgw-0a12bc34de56f7890 tgw-attach-0789abcd0789abcd0 123456789010 123456789010 vpc-0abc1234 vpc-0def5678 subnet-1 subnet-2 eni-0aa1bb2c eni-0bb2cc3d use1-az1 use1-az2 tgw-attach-0456ef01 192.0.2.20 10.0.0.62 39464 22 6 49 8947 1798107072 1798107132 OK",
+          "expect": {
+            "src": "192.0.2.20",
+            "dst": "10.0.0.62",
+            "dpt": 22,
+            "outcome": "OK"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_guardduty_outbound",
+      "description": "GuardDuty findings about a connection that an instance opened.",
+      "match": "msg",
+      "contains": [
+        "\"schemaVersion\"",
+        "guardduty",
+        "\"OUTBOUND\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"connectionDirection\" ?: ?\"OUTBOUND\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "service.action.networkConnectionAction.localIpDetails.ipAddressV4",
+          "resource.instanceDetails.networkInterfaces.0.privateIpAddress"
+        ],
+        "spt": "service.action.networkConnectionAction.localPortDetails.port",
+        "dst": "service.action.networkConnectionAction.remoteIpDetails.ipAddressV4",
+        "dpt": "service.action.networkConnectionAction.remotePortDetails.port",
+        "proto": "service.action.networkConnectionAction.protocol",
+        "event_code": "type",
+        "event_name": "title",
+        "externalId": "id"
+      },
+      "vendor": "AWS",
+      "product": "GuardDuty",
+      "examples": [
+        {
+          "line": "{\"schemaVersion\":\"2.0\",\"id\":\"43b6\",\"arn\":\"arn:aws:guardduty:us-east-1:123456789010:detector/1/finding/2\",\"type\":\"Backdoor:EC2/C&CActivity.B\",\"title\":\"An instance talks to a C&C server\",\"service\":{\"action\":{\"networkConnectionAction\":{\"connectionDirection\":\"OUTBOUND\",\"localIpDetails\":{\"ipAddressV4\":\"10.0.0.23\"},\"localPortDetails\":{\"port\":39677},\"remoteIpDetails\":{\"ipAddressV4\":\"198.51.100.0\"},\"remotePortDetails\":{\"port\":80},\"protocol\":\"TCP\"}}}}",
+          "expect": {
+            "src": "10.0.0.23",
+            "dst": "198.51.100.0",
+            "dpt": 80,
+            "event_code": "Backdoor:EC2/C&CActivity.B"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_guardduty",
+      "description": "GuardDuty findings about somebody who came from outside.",
+      "match": "msg",
+      "contains": [
+        "\"schemaVersion\"",
+        "guardduty"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"schemaVersion\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "service.action.networkConnectionAction.remoteIpDetails.ipAddressV4",
+          "service.action.portProbeAction.portProbeDetails.0.remoteIpDetails.ipAddressV4",
+          "service.action.awsApiCallAction.remoteIpDetails.ipAddressV4",
+          "service.action.kubernetesApiCallAction.remoteIpDetails.ipAddressV4",
+          "service.action.rdsLoginAttemptAction.remoteIpDetails.ipAddressV4"
+        ],
+        "spt": "service.action.networkConnectionAction.remotePortDetails.port",
+        "dst": [
+          "service.action.networkConnectionAction.localIpDetails.ipAddressV4",
+          "service.action.portProbeAction.portProbeDetails.0.localIpDetails.ipAddressV4"
+        ],
+        "dpt": [
+          "service.action.networkConnectionAction.localPortDetails.port",
+          "service.action.portProbeAction.portProbeDetails.0.localPortDetails.port"
+        ],
+        "duser": [
+          "resource.accessKeyDetails.userName",
+          "resource.kubernetesDetails.kubernetesUserDetails.username",
+          "resource.rdsDbUserDetails.user"
+        ],
+        "event_code": "type",
+        "event_name": "title",
+        "externalId": "id",
+        "outcome": "service.action.kubernetesApiCallAction.statusCode"
+      },
+      "vendor": "AWS",
+      "product": "GuardDuty",
+      "examples": [
+        {
+          "line": "{\"schemaVersion\":\"2.0\",\"id\":\"250023a9\",\"arn\":\"arn:aws:guardduty:us-east-1:123456789010:detector/1/finding/2\",\"type\":\"Persistence:Kubernetes/SuccessfulAnonymousAccess\",\"title\":\"Anonymous access was granted\",\"resource\":{\"kubernetesDetails\":{\"kubernetesUserDetails\":{\"username\":\"system:anonymous\"}}},\"service\":{\"action\":{\"kubernetesApiCallAction\":{\"remoteIpDetails\":{\"ipAddressV4\":\"192.0.2.9\"}}}}}",
+          "expect": {
+            "src": "192.0.2.9",
+            "duser": "system:anonymous",
+            "event_code": "Persistence:Kubernetes/SuccessfulAnonymousAccess"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_security_hub",
+      "description": "Security Hub findings.",
+      "match": "msg",
+      "contains": [
+        "\"ProductArn\"",
+        "\"AwsAccountId\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ProductArn\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "Network.SourceIpV4",
+          "Action.NetworkConnectionAction.RemoteIpDetails.IpAddressV4",
+          "Action.PortProbeAction.PortProbeDetails.0.RemoteIpDetails.IpAddressV4",
+          "Action.AwsApiCallAction.RemoteIpDetails.IpAddressV4"
+        ],
+        "spt": "Network.SourcePort",
+        "dst": [
+          "Network.DestinationIpV4",
+          "Action.PortProbeAction.PortProbeDetails.0.LocalIpDetails.IpAddressV4"
+        ],
+        "dpt": [
+          "Network.DestinationPort",
+          "Action.PortProbeAction.PortProbeDetails.0.LocalPortDetails.Port"
+        ],
+        "proto": "Network.Protocol",
+        "event_code": "GeneratorId",
+        "event_name": "Title",
+        "outcome": "Compliance.Status"
+      },
+      "vendor": "AWS",
+      "product": "Security Hub",
+      "examples": [
+        {
+          "line": "{\"Action\":{\"ActionType\":\"PORT_PROBE\",\"PortProbeAction\":{\"PortProbeDetails\":[{\"LocalPortDetails\":{\"Port\":80},\"LocalIpDetails\":{\"IpAddressV4\":\"10.0.0.8\"},\"RemoteIpDetails\":{\"IpAddressV4\":\"192.0.2.44\"}}]}},\"AwsAccountId\":\"123456789010\",\"GeneratorId\":\"acme-1\",\"ProductArn\":\"arn:aws:securityhub:us-east-1::product/aws/securityhub\",\"Title\":\"Port probe\"}",
+          "expect": {
+            "src": "192.0.2.44",
+            "dst": "10.0.0.8",
+            "dpt": 80,
+            "event_name": "Port probe"
+          }
+        }
+      ]
     }
   ]
 }

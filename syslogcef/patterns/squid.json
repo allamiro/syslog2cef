@@ -22,6 +22,30 @@
           }
         }
       ]
+    },
+    {
+      "name": "squid_extended",
+      "description": "Squid, a log format with the port of the client, request sizes and headers.",
+      "match": "msg",
+      "contains": [
+        "HIER_"
+      ],
+      "regex": "^\\d{9,11}\\.\\d{3} +\\d{1,12} (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) (?P<act>[A-Z_]{3,64})/(?P<outcome>\\d{3})(?: (?:\\d{1,20}|-)){1,8} (?P<requestMethod>[A-Z_]{3,16}) (?P<request>\\S{1,8192}) \\d\\.\\d (?:-|(?P<duser>\\S{1,256})) HIER_[A-Z_]{3,64}/(?:(?P<dst>[0-9A-Fa-f:.]{2,45})(?= )|\\S{1,255}) (?:-|(?P<dpt>\\d{1,5})) ",
+      "vendor": "Squid",
+      "product": "Squid",
+      "examples": [
+        {
+          "line": "1798107072.391    104 192.0.2.199 58938 TCP_MISS/200 904 123 364 123 528 GET http://example.com/ 1.1 bob HIER_DIRECT/203.0.113.10 80 text/html - - \"-\" \"curl/8\" \"example.com\" \"-\" -",
+          "expect": {
+            "src": "192.0.2.199",
+            "spt": 58938,
+            "dst": "203.0.113.10",
+            "dpt": 80,
+            "act": "TCP_MISS",
+            "duser": "bob"
+          }
+        }
+      ]
     }
   ]
 }

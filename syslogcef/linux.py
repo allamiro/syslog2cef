@@ -42,7 +42,7 @@ _SSHD = tuple(
         rf"(?:error: )?(?:Received disconnect from|Did not receive identification string from|Connection closed by) {_ADDR}(?:: |$| \[preauth\]$)",
         rf"reverse mapping checking getaddrinfo for \S{{1,255}} \[{_ADDR}\] failed",
         rf"Address {_ADDR} maps to \S{{1,255}}, but this does not map back",
-        rf"error: PAM: (?P<act>.{{1,64}}?) for (?:illegal user |invalid user )?(?P<duser>{_NAME}) from {_ADDR}(?: via \S{{1,255}})?$",
+        rf"error: PAM: (?P<act>.{{1,64}}?) for (?:illegal user |invalid user )?(?P<duser>{_NAME}) from {_ADDR}(?: via \S{{1,255}})?(?: \[preauth\])?$",
         rf"Bad protocol version identification '.{{0,1000}}' from {_ADDR}(?: {_PORT})?$",
     )
 )
@@ -54,7 +54,7 @@ _SUDO = re.compile(
 )
 _SU = re.compile(r"(?P<failed>FAILED SU )?\(to (?P<duser>[^)]{1,256})\) (?P<suser>\S{1,256}) on ")
 _PAM_FAILURE = re.compile(
-    r"(?:pam_\w{1,32}\([^)]{1,128}\): )?authentication failure; logname=\S* uid=\d* euid=\d* tty=\S* "
+    r"(?:(?:pam_\w{1,32}\([^)]{1,128}\): )?authentication failure|PAM \d{1,3} more authentication failures?); logname=\S* uid=\d* euid=\d* tty=\S* "
     rf"ruser=(?P<suser>\S*) rhost=(?P<src>\S*)(?:\s+user=(?P<duser>{_NAME}))?\s*$",
     re.DOTALL,
 )
@@ -118,6 +118,8 @@ def _from_program(program: str, msg: str) -> Dict[str, Optional[str]]:
                 act = found.get("act") or ""
                 found["act"] = "denied" if msg.startswith("error: PAM: ") else _SSHD_ACTIONS.get(act)
                 return found
+        if msg.startswith("PAM "):
+            return _from_pam(msg)
     elif program == "sudo":
         match = _SUDO.match(msg)
         if match:

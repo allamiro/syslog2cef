@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
+### Upgrade notes
+
+- **The products listed first under Added change vendor, product and event
+  class ID.** Most were reported as `Linux|Syslog|...|linux.syslog`. SIEM
+  rules that find them that way must use the new names.
+- **A pipe in an extension value is no longer escaped**: `msg=a|b`, not
+  `msg=a\|b`. See Changed.
+
 ### Security
 
 - One large message can no longer stop a receiver that forwards over UDP
@@ -880,7 +890,8 @@ Initial release.
 - `--tail` now follows all given input files instead of blocking on the
   first one.
 
-[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/allamiro/syslog2cef/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/allamiro/syslog2cef/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/allamiro/syslog2cef/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/allamiro/syslog2cef/compare/v0.6.1...v0.7.0

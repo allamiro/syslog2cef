@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.8.1
+Version:        0.9.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,13 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.0-1
+- Read Azure Firewall, Cortex XDR, CrowdStrike, CyberArk, Istio, Kubernetes,
+  PingDirectory, Proofpoint, Trellix, Vectra and Veeam events
+- Report the source of more WatchGuard, FortiGate, Sophos, ASA and SRX events
+- Write a pipe in an extension value as it is; add --syslog-header
+- Keep receiving and forwarding under load and network trouble
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.8.1-1
 - Security: recognize a device only by how its message starts
 

@@ -3,9 +3,9 @@ name: Triage
 on:
   issues:
     types: [opened]
-  # pull_request_target so fork PRs can be labeled/assigned too; no code
-  # from the PR is checked out or executed here.
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it by default on public
+  # repositories, and every run ended in a startup failure.
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -15,10 +15,13 @@ permissions:
 
 jobs:
   triage:
+    # A pull request from a fork gets a read-only token, so it cannot be
+    # labeled or assigned here; skip it rather than fail its checks.
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Label pull request by changed paths
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         uses: actions/labeler@v7
         with:
           sync-labels: false

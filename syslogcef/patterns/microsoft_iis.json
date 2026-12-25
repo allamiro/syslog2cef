@@ -29,7 +29,7 @@
       "contains": [
         " HTTP/"
       ],
-      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d (?P<src>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<spt>\\d{1,5}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<dpt>\\d{1,5}) HTTP/[\\d.]{1,3} (?P<requestMethod>[A-Z]{3,16}) (?P<request>/\\S{0,8192}) (?:-|(?P<outcome>\\d{3})) \\S{1,16} (?P<reason>\\S{1,64})(?: |$)",
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d (?P<src>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<spt>\\d{1,5}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<dpt>\\d{1,5}) HTTP/[\\d.]{1,3} (?:(?P<requestMethod>[A-Z]{3,16})|\\S{1,32}) (?:(?P<request>/\\S{0,8192})|\\S{1,8192}) (?:-|(?P<outcome>\\d{3})) \\S{1,16} (?P<reason>\\S{1,64})(?: |$)",
       "vendor": "Microsoft",
       "product": "IIS",
       "examples": [
@@ -42,6 +42,29 @@
             "dpt": 80,
             "outcome": 400,
             "reason": "Hostname"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_httperr_connection",
+      "description": "HTTP.sys error log (HTTPERR), connections that ended without a request.",
+      "match": "msg",
+      "contains": [
+        " - - - "
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d (?P<src>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<spt>\\d{1,5}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<dpt>\\d{1,5})(?: -){5,6} (?P<reason>[A-Z]\\w{3,63})(?: |$)",
+      "vendor": "Microsoft",
+      "product": "IIS",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12 192.0.2.13 64388 10.0.0.1 80 - - - - - Timer_ConnectionIdle -",
+          "expect": {
+            "src": "192.0.2.13",
+            "spt": 64388,
+            "dst": "10.0.0.1",
+            "dpt": 80,
+            "reason": "Timer_ConnectionIdle"
           }
         }
       ]

@@ -1,0 +1,34 @@
+{
+  "patterns": [
+    {
+      "name": "juniper_firewall_filter",
+      "description": "Junos firewall filters that log to syslog.",
+      "match": "msg",
+      "contains": [
+        "FW: "
+      ],
+      "regex": "^(?:[\\w.-]{1,64} )?(?:PFE_FW_SYSLOG_\\w{1,16}: )?FW: (?P<deviceInboundInterface>[\\w./-]{1,64}) +(?P<act>[ARD]) (?P<proto>[\\w-]{1,16}) (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45}) +(?P<spt>\\d{1,5}) +(?P<dpt>\\d{1,5})(?:\\s|$)",
+      "values": {
+        "act": {
+          "A": "permitted",
+          "R": "denied",
+          "D": "denied"
+        }
+      },
+      "vendor": "Juniper Networks",
+      "product": "Junos",
+      "examples": [
+        {
+          "line": "<158>1 2026-12-24T10:11:12Z srx1 - - - - node1.fpc0 PFE_FW_SYSLOG_IP: FW: reth5.175 D udp 192.0.2.1 10.0.0.113 5353 53 (1 packets)",
+          "expect": {
+            "src": "192.0.2.1",
+            "dst": "10.0.0.113",
+            "spt": 5353,
+            "dpt": 53,
+            "act": "denied"
+          }
+        }
+      ]
+    }
+  ]
+}

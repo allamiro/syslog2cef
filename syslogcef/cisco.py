@@ -19,6 +19,7 @@ from functools import lru_cache
 from typing import Dict, List, Optional, Pattern, Tuple
 
 from .fields import load_fields
+from .utils import without_repeat
 
 
 # What the layouts in fields/cisco.json are built from. An endpoint token is
@@ -69,7 +70,7 @@ _FTD_MAX_LEN = {
 }
 
 _ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted", "rejected": "denied", "successful": "permitted", "authenticated": "permitted",
-            "succeeded": "permitted", "permit": "permitted", "dropped": "denied", "shunned": "denied"}
+            "failure": "denied", "dropping": "denied", "succeeded": "permitted", "permit": "permitted", "dropped": "denied", "shunned": "denied"}
 
 _CODE_RE = re.compile(r"(?P<facility>[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*)-\d-(?P<mnemonic>[A-Z0-9_]+)")
 _IDENTITY_RE = re.compile(r"\([^()]*[^()\d][^()]*\)$")
@@ -238,7 +239,9 @@ def extract_fields(code: str, msg: str) -> Dict[str, str]:
         return {}
     facility, mnemonic = match.group("facility"), match.group("mnemonic")
     is_firewall = facility in ("ASA", "FTD", "PIX", "FWSM")
-    layouts = _BY_MESSAGE.get(mnemonic if is_firewall else f"{facility}-{mnemonic}", [])
+    names = (mnemonic,) if is_firewall else (f"{facility}-{mnemonic}", f"{facility.partition('-')[0]}-{mnemonic}")
+    # A switch adds the module that wrote the message: "SYS-SW1-6-LOGOUT".
+    layouts = next((_BY_MESSAGE[name] for name in names if name in _BY_MESSAGE), [])
     is_ftd_event = is_firewall and mnemonic in _FTD_EVENT_IDS
     if not layouts and not is_firewall:
         return {}
@@ -246,7 +249,7 @@ def extract_fields(code: str, msg: str) -> Dict[str, str]:
     start = msg.find(": ", msg.find(f"-{mnemonic}"))
     if start < 0:
         return {}
-    body = msg[start + 2:].lstrip()
+    body = without_repeat(msg[start + 2:].strip()).lstrip()
     if is_ftd_event:
         return from_ftd_event(body)
     if body[:1] == "%":

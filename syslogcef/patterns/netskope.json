@@ -1,0 +1,41 @@
+{
+  "patterns": [
+    {
+      "name": "netskope_web",
+      "description": "Netskope web transactions in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"c-ip\"",
+        "\"x-c-"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"c-ip\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "c-ip",
+        "dst": "s-ip",
+        "dpt": "cs-uri-port",
+        "dhost": "cs-host",
+        "duser": "cs-username",
+        "requestMethod": "cs-method",
+        "request": "cs-uri",
+        "outcome": "sc-status",
+        "out": "cs-bytes",
+        "in": "sc-bytes"
+      },
+      "vendor": "Netskope",
+      "product": "Web Transactions",
+      "examples": [
+        {
+          "line": "{\"c-ip\":\"192.0.2.56\",\"cs-bytes\":\"2971\",\"cs-host\":\"www.example.com\",\"cs-method\":\"GET\",\"cs-uri\":\"/config\",\"cs-uri-port\":\"443\",\"cs-username\":\"bob@example.com\",\"s-ip\":\"198.51.100.1\",\"sc-status\":\"200\",\"x-c-browser\":\"Edge\"}",
+          "expect": {
+            "src": "192.0.2.56",
+            "dst": "198.51.100.1",
+            "dpt": 443,
+            "duser": "bob@example.com",
+            "outcome": 200
+          }
+        }
+      ]
+    }
+  ]
+}

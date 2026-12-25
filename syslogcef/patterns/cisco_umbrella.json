@@ -5,9 +5,9 @@
       "description": "Umbrella DNS log, exported as CSV.",
       "match": "msg",
       "contains": [
-        "\",\""
+        "\""
       ],
-      "regex": "^\\\"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\",\\\"[^\\\"]{0,512}\\\",\\\"[^\\\"]{0,2048}\\\",\\\"[0-9A-Fa-f:.]{2,45}\\\",\\\"[^\\\"]{0,45}\\\",\\\"(?:Allowed|Blocked|Proxied)\\\",",
+      "regex": "^\\\"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\",\\s?\\\"[^\\\"]{0,512}\\\",\\s?\\\"[^\\\"]{0,2048}\\\",\\s?\\\"[0-9A-Fa-f:.]{2,45}\\\",\\s?\\\"[^\\\"]{0,45}\\\",\\s?\\\"(?:Allowed|Blocked|Proxied)\\\",",
       "format": "csv",
       "fields": {
         "suser": 2,
@@ -111,6 +111,121 @@
             "dpt": 443,
             "act": "permitted",
             "deviceDirection": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_umbrella_ips",
+      "description": "Umbrella intrusion prevention log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "Network Tunnels"
+      ],
+      "regex": "^\\\"?\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\"?,\\s?\\\"?[^\\\",]{0,256}\\\"?,\\s?\\\"?Network Tunnels\\\"?,\\s?\\\"?\\d{1,10}\\\"?,\\s?\\\"?\\d{1,10}\\\"?,\\s?\\\"?",
+      "format": "csv",
+      "fields": {
+        "event_code": 5,
+        "threat": 6,
+        "event_name": 6,
+        "cat": 9,
+        "proto": 11,
+        "externalId": 12,
+        "src": 13,
+        "spt": 14,
+        "dst": 15,
+        "dpt": 16,
+        "act": 17
+      },
+      "values": {
+        "act": {
+          "Blocked": "denied",
+          "Would Block": "permitted"
+        }
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "\"2026-12-24 10:11:12\",\"Tunnel 1\",\"Network Tunnels\",\"1\",\"16606\",\"SERVER-ORACLE overflow attempt\",\"1323\",\"HIGH\",\"Attempted User Privilege Gain\",\"cve-2009-1016\",\"TCP\",\"12345\",\"172.17.3.4\",\"33010\",\"192.0.2.12\",\"443\",\"Blocked\"",
+          "expect": {
+            "src": "172.17.3.4",
+            "spt": 33010,
+            "dst": "192.0.2.12",
+            "dpt": 443,
+            "act": "denied",
+            "threat": "SERVER-ORACLE overflow attempt"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_umbrella_proxy",
+      "description": "Umbrella web proxy log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "http"
+      ],
+      "regex": "^\\\"?\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\"?,\\s?\\\"?[^\\\",]{0,512}\\\"?,\\s?\\\"?[0-9A-Fa-f:.]{2,45}\\\"?,\\s?\\\"?[0-9A-Fa-f:.]{0,45}\\\"?,\\s?\\\"?[0-9A-Fa-f:.]{0,45}\\\"?,\\s?\\\"?[^\\\",]{0,128}\\\"?,\\s?\\\"?(?:ALLOWED|BLOCKED)\\\"?,\\s?\\\"?",
+      "format": "csv",
+      "fields": {
+        "suser": 2,
+        "src": 3,
+        "sourceTranslatedAddress": 4,
+        "dst": 5,
+        "act": 7,
+        "request": 8,
+        "outcome": 11
+      },
+      "values": {
+        "act": {
+          "ALLOWED": "permitted",
+          "BLOCKED": "denied"
+        }
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "\"2026-12-24 10:11:12\",\"Laptop 7\",\"192.168.1.1\",\"192.0.2.12\",\"198.51.100.144\",\"\",\"BLOCKED\",\"https://example.com/a\",\"https://example.org/\",\"curl/8\",\"200\",\"850\",\"\",\"\",\"\",\"Business Services\"",
+          "expect": {
+            "src": "192.168.1.1",
+            "dst": "198.51.100.144",
+            "act": "denied",
+            "request": "https://example.com/a",
+            "outcome": 200
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_umbrella_ip",
+      "description": "Umbrella IP layer log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "\",\""
+      ],
+      "regex": "^\\\"?\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\",\\\"[^\\\"]{0,512}\\\",\\\"[0-9A-Fa-f:.]{2,45}\\\",\\\"\\d{1,5}\\\",\\\"[0-9A-Fa-f:.]{2,45}\\\",\\\"\\d{1,5}\\\",\\\"[^\\\"]{0,1024}\\\"\\s*$",
+      "format": "csv",
+      "fields": {
+        "suser": 2,
+        "src": 3,
+        "spt": 4,
+        "dst": 5,
+        "dpt": 6,
+        "cat": 7
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "\"2026-12-24 10:11:12\",\"bob\",\"192.168.1.1\",\"61095\",\"192.0.2.144\",\"445\",\"Malware\"",
+          "expect": {
+            "src": "192.168.1.1",
+            "spt": 61095,
+            "dst": "192.0.2.144",
+            "dpt": 445,
+            "cat": "Malware"
           }
         }
       ]

@@ -7,7 +7,7 @@
       "contains": [
         " logged "
       ],
-      "regex": "^(?:Event \\[\\d{1,12}\\](?: \\[[^\\[\\]]{0,256}\\]){4,8} \\[|Event \\d{1,12} : )?User (?P<duser>[^\\s@\\]]{1,256})@(?P<src>[0-9A-Fa-f:.]{2,45}) logged (?:in as|out)\\b",
+      "regex": "^(?:(?:info|warning|error|verbose) \\w{1,32}\\[\\w{1,16}\\] \\[Originator@\\d{1,8}[^\\[\\]]{0,256}\\] )?(?:Event \\[\\d{1,12}\\](?: \\[[^\\[\\]]{0,256}\\]){4,8} \\[|Event \\d{1,12} : )?User (?P<duser>[^\\s@\\]]{1,256})@(?P<src>[0-9A-Fa-f:.]{2,45}) logged (?:in as|out)\\b",
       "vendor": "VMware",
       "product": "vCenter",
       "examples": [
@@ -16,6 +16,48 @@
           "expect": {
             "src": "192.0.2.190",
             "duser": "VSPHERE.LOCAL\\Administrator"
+          }
+        }
+      ]
+    },
+    {
+      "name": "vmware_vcenter_transfer",
+      "description": "Files copied to or from a datastore or a virtual machine.",
+      "match": "msg",
+      "contains": [
+        "NFC operation "
+      ],
+      "regex": "^(?:(?:info|warning|error|verbose) \\w{1,32}\\[\\w{1,16}\\] \\[Originator@\\d{1,8}[^\\[\\]]{0,256}\\] )?(?:Event \\[\\d{1,12}\\](?: \\[[^\\[\\]]{0,256}\\]){4,8} \\[|Event \\d{1,12} : )?NFC operation '(?P<act>\\w{1,32})' for path '(?P<fname>[^']{1,1023})' was initiated from '(?P<src>[0-9A-Fa-f:.]{2,45})' and completed with status '(?P<outcome>\\w{1,32})'",
+      "vendor": "VMware",
+      "product": "vCenter",
+      "examples": [
+        {
+          "line": "<166>1 2026-12-24T10:11:12Z esx1 Hostd: info hostd[16232426] [Originator@6876 sub=Vimsvc.ha-eventmgr] Event 22839946 : NFC operation 'Upload' for path '/var/log/a' was initiated from '192.0.2.1' and completed with status 'Success'",
+          "expect": {
+            "src": "192.0.2.1",
+            "act": "Upload",
+            "fname": "/var/log/a",
+            "outcome": "Success"
+          }
+        }
+      ]
+    },
+    {
+      "name": "vmware_vcenter_login_failed",
+      "description": "Failed logins of vCenter users.",
+      "match": "msg",
+      "contains": [
+        "Failed login "
+      ],
+      "regex": "^(?:(?:info|warning|error|verbose) \\w{1,32}\\[\\w{1,16}\\] \\[Originator@\\d{1,8}[^\\[\\]]{0,256}\\] )?(?:Event \\[\\d{1,12}\\](?: \\[[^\\[\\]]{0,256}\\]){4,8} \\[|Event \\d{1,12} : )?Failed login (?P<duser>.{1,256}) from (?P<src>[0-9A-Fa-f:.]{2,45}) at \\d\\d/\\d\\d/\\d{4} [\\d:]{8} \\w{1,5}(?: in \\w{1,16})?\\]?\\s*$",
+      "vendor": "VMware",
+      "product": "vCenter",
+      "examples": [
+        {
+          "line": "<14>1 2026-12-24T10:11:12Z vcenter vpxd 6225 - - Event [162431924] [1-1] [2026-12-24T10:11:12Z] [vim.event.EventEx] [info] [bob] [] [162431924] [Failed login bob from 192.0.2.1 at 12/24/2026 10:11:12 GMT in SSO]",
+          "expect": {
+            "src": "192.0.2.1",
+            "duser": "bob"
           }
         }
       ]

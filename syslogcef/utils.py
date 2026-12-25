@@ -214,6 +214,15 @@ def load_json(text: str) -> Any:
     return data
 
 
+_REPEATED_RE = re.compile(r"message repeated \d{1,9} times: \[ ?(?P<inner>.*)\]\s*$", re.DOTALL)
+
+
+def without_repeat(msg: str) -> str:
+    """The message in ``message repeated 2 times: [ ... ]``, as rsyslog shortens repeats."""
+    match = _REPEATED_RE.match(msg) if msg.startswith("message repeated ") else None
+    return match.group("inner") if match else msg
+
+
 _SURROGATE_RE = re.compile("[\ud800-\udfff]")
 
 

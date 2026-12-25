@@ -46,6 +46,27 @@
           }
         }
       ]
+    },
+    {
+      "name": "mosquitto_disconnect",
+      "description": "Eclipse Mosquitto, the end of a connection, with the address.",
+      "match": "msg",
+      "contains": [
+        "Client ",
+        "] disconnected"
+      ],
+      "regex": "^(?:(?:\\d{10}|\\d{4}-\\d\\d-\\d\\d[ T][\\d:]{8}(?:Z|[+-]\\d\\d:?\\d\\d)?): )?Client [^\\[\\]]{1,256} \\[(?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5})\\] disconnected(?::? (?P<reason>[^\\[\\]]{1,128}?))?\\.?$",
+      "vendor": "Eclipse",
+      "product": "Mosquitto",
+      "examples": [
+        {
+          "line": "1798107072: Client gateway-01 [192.0.2.24:43985] disconnected: connection closed by client.",
+          "expect": {
+            "src": "192.0.2.24",
+            "spt": 43985
+          }
+        }
+      ]
     }
   ]
 }

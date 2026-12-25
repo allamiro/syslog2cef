@@ -22,9 +22,17 @@ NAMES = {
     "cef": "CEF:0|Acme|WAF|1|7|Attack|5|src=192.0.2.66",
     "f5": "BIG-IP src=192.0.2.66",
     "pairs": "src=192.0.2.66 act=allowed",
+    "palo_alto": "1,2026/12/24 10:11:12,0070,TRAFFIC,end,2561,2026/12/24 10:11:12,192.0.2.66,203.0.113.9,0.0.0.0,0.0.0.0,r,,,ssl,vsys1,a,b",
+    "sonicwall": '203.0.113.7 id=firewall sn=123456789 fw=203.0.113.7 m=98 src=192.0.2.66:4242:X0 dst=203.0.113.9:443:X1',
+    "symantec": "pc1,Local Host IP: 192.0.2.66,Local Port: 80,Remote Host IP: 203.0.113.9,Remote Port: 1,TCP,Inbound,Begin: 2026-12-24 10:11:12",
+    "symantec_control": "pc1,192.0.2.66,Blocked,rule,File Write,Begin: 2026-12-24 10:11:12",
+    "repeated": "message repeated 2 times: [ Failed password for root from 192.0.2.66 port 1 ssh2]",
+    "pfsense": "/index.php: Successful login for user 'admin' from: 192.0.2.66 (Local Database)",
+    "apache": "[Fri Oct 08 17:08:41.203277 2026] [core:error] [pid 7] [client 192.0.2.66:14532] AH00126: x",
 }
 MESSAGES = {
     "sshd": "sshd[7]: Failed password for invalid user {} from 198.51.100.9 port 4242 ssh2",
+    "sshd_repeated": "sshd[7]: message repeated 2 times: [ Failed password for invalid user {} from 198.51.100.9 port 4242 ssh2]",
     "login": "login[7]: FAILED LOGIN (1) on '/dev/tty1' FOR '{}', Authentication failure",
     "pam": "login: pam_unix(login:auth): check pass; user unknown {}",
     "vsftpd": 'vsftpd[7]: [{}] FAIL LOGIN: Client "198.51.100.9"',
@@ -75,12 +83,14 @@ def test_watchguard_headers(before):
 SAMPLES = sorted((Path(__file__).parent / "samples").glob("*.jsonl"))
 
 
+@pytest.mark.parametrize("around", ["login failed for {} from 198.51.100.9", "[{}] FAIL LOGIN", "({}) CMD (x)", "'{}' unknown", "<{}> unknown"])
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)
-def test_no_sample_works_as_a_name(path):
+def test_no_sample_works_as_a_name(path, around):
     """The messages of every collected device, each inside a login name."""
     for record in map(json.loads, path.read_text(encoding="utf-8").splitlines()):
         text = parse_syslog(record["line"]).msg.replace("\n", " ")[:900]
-        event = normalize_event(parse_syslog(f"<38>Dec 24 10:11:12 h1 myapp[7]: login failed for {text} from 198.51.100.9"))
+        event = normalize_event(parse_syslog("<38>Dec 24 10:11:12 h1 myapp[7]: " + around.replace("{}", text)))
         assert event.vendor is None and event.bundled_pattern is None and event.record_mapping is None, record["line"][:300]
         assert _guess_mapping(event)["deviceVendor"] in ("Linux", "VMware"), record["line"][:300]
-        assert event.extras.get("linux.src") in (None, "198.51.100.9"), record["line"][:300]
+        if around.startswith("login"):  # src=... of an unknown program is read, in brackets too
+            assert event.extras.get("linux.src") in (None, "198.51.100.9"), record["line"][:300]

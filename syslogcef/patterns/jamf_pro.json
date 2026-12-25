@@ -1,0 +1,25 @@
+{
+  "patterns": [
+    {
+      "name": "jamf_pro_access",
+      "description": "Jamf Pro access log: logins and API tokens.",
+      "match": "msg",
+      "contains": [
+        "[JSSACCESSLOG]"
+      ],
+      "regex": "^\\[JSSACCESSLOG\\] \\d{4}-\\d\\d-\\d\\dT[\\d:,.]{8,16} - username=(?P<duser>.{0,256}), status=(?P<outcome>[^,]{1,63}), ipAddress=(?P<src>[0-9A-Fa-f:.]{2,45}), entryPoint=(?P<app_name>[^,=]{1,128})$",
+      "vendor": "Jamf",
+      "product": "Jamf Pro",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"message\":\"[JSSACCESSLOG] 2026-12-24T10:11:12,254 - username=bob, status=Failed token creation, ipAddress=192.0.2.142, entryPoint=Universal API (OAuth)\"}",
+          "expect": {
+            "src": "192.0.2.142",
+            "duser": "bob",
+            "outcome": "Failed token creation"
+          }
+        }
+      ]
+    }
+  ]
+}

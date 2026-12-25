@@ -1,0 +1,38 @@
+{
+  "patterns": [
+    {
+      "name": "atlassian_audit",
+      "description": "Atlassian organization audit events.",
+      "match": "msg",
+      "contains": [
+        "\"processedAt\"",
+        "\"actor\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"attributes\" ?:)(?=.{0,20000}\"processedAt\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "attributes.location.ip",
+        "duser": [
+          "attributes.actor.email",
+          "attributes.actor.name"
+        ],
+        "event_code": "attributes.action",
+        "event_name": "attributes.message.content",
+        "externalId": "id"
+      },
+      "vendor": "Atlassian",
+      "product": "Cloud",
+      "examples": [
+        {
+          "line": "{\"type\":\"events\",\"id\":\"a1\",\"attributes\":{\"time\":\"2026-05-19T10:10:00.000Z\",\"processedAt\":\"2026-05-19T10:10:01.000Z\",\"action\":\"api_token_created\",\"actor\":{\"id\":\"712020:ff\",\"name\":\"Bob Lee\",\"email\":\"bob@example.com\"},\"location\":{\"ip\":\"192.0.2.30\"},\"message\":{\"content\":\"Bob Lee created an API token\",\"format\":\"simple\"}}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "bob@example.com",
+            "event_code": "api_token_created",
+            "event_name": "Bob Lee created an API token"
+          }
+        }
+      ]
+    }
+  ]
+}

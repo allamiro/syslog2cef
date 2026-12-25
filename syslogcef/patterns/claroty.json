@@ -1,0 +1,38 @@
+{
+  "patterns": [
+    {
+      "name": "claroty_ctd",
+      "description": "Claroty Continuous Threat Detection, communication between assets.",
+      "match": "msg",
+      "contains": [
+        "\"source_entity\"",
+        "\"destination_entity\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"source_entity\" ?:)(?=.{0,20000}\"destination_entity\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "source_entity.ipv4",
+        "spt": "src_port",
+        "smac": "source_entity.mac",
+        "dst": "destination_entity.ipv4",
+        "dpt": "dst_port",
+        "dmac": "destination_entity.mac",
+        "app_name": "protocol",
+        "event_name": "description"
+      },
+      "vendor": "Claroty",
+      "product": "CTD",
+      "examples": [
+        {
+          "line": "{\"approved\":true,\"description\":\"CIP : Read attribute\",\"destination_entity\":{\"ipv4\":\"10.1.0.40\",\"mac\":\"00:1D:9C:C0:04:9D\"},\"dst_port\":44818,\"protocol\":\"CIP\",\"source_entity\":{\"ipv4\":\"10.1.0.172\",\"mac\":\"00:50:56:B9:08:7E\"},\"src_port\":null}",
+          "expect": {
+            "src": "10.1.0.172",
+            "dst": "10.1.0.40",
+            "dpt": 44818,
+            "event_name": "CIP : Read attribute"
+          }
+        }
+      ]
+    }
+  ]
+}

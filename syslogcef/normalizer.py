@@ -15,7 +15,7 @@ from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
 from .linux import FIELD_NAMES, extract_fields, fields_from_pairs, is_login_program
 from .parsers import ParsedEvent
-from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
+from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word, without_repeat
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +99,8 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     if ts is None or ts < _EARLIEST_TIME:
         ts = datetime.now(timezone.utc)
     msg = sanitize_message(event.msg)
+    # What happened is in the inner message; the record shows the whole one.
+    whole, msg = msg, without_repeat(msg)
     kv = parse_key_value_pairs(msg)
     # raw_kv reflects the message's own key=value text only. Pattern
     # captures are merged in afterwards and win over the message text, so
@@ -115,8 +117,8 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     kv.update(captured)
 
     extras = {
-        "message_length": len(msg),
-        "message_short": msg[:120],
+        "message_length": len(whole),
+        "message_short": whole[:120],
         "raw": event.raw,
         "raw_kv": raw_kv,
         # Event time as epoch milliseconds for the CEF rt field.
@@ -174,6 +176,7 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
             normalized.severity = _syslog_severity(int(severity))
     elif normalized.vendor is None and (login or not _read_bundled_pattern(normalized)):
         _derive_linux_fields(normalized)
+    normalized.msg = whole
     return normalized
 
 
@@ -309,7 +312,10 @@ def _name_fortinet_ends(kv: Dict[str, str]) -> None:
     """Give the ends of VPN and administrator events the names of traffic logs."""
     if "srcip" in kv:
         return
-    for name, other in (("srcip", "remip"), ("srcport", "remport"), ("dstip", "locip"), ("dstport", "locport")):
+    for name, other in (
+        ("srcip", "remip"), ("srcport", "remport"), ("dstip", "locip"), ("dstport", "locport"),
+        ("srcip", "client_ip"), ("dstip", "dst_ip"),  # FortiMail
+    ):
         if kv.get(other):
             kv.setdefault(name, kv[other])
     for name in ("ui", "userfrom"):

@@ -18,8 +18,11 @@ HEADER_KEYS = ("deviceVendor", "deviceProduct", "deviceVersion", "eventClassId",
 _FIELD = r"((?:\\.|[^|\\])*)"
 # The syslog tag ends at a colon, so "CEF:0|..." may arrive as program "CEF"
 # and message "0|...". A product may write one word of its own in front.
-_CEF_RE = re.compile(rf"(?:[^\s|:=]{{1,64}}(?:(?:\s-)?:\s?|\s))?CEF:\s?\d{{1,2}}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|\s*([\w-]{{0,16}})\s*(?:\||$)", re.DOTALL)
-_LEEF_RE = re.compile(rf"(?:[^\s|:=]{{1,64}}(?:(?:\s-)?:\s?|\s))?LEEF:\s?(\d)(?:\.\d)?\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|", re.DOTALL)
+# One word may come first, but none in brackets or quotes: that is a value
+# which another program logged.
+_WORD = r"(?![\[('\"<{])[^\s|:=]{1,64}"
+_CEF_RE = re.compile(rf"(?:{_WORD}(?:(?:\s-)?:\s?|\s))?CEF:\s?\d{{1,2}}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|\s*([\w-]{{0,16}})\s*(?:\||$)", re.DOTALL)
+_LEEF_RE = re.compile(rf"(?:{_WORD}(?:(?:\s-)?:\s?|\s))?LEEF:\s?(\d)(?:\.\d)?\|{_FIELD}\|{_FIELD}\|{_FIELD}\|{_FIELD}\|", re.DOTALL)
 _LEEF_DELIMITER_RE = re.compile(r"(?:(?:\\|0)?x([0-9A-Fa-f]{2,4})|([^\w\s|]))?\|")
 
 # A key starts a pair when it follows whitespace; "=" inside a value is

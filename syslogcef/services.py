@@ -54,15 +54,11 @@ _NGINX_ERROR_RE = re.compile(r"(?:\d{4}/\d\d/\d\d \d\d:\d\d:\d\d )?\[(?:debug|in
 _NGINX_CLIENT_RE = re.compile(rf", client: (?P<src>{_IP})(?=,|$)")
 _NGINX_REQUEST_RE = re.compile(r", request: \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})")
 _HAPROXY_RE = re.compile(rf"(?P<src>{_IP}):(?P<spt>\d{{1,5}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}:[\d:.]{{8,16}}\] ")
+_HAPROXY_CONNECT_RE = re.compile(rf"Connect from (?P<src>{_IP}):(?P<spt>\d{{1,5}}) to (?P<dst>{_IP}):(?P<dpt>\d{{1,5}}) \([^()\s]{{1,255}}/(?:HTTP|TCP)\)$")
 _HAPROXY_REQUEST_RE = re.compile(r" (?P<outcome>\d{3}) \d{1,12} .{0,512}? \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})", re.DOTALL)
 
 # Drupal's syslog module: site|time|type|address|request|referer|uid|link|text.
 _DRUPAL_RE = re.compile(rf"https?://[^|\s]{{1,255}}\|\d{{10}}\|(?P<act>[^|]{{1,64}})\|(?P<src>{_IP})\|(?P<request>[^|\s]{{0,2048}})\|")
-# AWS VPC flow log, version 2, as forwarders send it.
-_VPC_FLOW_RE = re.compile(
-    rf"2 \d{{12}} eni-[0-9a-f]{{8,17}} (?P<src>{_IP}) (?P<dst>{_IP}) (?P<spt>\d{{1,5}}) (?P<dpt>\d{{1,5}}) (?P<proto>\d{{1,3}}) "
-    r"\d{1,20} \d{1,20} \d{10} \d{10} (?P<act>ACCEPT|REJECT) OK$"
-)
 
 
 def _web(app: str, msg: str) -> Optional[Fields]:
@@ -74,6 +70,9 @@ def _web(app: str, msg: str) -> Optional[Fields]:
             # A proxy on the same host passed the request on.
             fields["src"] = behind
         return fields
+    if app == "haproxy" and msg.startswith("Connect from "):
+        match = _HAPROXY_CONNECT_RE.match(msg)
+        return match.groupdict() if match else None
     if not msg or msg[0] not in "[:0123456789abcdefh":
         # None of the formats below starts like this.
         return None
@@ -85,10 +84,10 @@ def _web(app: str, msg: str) -> Optional[Fields]:
             return {}
         request = _NGINX_REQUEST_RE.search(msg, match.end())
         return {"src": clients[0], **(request.groupdict() if request else {})}
-    match = _DRUPAL_RE.match(msg) or _VPC_FLOW_RE.match(msg)
+    match = _DRUPAL_RE.match(msg)
     if match:
         fields = match.groupdict()
-        fields["act"] = {"ACCEPT": "permitted", "REJECT": "denied", "access denied": "denied"}.get(fields.get("act") or "")
+        fields["act"] = {"access denied": "denied"}.get(fields.get("act") or "")
         return fields
     match = _HAPROXY_RE.match(msg)
     if match:
@@ -114,8 +113,18 @@ _DHCP_RE = re.compile(
 )
 
 
+_DHCPV6_RE = re.compile(rf"[A-Z][a-z-]{{2,20}} message from (?P<src>{_IP}) port \d{{1,5}}(?=,|$)|Sending [A-Z][a-z-]{{2,20}} to (?P<dst>{_IP}) port \d{{1,5}}$")
+_DNSMASQ_DHCP_RE = re.compile(rf"(?:\d{{1,10}} )?DHCP[A-Z]{{3,12}}\([^()\s]{{1,64}}\) (?:(?P<src>{_IPV4}) )?(?P<smac>[0-9A-Fa-f]{{2}}(?::[0-9A-Fa-f]{{2}}){{5}})(?!\S)")
+
+
 def _names(app: str, msg: str) -> Optional[Fields]:
+    if app.startswith("dnsmasq-dhcp"):
+        match = _DNSMASQ_DHCP_RE.match(msg)
+        return match.groupdict() if match else None
     if app.startswith("dhcpd"):
+        match = _DHCPV6_RE.match(msg)
+        if match:
+            return match.groupdict()
         match = _DHCP_RE.match(msg)
         return {"src": match.group("src"), "smac": match.group("smac")} if match else None
     if app == "dnsmasq":
@@ -200,6 +209,7 @@ _VSFTPD_RE = re.compile(rf"(?:\[pid \d{{1,10}}\] )?(?:\[(?P<duser>[^\]]{{1,256}}
 _PROFTPD_RE = re.compile(rf"(?:\S{{1,255}} )?\([^()\s\[]{{1,255}}\[(?P<src>{_IP})\]\)(?: - |: ?)(?:USER (?P<duser>[^:]{{1,256}}): (?P<what>Login successful|no such user))?")
 _PURE_FTPD_RE = re.compile(rf"\((?P<suser>[^@\s()]{{1,64}})@(?P<src>{_IP})\) \[[A-Z]{{4,8}}\] (?P<failed>Authentication failed for user \[(?P<duser>.{{1,256}})\]$)?")
 _OPENVPN_RE = re.compile(rf"(?:(?P<duser>[^/\s:]{{1,256}})/)?(?:(?:TCP|UDP)[46]?\(?[A-Z]*\)?:)?(?P<src>{_IPV4}):(?P<spt>\d{{1,5}})(?= )")
+_OPENVPN_ERROR_RE = re.compile(rf"TLS Error: [A-Za-z :-]{{1,100}} from \[AF_INET6?\](?P<src>{_IPV4}):(?P<spt>\d{{1,5}})$")
 _CHARON_RE = re.compile(rf"\d\d\[NET\] (?:<[^<>]{{1,80}}> )?(?:received|sending) packet: from (?P<src>{_IP})\[(?P<spt>\d{{1,5}})\] to (?P<dst>{_IP})\[(?P<dpt>\d{{1,5}})\] \(")
 # The older layout, by columns: node | time | code | level | node address |
 # virtual host | client address | user | ...
@@ -231,7 +241,7 @@ def _access(app: str, msg: str) -> Optional[Fields]:
             return None
         return {"src": _plain(match.group("src")), "duser": match.group("duser"), "act": "denied" if match.group("failed") else None}
     if app.startswith(("openvpn", "ovpn")):
-        match = _OPENVPN_RE.match(msg)
+        match = _OPENVPN_RE.match(msg) or _OPENVPN_ERROR_RE.match(msg)
     elif app == "ftpd":
         match = _FTPD_RE.match(msg)
     elif app == "charon":
@@ -244,7 +254,7 @@ def _access(app: str, msg: str) -> Optional[Fields]:
 # -- Linux audit --------------------------------------------------------------------------
 
 _AUDIT_RE = re.compile(r"(?:node=\S{1,255} )?(?:type=(?P<type>[A-Z][A-Z0-9_]{2,31}) msg=)?audit\([\d.]{1,20}:\d{1,20}\): ")
-_AUDIT_PAIR_RE = re.compile(r"(?:(?<=\s)|(?<=')|^)(acct|addr|exe|res|success|syscall)=(\"[^\"]*\"|[^\s']*)")
+_AUDIT_PAIR_RE = re.compile(r"(?:(?<=\s)|(?<=')|^)(acct|addr|exe|res|success|syscall|src|dst|laddr|lport|rport)=(\"[^\"]*\"|[^\s']*)")
 _AUDIT_LOGINS = ("USER_LOGIN", "USER_AUTH", "USER_ACCT", "USER_START", "CRED_ACQ")
 
 
@@ -259,7 +269,12 @@ def _audit(app: str, msg: str) -> Optional[Fields]:
         pairs.setdefault(key, value)
     kind = match.group("type") or ""
     fields: Fields = {"outcome": pairs.get("success") or pairs.get("res"), "command": pairs.get("exe", "").strip('"')}
-    if kind.startswith(("USER_", "CRED_")):
+    if kind.startswith("MAC_IPSEC"):
+        fields["src"], fields["dst"] = pairs.get("src"), pairs.get("dst")
+    elif kind.startswith("CRYPTO_"):
+        fields["src"], fields["spt"] = _plain(pairs.get("addr")), pairs.get("rport")
+        fields["dst"], fields["dpt"] = _plain(pairs.get("laddr")), pairs.get("lport")
+    elif kind.startswith(("USER_", "CRED_")):
         fields["src"] = _plain(pairs.get("addr"))
         account = pairs.get("acct", "")
         if account.startswith('"'):
@@ -346,6 +361,8 @@ def _json(text: str) -> Optional[Fields]:
                     web = web or name in _WEB
                     inner.append((name, value))
                     continue
+                if isinstance(value, list) and len(value) == 1:
+                    value = value[0]
                 if not meaning or not isinstance(value, (str, int)) or isinstance(value, bool):
                     continue
                 for field, rank in meaning:

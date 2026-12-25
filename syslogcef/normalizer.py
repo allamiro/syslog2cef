@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 
 _LINUX_NAMES = tuple(f"linux.{name}" for name in FIELD_NAMES)
 
+# A device that boots without a battery-backed clock counts from 1970 until
+# it reaches a time server. Such a time says nothing about when the event
+# happened, and CEF takes no epoch value this small.
+_EARLIEST_TIME = datetime(1971, 1, 1, tzinfo=timezone.utc)
+
 # IANA numbers of the protocols firewalls log, by the name CEF's proto uses.
 _PROTOCOL_NAMES = {
     "1": "ICMP", "2": "IGMP", "6": "TCP", "17": "UDP", "41": "IPV6",
@@ -74,7 +79,9 @@ class NormalizedEvent(ParsedEvent):
 
 
 def normalize(event: ParsedEvent) -> NormalizedEvent:
-    ts = ensure_tzaware(event.ts) or datetime.now(timezone.utc)
+    ts = ensure_tzaware(event.ts)
+    if ts is None or ts < _EARLIEST_TIME:
+        ts = datetime.now(timezone.utc)
     msg = sanitize_message(event.msg)
     kv = parse_key_value_pairs(msg)
     # raw_kv reflects the message's own key=value text only. Pattern

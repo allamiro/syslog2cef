@@ -31,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A line dated 1970 or earlier, from a device whose clock was not set yet,
+  is reported with the time it was converted, like a line without a
+  timestamp. It used to give an `rt` that `--strict` rejects and that files
+  the event decades in the past.
 - `--strict` no longer stops at ordinary lines from ESXi hosts, or at IPv6
   traffic from FortiGate and Sophos. ESXi records put the hostname in
   `dvc`, which takes an IPv4 address only; it is now set only when the

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
 from .dictionary import cef_keys, consumer_keys
-from .utils import ip_version, month_abbr_to_int
+from .utils import ip_version, month_abbr_to_int, plain_address
 
 # type tags: str (with max length), int, long, float, port, ip (v4/v6),
 # ipv6, mac, ts (MMM dd yyyy HH:mm:ss or epoch milliseconds)
@@ -127,6 +127,8 @@ def valid_fields(fields: Mapping[str, str | None]) -> Dict[str, str]:
             kind, max_len = CEF_KEYS[key]
             if kind == _S:
                 value = value[:max_len] if max_len else value
+            elif kind == "ipv4" and ":" in value and plain_address(value) != value:
+                value = plain_address(value) or value
             elif value_problem(key, value) is not None and (kind != "ipv4" or key == "dvc" or not _is_ip(value)):
                 continue
         kept[key] = value

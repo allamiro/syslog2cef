@@ -83,8 +83,8 @@
         {
           "line": "{\"EPOEvents.ThreatEventID\":1095,\"EPOEvents.ThreatName\":\"Rule 1\",\"EPOEvents.SourceIPV6\":\"0:0:0:0:0:FFFF:C000:020B\",\"EPOEvents.TargetIPV6\":\"0:0:0:0:0:FFFF:C633:6414\",\"EPOEvents.TargetPort\":445,\"EPOEvents.TargetHostName\":\"srv1\"}",
           "expect": {
-            "src": "0:0:0:0:0:FFFF:C000:020B",
-            "dst": "0:0:0:0:0:FFFF:C633:6414",
+            "src": "192.0.2.11",
+            "dst": "198.51.100.20",
             "dpt": 445,
             "dhost": "srv1",
             "event_code": 1095

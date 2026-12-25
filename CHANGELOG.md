@@ -18,6 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `request` or `payload`, is reported only when the record states none itself. A
   parameter `SourceIp` came before `src_ip` of the record. Since 0.8.0.
 
+### Added
+
+- Cisco ASA and FTD: a host that the firewall writes by its name, as in
+  `dmz:web-srv/443`, is reported in `shost` or `dhost`. It was left out.
+- Azure virtual network flow logs with one flow in the record. They replace the
+  logs of network security groups, which were read already.
+- VMware ESXi: access with the shared secret in messages with an RFC 5424
+  header. Claroty CTD: assets without an address of their own whose name is one.
+
+### Changed
+
+- An IPv4 address written as IPv6 (`::ffff:192.0.2.1`, or
+  `0:0:0:0:0:FFFF:C000:0201` as Trellix ePO writes it) is reported as IPv4 in
+  `src` and `dst`, from every device. HAProxy and Trellix ePO events had it in
+  `c6a2` and `c6a3`.
+- In a JSON record that has both `src` and `clientIp`, such as those of Trend
+  Vision One, the source is `src`, which belongs to the `dst` and the ports.
+
 ## [0.9.2] - 2026-12-25
 
 ### Upgrade notes

@@ -38,6 +38,48 @@
           }
         }
       ]
+    },
+    {
+      "name": "azure_vnet_flow",
+      "description": "Azure virtual network flow logs with one flow in the record.",
+      "match": "msg",
+      "contains": [
+        "\"FlowLogFlowEvent\"",
+        "\"flowTuples\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"FlowLogFlowEvent\")(?!.{0,20000}\"flowTuples\".{0,20000}\"flowTuples\")(?=.{0,20000}?\"flowTuples\" ?: ?\\[ ?\"\\d{10,13},(?P<src>[0-9A-Fa-f:.]{2,45}),(?P<dst>[0-9A-Fa-f:.]{2,45}),(?P<spt>\\d{1,5}),(?P<dpt>\\d{1,5}),(?P<proto>\\d{1,3}),[IO],(?P<act>[BCED])(?:,[\\w,]{0,80})?\" ?\\])(?=(?:.{0,20000}?\"rule\" ?: ?\"(?P<event_name>[^\"]{1,128})\")?)",
+      "format": "json",
+      "fields": {
+        "event_name": "flowRecords.flows.0.flowGroups.0.rule"
+      },
+      "values": {
+        "proto": {
+          "1": "ICMP",
+          "6": "TCP",
+          "17": "UDP"
+        },
+        "act": {
+          "B": "permitted",
+          "C": "permitted",
+          "E": "permitted",
+          "D": "denied"
+        }
+      },
+      "vendor": "Microsoft",
+      "product": "Azure Network Watcher",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"flowLogVersion\":4,\"category\":\"FlowLogFlowEvent\",\"flowRecords\":{\"flows\":[{\"aclID\":\"0000\",\"flowGroups\":[{\"rule\":\"DefaultRule_AllowInternetOutBound\",\"flowTuples\":[\"1798107072000,192.0.2.4,198.51.100.1,23956,443,6,O,B,NX,0,0,0,0\"]}]}]}}",
+          "expect": {
+            "src": "192.0.2.4",
+            "dst": "198.51.100.1",
+            "dpt": 443,
+            "proto": "TCP",
+            "act": "permitted",
+            "event_name": "DefaultRule_AllowInternetOutBound"
+          }
+        }
+      ]
     }
   ]
 }

@@ -442,7 +442,7 @@ Products that need no code of their own are described by pattern files in
 [syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
 Server error logs, Atlassian audit events, AWS (load balancers, CloudFront,
 Route 53, VPC and transit gateway flow logs, GuardDuty, Security Hub), Azure
-Firewall and network security groups, Barracuda WAF, Blue Coat ProxySG, Cisco
+Firewall, network security groups and virtual networks, Barracuda WAF, Blue Coat ProxySG, Cisco
 Secure Email Gateway (web interface), Stealthwatch and Umbrella, Claroty,
 Cloudflare Logpush (network analytics and device monitoring), CoreDNS, Cortex
 XDR, CrowdStrike Falcon, CyberArk Vault, Exchange HttpProxy, F5 BIG-IP ASM,

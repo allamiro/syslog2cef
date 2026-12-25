@@ -177,3 +177,45 @@ def test_a_process_id_comes_from_the_header_only():
     line = "squid: 1340875127.391 108 192.0.2.1 TCP_MISS/200 2545 GET http://www.example.com/a?pid=4242 - DIRECT/198.51.100.2 text/html"
     assert "dvcpid" not in fields(HEADER + line)
     assert fields(HEADER + line.replace("squid:", "squid[7]:"))["dvcpid"] == "7"
+
+
+@pytest.mark.parametrize("line, expected", [
+    (f"%ASA-6-302013: Built outbound TCP connection 7 for outside:{DST}/443 ({DST}/443) to dmz:web_srv/5678 (web_srv/5678)", ("web_srv", None, DST)),
+    (f"%ASA-4-106023: Deny tcp src MG:exp-srv/64593 dst out:{DST}/2511 by access-group \"a\"", ("exp-srv", None, DST)),
+    (f"%ASA-4-106023: Deny tcp src outside:{DST}/80 dst inside:www.example.com/443 by access-group \"a\" dst_name=x src_name=y", (None, "www.example.com", None)),
+    (f"%ASA-4-106023: Deny tcp src outside:{DST}/80 dst inside:{SRC}/443 by access-group \"a\" dst_name=x src_name=y", (None, None, SRC)),
+    (f"%ASA-5-304001: {SRC} Accessed URL {DST}:/a?dst_name=x&src_name=y dst_name=x", (None, None, DST)),
+])
+def test_names_in_place_of_addresses(line, expected):
+    """The "names" command of a firewall; a name in a URL is not one of them."""
+    found = fields(HEADER + line)
+    assert (found.get("shost"), found.get("dhost"), found.get("dst")) == expected
+
+
+@pytest.mark.parametrize("address", ["::ffff:192.0.2.1", "::FFFF:c000:201", "0:0:0:0:0:FFFF:C000:0201"])
+@pytest.mark.parametrize("line", [
+    HEADER + "haproxy[7]: %s:58430 [14/Nov/2026:22:45:11.608] main main/<NOSRV> -1/-1/-1/-1/0 401 248 - - PR-- 0/0/0/0/0 0/0 \"GET / HTTP/1.1\"",
+    HEADER + "app: src=%s x=1", '{"src_ip":"%s"}', '{"EPOEvents.AgentGUID":"1","EPOEvents.AnalyzerName":"x","EPOEvents.SourceIPV6":"%s"}',
+], ids=["haproxy", "pairs", "json", "trellix"])
+def test_ipv4_written_as_ipv6(line, address):
+    found = fields(line % address)
+    assert found.get("src") == SRC and "c6a2" not in found
+
+
+def test_an_azure_record_of_several_flows_names_none():
+    record = {"category": "FlowLogFlowEvent", "flowRecords": {"flows": [{"flowGroups": [{"rule": "r", "flowTuples": [
+        f"1798107072000,{SRC},{DST},23956,443,6,O,D,NX,0,0,0,0", f"1798107072000,{DST},{SRC},23956,443,6,O,D,NX,0,0,0,0"]}]}]}}
+    assert "src" not in fields(json.dumps(record))
+    record["flowRecords"]["flows"][0]["flowGroups"][0]["flowTuples"].pop()
+    found = fields(json.dumps(record))
+    assert (found["src"], found["dst"], found["act"], found["vendor"]) == (SRC, DST, "denied", "Microsoft")
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("<166>1 2026-12-24T10:11:12Z esx1 Hostd: info vsansystem[21254123] [vSAN@1234 sub=AccessChecker opId=0] Shared secret from 192.0.2.1 logged in as VMware-client/6.5.0", {"src": SRC, "vendor": "VMware"}),
+    ('{"source_entity":{"asset_name":"192.0.2.1","mac":"00:00:5E:00:53:01"},"destination_entity":{"asset_name":"PLC 1"},"dst_port":67}', {"src": SRC, "dst": None, "vendor": "Claroty"}),
+    ('{"src":"192.0.2.1","spt":4242,"dst":"198.51.100.2","clientIp":"203.0.113.9"}', {"src": SRC, "dst": DST}),
+], ids=["esxi", "claroty", "src_and_client"])
+def test_more_sources(line, expected):
+    found = fields(line)
+    assert {key: found.get(key) for key in expected} == expected

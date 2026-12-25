@@ -23,6 +23,7 @@
     "src": "%(src)s",
     "spt": "%(spt)s",
     "dst": "%(dst)s",
+    "dhost": "%(dst_name)s",
     "dpt": "%(dpt)s",
     "duser": "%(duser)s",
     "sourceTranslatedAddress": "%(sourceTranslatedAddress)s",

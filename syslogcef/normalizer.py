@@ -13,7 +13,7 @@ from .dictionary import cef_keys, cef_keys_by_lower, field_aliases
 from .embedded import read as read_embedded
 from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
-from .linux import FIELD_NAMES, extract_fields, fields_from_pairs
+from .linux import FIELD_NAMES, extract_fields, fields_from_pairs, is_login_program
 from .parsers import ParsedEvent
 from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
 
@@ -157,18 +157,20 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     )
 
     _derive_common_fields(normalized)
-    _derive_firewall_fields(normalized)
+    login = is_login_program(normalized.app)
+    if not login:
+        _derive_firewall_fields(normalized)
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
     # Set even when empty, so that "proto_name=" in the message never shows.
     extras["proto_name"] = _protocol_name(proto) if proto else ""
-    embedded = read_embedded(normalized.app, msg)
+    embedded = None if login else read_embedded(normalized.app, msg)
     if embedded is not None:
         normalized.record_mapping, fields, severity = embedded
         extras.update(fields)
         if normalized.severity is None and severity is not None:
             normalized.severity = _syslog_severity(int(severity))
-    elif normalized.vendor is None and not _read_bundled_pattern(normalized):
+    elif normalized.vendor is None and (login or not _read_bundled_pattern(normalized)):
         _derive_linux_fields(normalized)
     return normalized
 
@@ -249,7 +251,7 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
         for name in _LINUX_NAMES:
             if name in store:
                 del store[name]
-    if "event_code" in event.kv and _extract_event_code(event.msg):
+    if "event_code" in event.kv and not is_login_program(event.app) and _extract_event_code(event.msg):
         return
     # A JSON line that is no journal record keeps its fields in the raw text.
     raw = event.raw.lstrip() if not event.msg or event.source_hint in ("rsyslog", "journald") or not event.app else ""
@@ -333,7 +335,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
         if canonical not in event.kv and alias in event.kv:
             event.kv[canonical] = event.kv[alias]
 
-    cisco_code = _extract_event_code(event.msg)
+    cisco_code = None if is_login_program(event.app) else _extract_event_code(event.msg)
     if cisco_code and "event_code" not in event.kv:
         event.kv["event_code"] = cisco_code
     if cisco_code:

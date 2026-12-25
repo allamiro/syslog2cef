@@ -8,7 +8,7 @@
         "org.keycloak.events",
         "type="
       ],
-      "regex": "\\[org\\.keycloak\\.events\\] \\([^()]{0,128}\\) type=\\\"?(?P<event_code>[A-Z][A-Z_]{2,64})\\\"?, ",
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d[,.])?(?:\\d{1,9}(?:Z|[+-]\\d\\d:?\\d\\d)? {1,4})?(?:[A-Z]{4,7} {1,4})?\\[org\\.keycloak\\.events\\] \\([^()]{0,128}\\) type=\\\"?(?P<event_code>[A-Z][A-Z_]{2,64})\\\"?, ",
       "format": {
         "type": "kv",
         "pair_separator": ", "

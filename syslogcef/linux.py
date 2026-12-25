@@ -82,6 +82,15 @@ _SSHD_ACTIONS = {"Accepted": "permitted", "Failed": "denied", "not allowed": "de
 # Programs whose messages quote names chosen by a remote or local user.
 _AUTH_PROGRAMS = frozenset({"sshd", "sshd-session", "sshd-auth", "sudo", "su"})
 
+
+def is_login_program(app: Optional[str]) -> bool:
+    """Whether the messages of *app* hold names typed by whoever logs in.
+
+    Such a name may be written to look like the message of a firewall, so
+    these messages are never searched for another device.
+    """
+    return app in _AUTH_PROGRAMS
+
 # Every field reported here, as "linux.<name>" to mapping templates.
 FIELD_NAMES = (
     "src", "spt", "dst", "dpt", "proto", "act", "suser", "duser",

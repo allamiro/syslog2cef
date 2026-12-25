@@ -37,7 +37,8 @@ def test_pattern(name, entry):
     assert entry["vendor"] and entry["product"] and entry["description"]
     # Without these a message of any other program may be taken for this one.
     assert entry.get("contains"), "a bundled pattern needs 'contains', which makes other messages cheap"
-    assert entry.get("app") or "regex" in entry, "a bundled pattern needs 'app' or an anchored 'regex'"
+    assert entry.get("app") or "regex" in entry, "a bundled pattern needs 'app' or a 'regex'"
+    assert "regex" not in entry or custom._is_anchored(entry["regex"]), "the 'regex' of a bundled pattern starts with '^'"
     assert entry["examples"]
     for example in entry["examples"]:
         event = normalize_event(parse_syslog(example["line"]))
@@ -46,6 +47,18 @@ def test_pattern(name, entry):
         mapping = _guess_mapping(event)
         assert (mapping["deviceVendor"], mapping["deviceProduct"]) == (entry["vendor"], entry["product"])
         convert_line(example["line"], strict=True)
+
+
+@pytest.mark.parametrize("before", [
+    "<38>Dec 24 10:11:12 h1 sshd[7]: Failed password for invalid user {} from 198.51.100.9 port 4242 ssh2",
+    "<38>Dec 24 10:11:12 h1 sshd[7]: Invalid user {} from 198.51.100.9 port 4242",
+    "<30>Dec 24 10:11:12 h1 myapp[7]: login failed for {}",
+])
+@pytest.mark.parametrize("name, entry", PATTERNS, ids=[entry["name"] for _, entry in PATTERNS])
+def test_a_login_name_cannot_pose_as_a_message(name, entry, before):
+    for example in entry["examples"]:
+        for text in (example["line"], parse_syslog(example["line"]).msg):
+            assert normalize_event(parse_syslog(before.format(text))).bundled_pattern is None
 
 
 @pytest.mark.parametrize("name", [name for name, _ in FILES])

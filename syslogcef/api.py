@@ -10,6 +10,7 @@ from typing import Any, Mapping, Optional, Tuple
 
 from . import custom
 from .parsers import ParsedEvent, ParserError, autodetect_and_parse
+from .linux import is_login_program
 from .normalizer import NormalizedEvent, _extract_event_code, normalize
 from .utils import sanitize_message
 from .mappings import BUNDLED, CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
@@ -459,6 +460,8 @@ def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
         return event.record_mapping
     if event.vendor is not None:
         return BUNDLED[event.vendor]
+    if is_login_program(event.app):
+        return LINUX
     msg_upper = event.msg.upper()
     app_upper = (event.app or "").upper()
     # Only a %FAC-SEV-MNEMONIC code in the message identifies Cisco; a plain

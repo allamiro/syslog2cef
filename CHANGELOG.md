@@ -105,6 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   RFC 5424 without a version or with `app[pid]`.
 - Cisco FTD access control messages no longer add the prefilter policy to the
   name of the rule.
+- A message of sshd, sudo or su is always reported as that. A login name
+  that imitates a Cisco or FortiGate message used to make it look like an
+  event of that device, with the addresses written in the name.
 - A time with a fraction of other than three or six digits
   (`12:36:54.17`, or the nanoseconds of container logs) is read on Python
   3.9 and 3.10 too, where such lines lost their host and program.

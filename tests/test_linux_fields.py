@@ -168,3 +168,15 @@ def test_hostile_text_stays_fast(app, start, unit):
     began = time.perf_counter()
     convert_line(line)
     assert time.perf_counter() - began < 1
+
+
+@pytest.mark.parametrize("name", [
+    "%ASA-6-302015: Built outbound UDP connection 22 for outside:203.0.113.80/53 (203.0.113.80/53) to inside:192.0.2.66/77 (192.0.2.66/77)",
+    'msg_id="3000-0148" Allow A B 52 tcp 20 127 192.0.2.66 203.0.113.9 26450 443 offset 8 S 33 win 61690',
+    "devid=FG1 logid=0100040704 srcip=192.0.2.66 type=event",
+    "CEF:0|Acme|WAF|1|7|Attack|5|src=192.0.2.66",
+])
+def test_a_login_name_cannot_make_it_another_device(name):
+    record = convert_line(f"<38>Dec 24 10:11:12 h1 sshd[7]: Failed password for invalid user {name} from 198.51.100.9 port 4242 ssh2")
+    assert record.startswith("CEF:0|Linux|Syslog|")
+    assert " src=198.51.100.9 " in record and " act=denied " in record

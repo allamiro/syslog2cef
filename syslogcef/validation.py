@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from .dictionary import cef_keys, consumer_keys
 from .utils import month_abbr_to_int
@@ -34,7 +34,7 @@ MAC_RE = re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
 # offset from GMT (GMT+02:00).
 CEF_DATETIME_RE = re.compile(
     r"([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{4}))?\s+(\d{1,2}):(\d{1,2}):(\d{1,2})"
-    r"(?:\.\d{3})?(?:\s+(?:GMT[+-](?:[01]?\d|2[0-3]):[0-5]\d|[A-Z]{1,5}))?",
+    r"(?:\.\d{3})?(?:\s+(?:GMT([+-])([01]?\d|2[0-3]):([0-5]\d)|[A-Z]{1,5}))?",
     re.ASCII,
 )
 # Checks a date that names no year, so that Feb 29 is accepted.
@@ -111,7 +111,7 @@ def value_problem(key: str, value: str) -> str | None:
             if 10 <= len(value) <= 19:
                 return None  # epoch seconds through nanoseconds
             return f"epoch timestamp has implausible magnitude: {value!r}"
-        if not _is_cef_datetime(value):
+        if _cef_datetime(value) is None:
             return f"expected a CEF date such as 'MMM dd yyyy HH:mm:ss' or epoch milliseconds, got {value!r}"
         return None
     return None
@@ -137,21 +137,47 @@ def valid_fields(fields: Mapping[str, str | None]) -> Dict[str, str]:
     return kept
 
 
-def _is_cef_datetime(value: str) -> bool:
+def _cef_datetime(value: str) -> Optional[datetime]:
+    """Read a CEF date in words, in UTC.
+
+    A date without a zone, or with a zone named by letters, which can stand
+    for several offsets, is taken as it is.
+    """
     # Not strptime("%b ..."): %b follows LC_TIME, so a German locale
     # rejects "Mar"/"May"/"Dec". CEF's MMM is always English.
     match = CEF_DATETIME_RE.fullmatch(value)
     if not match:
-        return False
-    month, day, year, hour, minute, second = match.groups()
+        return None
+    month, day, year, hour, minute, second, sign, zone_hours, zone_minutes = match.groups()
     try:
-        datetime(
+        when = datetime(
             int(year or _LEAP_YEAR), month_abbr_to_int(month.title()), int(day),
-            int(hour), int(minute), int(second),
+            int(hour), int(minute), int(second), tzinfo=timezone.utc,
         )
-    except ValueError:
-        return False
-    return True
+        if sign:
+            offset = timedelta(hours=int(zone_hours), minutes=int(zone_minutes))
+            when += offset if sign == "-" else -offset
+    except (ValueError, OverflowError):
+        return None
+    return when
+
+
+def cef_time(value: str) -> Optional[datetime]:
+    """Read a CEF timestamp, in UTC: an epoch time or a date in words.
+
+    An epoch time is in milliseconds. Ten digits are seconds, and 16 or 19
+    micro- or nanoseconds, as when reading a log. A date without a year gets
+    an arbitrary one.
+    """
+    if not (value.isascii() and value.isdigit()):
+        return _cef_datetime(value)
+    if len(value) > 19:
+        return None
+    seconds = int(value) / {10: 1, 16: 10**6, 19: 10**9}.get(len(value), 1000)
+    try:
+        return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=seconds)
+    except OverflowError:
+        return None
 
 
 def validate_extensions(extensions: Dict[str, str]) -> List[Finding]:
@@ -182,4 +208,4 @@ def validate_extensions(extensions: Dict[str, str]) -> List[Finding]:
     return findings
 
 
-__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "valid_fields", "validate_extensions", "value_problem"]
+__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "cef_time", "valid_fields", "validate_extensions", "value_problem"]

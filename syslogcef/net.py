@@ -16,6 +16,8 @@ from typing import Callable, Iterator, Optional, Tuple
 
 import time as _time
 
+from .validation import cef_time
+
 logger = logging.getLogger(__name__)
 
 MAX_DATAGRAM = 65535
@@ -250,7 +252,7 @@ _CEF_HEADER_RE = re.compile(r"CEF:\d+(?:\|(?:[^|\\]|\\.)*){6}\|")
 # "=" is escaped in every value, so these match real keys only. A value may
 # hold spaces and ends where the next key starts.
 _VALUE_END = r"(?= [A-Za-z0-9_.]+=|$)"
-_RECORD_TIME_RE = re.compile(rf"(?:^| )rt=([0-9]{{13}}){_VALUE_END}")
+_RECORD_TIME_RE = re.compile(rf"(?:^| )rt=([A-Za-z0-9:.+ -]{{1,40}}?){_VALUE_END}")
 _RECORD_HOST_RES = tuple(
     re.compile(rf"(?:^| ){key}=([A-Za-z0-9._:-]{{1,255}}){_VALUE_END}") for key in ("dvchost", "shost")
 )
@@ -271,13 +273,8 @@ def with_syslog_header(record: str) -> str:
     """
     header = _CEF_HEADER_RE.match(record)
     extensions = record[header.end():] if header else ""
-    when = datetime.now(timezone.utc)
     stated = _RECORD_TIME_RE.search(extensions)
-    if stated:
-        try:
-            when = datetime.fromtimestamp(int(stated.group(1)) / 1000, timezone.utc)
-        except (ValueError, OverflowError, OSError):
-            pass
+    when = (cef_time(stated.group(1)) if stated else None) or datetime.now(timezone.utc)
     host = next((found.group(1) for found in (key.search(extensions) for key in _RECORD_HOST_RES) if found), None)
     if host is None:
         host = "".join(socket.gethostname().split()) or "localhost"

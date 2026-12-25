@@ -326,6 +326,20 @@ def test_syslog_header_states_time_and_host_of_the_event():
     assert with_syslog_header(record) == f"<134>{_utc(1767697673000)} 2001:db8::1 {record}"
 
 
+@pytest.mark.parametrize("rt, stamp", [
+    ("916657673000", "Jan 18 11:07:53"), ("1767697673", "Jan  6 11:07:53"),
+    ("1767697673000999", "Jan  6 11:07:53"), ("1767697673000999999", "Jan  6 11:07:53"),
+    ("Jan 18 2026 11:07:53", "Jan 18 11:07:53"), ("Jan 18 11:07:53.250", "Jan 18 11:07:53"),
+    ("Jan 18 2026 11:07:53 UTC", "Jan 18 11:07:53"), ("Jan 1 2026 01:07:53 GMT+02:00", "Dec 31 23:07:53"),
+    ("Jan 18 2026 11:07:53.250 GMT-5:30", "Jan 18 16:37:53"), ("Jan 18 2026 11:07:53 CEST", "Jan 18 11:07:53"),
+])
+def test_syslog_header_reads_every_form_of_time(rt, stamp):
+    from syslogcef.net import with_syslog_header
+
+    for record in (f"CEF:0|V|P|1|id|name|3|rt={rt} dvchost=fw1", f"CEF:0|V|P|1|id|name|3|dvchost=fw1 rt={rt}"):
+        assert with_syslog_header(record) == f"<134>{stamp} fw1 {record}"
+
+
 def test_syslog_header_without_time_or_host(monkeypatch):
     from syslogcef.net import with_syslog_header
 

@@ -322,7 +322,7 @@
         "DMI-AUTH_PASSED"
       ],
       "layouts": [
-        "(?:Switch \\d{1,2} )?R\\d/\\d: \\w{1,32}: User '(?P<user>[^']{1,256})' (?P<act>authenticated) successfully from (?P<src>[0-9A-Fa-f:.]{2,51}?)(?::(?P<spt>\\d{1,5}))? "
+        "(?:Switch \\d{1,2} )?R\\d/\\d: \\w{1,32}: User '(?P<user>[^']{1,256})' (?P<act>authenticated) successfully from (?P<src>[0-9A-Fa-f:.]{2,51}?)(?:(?<!:):(?P<spt>\\d{1,5}))? "
       ]
     },
     {

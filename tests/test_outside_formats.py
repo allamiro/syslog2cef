@@ -1,6 +1,7 @@
 """Headers, devices and services seen in public samples (see tests/samples)."""
 
 import json
+import re
 import time
 
 import pytest
@@ -14,7 +15,7 @@ def fields(line):
     record = convert_line(line, strict=False)
     head = record.split(" cs1Label=")[0]
     found = {}
-    for part in head.split(" rt=", 1)[1].split(" ")[1:]:
+    for part in re.split(r"[ |]rt=", head, maxsplit=1)[1].split(" ")[1:]:
         key, equals, value = part.partition("=")
         if equals and not key.endswith("\\"):
             found[key] = value
@@ -145,6 +146,20 @@ def test_a_host_that_connects_to_itself_keeps_both_ends():
 ])
 def test_the_source_under_two_names_keeps_its_port(ports, spt):
     check(as_json(source_ip="192.0.2.1", remote_addr="192.0.2.1", **ports), src="192.0.2.1", spt=spt)
+
+
+def test_a_passed_on_record_gains_only_the_device():
+    record = convert_line("<134>Dec 24 10:11:12 waf1 CEF:0|Acme|WAF|1|7|Attack|5|src=192.0.2.1 act=blocked", strict=True)
+    assert record == "CEF:0|Acme|WAF|1|7|Attack|5|rt=1798107072000 src=192.0.2.1 act=blocked dvchost=waf1"
+    long = "CEF:0|Acme|WAF|1|7|Attack|5|cs2=" + "x" * 1500
+    assert " msg=" not in convert_line(long, strict=True)
+    named = convert_line("<134>Dec 24 10:11:12 waf1 CEF:0|Acme|WAF|1|7|Attack|5|msg=hi shost=pc1", strict=True)
+    assert "msg=hi shost=pc1 " in named
+    # The address in the record is kept, and so is the name in the header.
+    known = convert_line("<134>Dec 24 10:11:12 waf1 CEF:0|Acme|WAF|1|7|Attack|5|dvc=10.0.0.5", strict=True)
+    assert known.endswith("dvc=10.0.0.5 dvchost=waf1")
+    leef = convert_line("<134>Dec 24 10:11:12 waf1 LEEF:1.0|Acme|WAF|1|7|src=192.0.2.1\tfoo=bar", strict=True)
+    assert "|rt=1798107072000 dvchost=waf1 src=192.0.2.1 cs1Label=rawEvent cs1=" in leef
 
 
 def test_json_behind_a_name():

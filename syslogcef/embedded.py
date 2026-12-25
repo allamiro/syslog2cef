@@ -70,8 +70,9 @@ def _read_cef(text: str) -> Optional[Tuple[Dict[str, Any], Dict[str, str], Optio
     body = text[match.end():]
     keys = list(_CEF_KEY_RE.finditer(body))
     # The record is passed on as it is: every pair, and no "rawEvent" copy,
-    # since cs1 may be one of them.
-    extensions = {"cs1": "%(cef.ext.cs1)s", "cs1Label": "%(cef.ext.cs1Label)s"}
+    # since cs1 may be one of them. The defaults for "msg" and "shost" would
+    # add the whole record, and call the sender the source.
+    extensions = {name: f"%(cef.ext.{name})s" for name in ("msg", "shost", "cs1", "cs1Label")}
     for index, key in enumerate(keys):
         end = keys[index + 1].start() if index + 1 < len(keys) else len(body)
         name = key.group(1)
@@ -79,8 +80,10 @@ def _read_cef(text: str) -> Optional[Tuple[Dict[str, Any], Dict[str, str], Optio
         if f"cef.ext.{name}" not in fields:
             fields[f"cef.ext.{name}"] = _unescape_value(body[key.end():end].strip())
             extensions[name] = f"%(cef.ext.{name})s"
-    if not {"cef.ext.dvchost", "cef.ext.dvc", "cef.ext.deviceExternalId"} & fields.keys():
+    if "cef.ext.dvchost" not in fields:
         extensions["dvchost"] = "%(device_host)s"
+        if "cef.ext.shost" not in fields:
+            extensions["shost"] = "%(device_host_long)s"
     severity = _severity(match.group(6))
     return _mapping(header, extensions, severity), fields, severity
 
@@ -117,7 +120,7 @@ def _read_leef(text: str) -> Optional[Tuple[Dict[str, Any], Dict[str, str], Opti
     # LEEF counts severity from 1 to 10, as CEF does from 0.
     severity = _severity(pairs.get("sev", ""))
     header["name"] = pairs.get("name") or pairs.get("eventDesc") or header["eventClassId"]
-    extensions = {"dvchost": "%(device_host)s"}
+    extensions = {"msg": "%(leef.ext.msg)s", "dvchost": "%(device_host)s", "shost": "%(device_host_long)s"}
     for name, value in valid_fields(values).items():
         fields[f"leef.ext.{name}"] = value
         extensions[name] = f"%(leef.ext.{name})s"

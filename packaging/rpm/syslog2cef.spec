@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.6.1
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,12 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.7.0-1
+- Security: a long unbroken token no longer takes quadratic time to scan
+- Cisco ASA, FTD and IOS messages report addresses, ports and verdict
+- Recognize every Cisco header layout
+- New --mcp option
+
 * Sun Nov 22 2026 Tamir Suliman <allamiro@gmail.com> - 0.6.1-1
 - Stop --tail/--listen --multiprocess cleanly on Ctrl-C
 - Log impossible timestamps in auto-detection at debug level

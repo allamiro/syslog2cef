@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+### Upgrade notes
+
+- **Upgrade if you convert logs from senders you do not control**, above
+  all with `--listen`. See Security below.
+- **Cisco ASA, FTD and IOS events carry new fields** (`src`, `dst`, `act`
+  and others, listed under Added). SIEM rules that treat these fields as
+  absent for Cisco events need a review.
+
+### Security
+
+- One line holding a very long token without spaces could occupy the
+  converter for many seconds, because the time to look for `key=value`
+  pairs grew with the square of the token's length: a 65 KB line took over
+  20 seconds. Anyone able to write to a converted log or reach a
+  `--listen` port could use this to delay or stop conversion. The time now
+  grows in proportion to the length, a few milliseconds for the same line.
+  Versions up to and including 0.6.1 are affected.
+
 ### Added
 
 - `--mcp` serves the Model Context Protocol on standard input and output,
@@ -652,7 +672,8 @@ Initial release.
 - `--tail` now follows all given input files instead of blocking on the
   first one.
 
-[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/allamiro/syslog2cef/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/allamiro/syslog2cef/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/allamiro/syslog2cef/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/allamiro/syslog2cef/compare/v0.4.2...v0.5.0

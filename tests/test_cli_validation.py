@@ -123,3 +123,13 @@ def test_listen_excludes_positional_paths(tmp_path: Path):
 
 def test_tail_requires_paths():
     _run_expect_usage_error(["--tail"])
+
+
+def test_unreachable_destination_ends_with_a_message(tmp_path: Path, monkeypatch, capsys):
+    from syslogcef.net import SyslogSender
+
+    monkeypatch.setattr(SyslogSender, "RETRY_DELAYS", ())
+    log = tmp_path / "in.log"
+    log.write_text("<13>Jan  1 00:00:00 h app: x\n", encoding="utf-8")
+    assert main([str(log), "--send", "tcp://127.0.0.1:1"]) == 1
+    assert "syslogcef: could not deliver a record to 127.0.0.1:1" in capsys.readouterr().err

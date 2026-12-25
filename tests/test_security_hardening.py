@@ -76,23 +76,36 @@ def test_tcp_still_delivers_with_cap_in_place(monkeypatch):
     assert lines == ["one", "two"]
 
 
-# The refuse-over-cap and flush-on-reap behaviors live deep in the
-# select loop and resist deterministic socket-level testing (a
-# max_messages-bounded listener can exit before it ever accepts the
-# over-cap connection, and idle reaping races the initial recv). They
-# are verified here by structural invariant on the listener source —
-# guarding that the code paths exist and stay wired to the buffer/yield
-# bookkeeping — rather than by flaky threaded timing.
+def test_over_capacity_connections_are_refused_and_closed(monkeypatch):
+    monkeypatch.setattr(net, "MAX_TCP_CONNECTIONS", 1)
+    refused: list = []
+    first_is_in = threading.Event()
 
-def test_over_capacity_connections_are_refused_and_closed():
-    import inspect
+    def clients(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as first:
+            first.sendall(b"<13>one\n")
+            assert first_is_in.wait(10)
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as second:
+                refused.append(second.recv(1))  # closed by the receiver
+            first.sendall(b"<13>two\n")
 
-    src = inspect.getsource(net._listen_tcp)
-    cap_index = src.index("MAX_TCP_CONNECTIONS")
-    block = src[cap_index:cap_index + 800]
-    assert "conn.close()" in block  # the over-cap connection is closed
-    assert "continue" in block      # ... and not registered/buffered
+    threads: list = []
 
+    def ready(port):
+        threads.append(threading.Thread(target=clients, args=(port,), daemon=True))
+        threads[0].start()
+
+    lines = net.listen_lines("tcp", "127.0.0.1", 0, max_messages=2, ready_callback=ready)
+    assert next(lines) == "<13>one"
+    first_is_in.set()
+    # Sent by the first client only after the second one was refused.
+    assert list(lines) == ["<13>two"]
+    threads[0].join(10)
+    assert refused == [b""]
+
+
+# Idle reaping races the initial recv in a socket-level test, so this checks
+# the listener source instead of relying on timing.
 
 def test_idle_reap_discards_incomplete_fragment():
     import inspect

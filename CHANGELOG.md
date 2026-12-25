@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- One large message can no longer stop a receiver that forwards over UDP
+  (`--listen` or `--tail` with `--send udp://`). A record too large for a
+  datagram ended the program; its long values are now cut. Anyone who could
+  send to the receiver could stop it.
+- A TCP receiver that runs out of file descriptors keeps going. It leaves some
+  free for output files, and accepts new connections again when it can.
+- With `--multiprocess`, long lines that wait for a worker no longer fill the
+  memory. Only their number was limited, not their size.
+
 ### Added
 
 - Pattern files for Azure Firewall, Cortex XDR, CrowdStrike Falcon, CyberArk
@@ -28,9 +39,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   In Python: `create_sender(url, syslog_header=True)`.
 - `docs/cef_fields.md` says what to know when sending to ArcSight or to
   another SIEM, and lists `c6a2` and `dvcmac`.
+- `docs/capacity.md` covers several inputs and destinations, speed, and limits.
+  `tests/load/` holds two benchmarks that also check that no record is lost,
+  one with `loggen` of syslog-ng.
 
 ### Changed
 
+- `--tail` and `--listen` wait for a destination that is down or whose name
+  cannot be resolved, and go on when it is back. They ended after four
+  attempts, and at once with `udp://`. Other runs end with a message instead
+  of a traceback.
+- `--listen udp` asks for a larger receive buffer, so fewer lines are lost
+  when many arrive at once.
 - WatchGuard messages about VPN negotiations, logins and spoofed addresses
   report the address, user and verdict they state.
 - FortiGate VPN and administrator events report `src` from `remip` or from
@@ -48,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The first record sent after a TCP destination had closed the connection was
+  lost.
 - A JSON record that stands directly after the host name or program of an
   RFC 5424 header, as CyberArk sends it, was cut apart and lost its start.
 - `--strict` no longer rejects dates that the CEF standard allows: without a

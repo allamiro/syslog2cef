@@ -7,6 +7,7 @@ overrides, outputs).
 
 from __future__ import annotations
 
+import errno
 import logging
 import re
 import selectors
@@ -31,7 +32,30 @@ MAX_TCP_BUFFER = 1024 * 1024
 # still exhaust memory or descriptors in total. New connections beyond
 # the cap are refused; a connection idle past the timeout is closed.
 MAX_TCP_CONNECTIONS = 512
+# File descriptors that connections leave free, for output files that are
+# reopened every hour, pattern files, and forwarding.
+RESERVED_DESCRIPTORS = 24
 TCP_IDLE_TIMEOUT = 300.0  # seconds without any received data
+# How long new connections wait after the system refused one, for example
+# because the process is out of file descriptors.
+ACCEPT_PAUSE = 1.0
+
+# Asked of the system for UDP, which drops what arrives while the buffer is
+# full. Linux grants at most net.core.rmem_max.
+UDP_RECEIVE_BUFFER = 8 * 1024 * 1024
+
+
+def _max_connections() -> int:
+    """MAX_TCP_CONNECTIONS, or fewer if the process may not open as many."""
+    try:
+        import resource
+
+        limit = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    except (ImportError, OSError, ValueError):  # not on Windows
+        return MAX_TCP_CONNECTIONS
+    if limit == resource.RLIM_INFINITY:
+        return MAX_TCP_CONNECTIONS
+    return max(1, min(MAX_TCP_CONNECTIONS, limit - RESERVED_DESCRIPTORS))
 
 
 def parse_endpoint(spec: str) -> Tuple[str, str, int]:
@@ -77,6 +101,10 @@ def listen_lines(
 def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
+    except OSError:
+        pass  # BSD and macOS refuse a size above their limit; keep the default
     sock.bind((host, port))
     if ready_callback:
         ready_callback(sock.getsockname()[1])
@@ -99,7 +127,7 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((host, port))
-    server.listen(16)
+    server.listen(128)
     server.setblocking(False)
     if ready_callback:
         ready_callback(server.getsockname()[1])
@@ -114,6 +142,8 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
     # uptime monotonic() is small, and a 0.0 seed would suppress the very
     # first capacity warning. -inf guarantees the first refusal logs.
     last_refuse_warn = float("-inf")
+    accept_after = None
+    max_connections = _max_connections()
     try:
         while max_messages is None or count < max_messages:
             # Reap idle connections between selects so a client that
@@ -124,6 +154,9 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
             # sees EPIPE). This is inherent to reaping and acceptable —
             # syslog delivery is best-effort and TCP clients reconnect.
             now = _time.monotonic()
+            if accept_after is not None and now >= accept_after:
+                sel.register(server, selectors.EVENT_READ)
+                accept_after = None
             idle = [s for s, t in last_seen.items() if now - t > TCP_IDLE_TIMEOUT]
             if idle:
                 # last_seen cannot advance while our consumer is busy with
@@ -147,8 +180,20 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
             for key, _events in sel.select(timeout=1):
                 sock = key.fileobj
                 if sock is server:
-                    conn, addr = server.accept()
-                    if len(buffers) >= MAX_TCP_CONNECTIONS:
+                    try:
+                        conn, addr = server.accept()
+                    except (BlockingIOError, InterruptedError, ConnectionError):
+                        continue  # the client is gone already
+                    except OSError as exc:
+                        # Out of descriptors or memory. The connections that
+                        # are open go on; the new one waits in the backlog.
+                        if now - last_refuse_warn > TCP_IDLE_TIMEOUT:
+                            logger.warning("Cannot accept connections for now: %s (%d open)", exc, len(buffers))
+                            last_refuse_warn = now
+                        sel.unregister(server)
+                        accept_after = now + ACCEPT_PAUSE
+                        continue
+                    if len(buffers) >= max_connections:
                         # At capacity: refuse rather than let aggregate
                         # buffers/descriptors grow without bound. Warn at
                         # most once per idle-timeout window so a flood of
@@ -172,7 +217,7 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
                     data = sock.recv(65536)
                 except (BlockingIOError, InterruptedError):
                     continue
-                except ConnectionError:
+                except OSError:  # reset, timed out, unreachable
                     data = b""
                 if not data:
                     sel.unregister(sock)
@@ -281,25 +326,64 @@ def with_syslog_header(record: str) -> str:
     return f"<{_SYSLOG_PRI}>{_MONTHS[when.month - 1]} {when.day:2d} {when:%H:%M:%S} {host} {record}"
 
 
+class SendError(ConnectionError):
+    """A record could not be delivered."""
+
+
+# An extension starts where a space is followed by a key; "=" is escaped in
+# values.
+_EXTENSION_SPLIT_RE = re.compile(r" (?=[A-Za-z0-9_.]+=)")
+# Longest value, in bytes, of a record that is too large for one datagram:
+# first the longest that the dictionary allows (cs1), then that of msg.
+_SHORTER_VALUES = (4000, 1023, 255, 63)
+
+
+def shorten_record(record: str, limit: int) -> str:
+    """Cut each extension value of a CEF record to at most ``limit`` bytes."""
+    header = _CEF_HEADER_RE.search(record)
+    start = header.end() if header else 0
+    parts = []
+    for part in _EXTENSION_SPLIT_RE.split(record[start:]):
+        key, equals, value = part.partition("=")
+        raw = value.encode("utf-8")
+        if len(raw) > limit:
+            value = raw[:limit].decode("utf-8", "ignore")
+            if (len(value) - len(value.rstrip("\\"))) % 2:
+                value = value[:-1]  # half of an escape
+        parts.append(key + equals + value)
+    return record[:start] + " ".join(parts)
+
+
 class SyslogSender:
     """Send CEF records to a syslog destination over UDP or TCP.
 
     TCP sends are newline-delimited and reconnect with backoff on failure.
+    After the last of ``RETRY_DELAYS`` :class:`SendError` is raised; with
+    ``keep_trying`` the sender waits for the destination instead, for input
+    that never ends. A record too large for a UDP datagram is sent with its
+    long values cut.
     With ``syslog_header`` each record gets a header, see
     :func:`with_syslog_header`.
     """
 
     RETRY_DELAYS = (0.5, 1.0, 2.0)
+    # Between attempts with keep_trying, once RETRY_DELAYS are used up.
+    WAIT_DELAY = 5.0
+    # Between two warnings about the same trouble.
+    WARN_INTERVAL = 60.0
 
     def __init__(
         self, proto: str, host: str, port: int, *,
         limiter: Optional[RateLimiter] = None, syslog_header: bool = False,
+        keep_trying: bool = False,
     ):
         self.proto = proto
         self.host = host
         self.port = port
         self.limiter = limiter
         self.syslog_header = syslog_header
+        self.keep_trying = keep_trying
+        self._last_cut_warning = float("-inf")
         self._sock: Optional[socket.socket] = None
         if proto == "udp":
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -313,30 +397,79 @@ class SyslogSender:
             self.limiter.wait()
         if self.syslog_header:
             record = with_syslog_header(record)
-        payload = record.encode("utf-8")
-        if self.proto == "udp":
-            self._sock.sendto(payload, (self.host, self.port))
-            return
-        data = payload + b"\n"
-        last_error: Optional[Exception] = None
-        for attempt, delay in enumerate((0.0,) + self.RETRY_DELAYS):
-            if delay:
-                _time.sleep(delay)
+        attempt = 0
+        while True:
             try:
-                if self._sock is None:
-                    self._sock = self._connect()
-                self._sock.sendall(data)
-                return
+                if self.proto == "udp":
+                    self._send_datagram(record)
+                else:
+                    self._send_stream(record)
+                break
             except OSError as exc:
-                last_error = exc
-                logger.warning("send to %s:%s failed (%s); reconnecting", self.host, self.port, exc)
-                if self._sock is not None:
-                    try:
-                        self._sock.close()
-                    except OSError:
-                        pass
-                    self._sock = None
-        raise ConnectionError(f"Could not deliver record to {self.host}:{self.port}") from last_error
+                if attempt >= len(self.RETRY_DELAYS) and not self.keep_trying:
+                    raise SendError(f"could not deliver a record to {self.host}:{self.port}: {exc}") from exc
+                if attempt <= len(self.RETRY_DELAYS):
+                    waiting = attempt == len(self.RETRY_DELAYS)
+                    logger.warning(
+                        "send to %s:%s failed (%s); %s", self.host, self.port, exc,
+                        "waiting for the destination" if waiting else "trying again",
+                    )
+                _time.sleep(self.RETRY_DELAYS[attempt] if attempt < len(self.RETRY_DELAYS) else self.WAIT_DELAY)
+                attempt += 1
+        if attempt > len(self.RETRY_DELAYS):
+            logger.warning("send to %s:%s works again", self.host, self.port)
+
+    def _send_datagram(self, record: str) -> None:
+        for limit in (None, *_SHORTER_VALUES):
+            payload = record if limit is None else shorten_record(record, limit)
+            try:
+                self._sock.sendto(payload.encode("utf-8"), (self.host, self.port))
+            except OSError as exc:
+                if exc.errno != errno.EMSGSIZE:
+                    raise
+                continue
+            if limit is not None:
+                self._warn_cut("was sent with its values cut to %d bytes", len(record), limit)
+            return
+        self._warn_cut("was not sent", len(record))
+
+    def _warn_cut(self, what: str, size: int, *args) -> None:
+        now = _time.monotonic()
+        level = logging.WARNING if now - self._last_cut_warning > self.WARN_INTERVAL else logging.DEBUG
+        if level == logging.WARNING:
+            self._last_cut_warning = now
+        logger.log(level, "a record of %d characters is too large for a UDP datagram and " + what + "; use tcp:// for whole records", size, *args)
+
+    def _send_stream(self, record: str) -> None:
+        try:
+            if self._sock is not None and self._closed_by_peer():
+                self._disconnect()
+            if self._sock is None:
+                self._sock = self._connect()
+            self._sock.sendall(record.encode("utf-8") + b"\n")
+        except OSError:
+            self._disconnect()
+            raise
+
+    def _closed_by_peer(self) -> bool:
+        # The first write after the peer closed would succeed, and the record
+        # be lost. Not select(), which fails for descriptors above 1023.
+        timeout = self._sock.gettimeout()
+        self._sock.settimeout(0)
+        try:
+            return not self._sock.recv(65536)
+        except (BlockingIOError, InterruptedError):
+            return False  # open, with nothing to read
+        finally:
+            self._sock.settimeout(timeout)
+
+    def _disconnect(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            self._sock = None
 
     def close(self) -> None:
         if self._sock is not None:
@@ -392,11 +525,12 @@ class KafkaSender:
             )
 
 
-def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool = False):
+def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool = False, keep_trying: bool = False):
     """Create a sender from udp://host:port, tcp://host:port, or kafka://broker/topic.
 
     ``syslog_header`` puts a syslog header in front of each record sent to a
-    udp:// or tcp:// destination.
+    udp:// or tcp:// destination. ``keep_trying`` makes these wait for a
+    destination that is down instead of raising :class:`SendError`.
     """
 
     parsed = urlparse(url)
@@ -404,7 +538,7 @@ def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool 
     if parsed.scheme in ("udp", "tcp"):
         if not parsed.hostname or not parsed.port:
             raise ValueError(f"Invalid send target {url!r}; expected {parsed.scheme}://HOST:PORT")
-        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter, syslog_header=syslog_header)
+        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter, syslog_header=syslog_header, keep_trying=keep_trying)
     if parsed.scheme == "kafka":
         if syslog_header:
             raise ValueError("a syslog header can only be sent to udp:// or tcp://, not to kafka://")
@@ -416,4 +550,4 @@ def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool 
     raise ValueError(f"Unsupported send scheme {parsed.scheme!r}; use udp://, tcp://, or kafka://")
 
 
-__all__ += ["RateLimiter", "SyslogSender", "KafkaSender", "create_sender", "with_syslog_header"]
+__all__ += ["RateLimiter", "SyslogSender", "KafkaSender", "SendError", "create_sender", "shorten_record", "with_syslog_header"]

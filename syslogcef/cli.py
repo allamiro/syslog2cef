@@ -416,11 +416,37 @@ def _convert_chunk_mp(lines: list, mode: Optional[str], mapping: Any, validate: 
 # --tail or --listen line is converted as soon as it arrives.
 _MP_CHUNK = 256
 _MP_TASKS_PER_WORKER = 4
+# The same limits in characters, for long lines: a sender could otherwise
+# fill the memory with lines of up to 1 MiB each.
+_MP_CHUNK_CHARS = 1024 * 1024
+_MP_QUEUE_CHARS = 16 * 1024 * 1024
 # Seconds between checks for Ctrl-C while blocked (lock waits are not
 # interruptible on every platform).
 _MP_POLL = 0.5
 
 _INPUT_END = object()
+
+
+class _LineQueue(queue.Queue):
+    """A queue that is also full once its lines hold ``max_chars`` characters."""
+
+    def __init__(self, maxsize: int, max_chars: int):
+        super().__init__(maxsize)
+        self._max_chars = max_chars
+        self._chars = 0
+
+    def _qsize(self) -> int:
+        count = super()._qsize()
+        return max(count, self.maxsize) if self._chars >= self._max_chars else count
+
+    def _put(self, item: Any) -> None:
+        super()._put(item)
+        self._chars += len(item) if isinstance(item, str) else 0
+
+    def _get(self) -> Any:
+        item = super()._get()
+        self._chars -= len(item) if isinstance(item, str) else 0
+        return item
 
 
 class _InputFailed:
@@ -471,11 +497,14 @@ def _read_input(lines: Iterable[Any], feed: queue.Queue, stop: threading.Event) 
 def _take_chunk(feed: queue.Queue, *, block: bool) -> tuple:
     """Return ``(lines, end)``: up to ``_MP_CHUNK`` waiting lines and the end marker, if reached.
 
+    Fewer when they are long: a chunk ends once it holds ``_MP_CHUNK_CHARS``.
+
     With ``block`` waits for the first line; otherwise takes only what is
     already queued.
     """
     lines: list = []
-    while len(lines) < _MP_CHUNK:
+    chars = 0
+    while len(lines) < _MP_CHUNK and chars < _MP_CHUNK_CHARS:
         try:
             if block and not lines:
                 item = feed.get(timeout=_MP_POLL)
@@ -488,6 +517,7 @@ def _take_chunk(feed: queue.Queue, *, block: bool) -> tuple:
         if item is _INPUT_END or isinstance(item, _InputFailed):
             return lines, item
         lines.append(item)
+        chars += len(item)
     return lines, None
 
 
@@ -502,7 +532,7 @@ def _process_lines_mp(lines: Iterable[Any], *, mode: Optional[str], mapping: Any
     """
     size = pool_size or max(1, cpu_count() - 1)
     max_pending = size * _MP_TASKS_PER_WORKER
-    feed: queue.Queue = queue.Queue(maxsize=_MP_CHUNK * max_pending)
+    feed = _LineQueue(_MP_CHUNK * max_pending, _MP_QUEUE_CHARS)
     stop = threading.Event()
     with Pool(size, initializer=_mp_load_patterns, initargs=(pattern_files or [],)) as pool:
         convert = partial(_convert_chunk_mp, mode=mode, mapping=mapping, validate=validate, strict=strict)
@@ -785,10 +815,11 @@ def _main(argv: Optional[list[str]] = None) -> int:
         from .net import create_sender
 
         try:
-            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header)
+            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header, keep_trying=bool(args.tail or args.listen))
         except (ValueError, RuntimeError) as exc:
             parser.error(str(exc))
 
+    from .net import SendError
     from .validation import CEFValidationError
 
     try:
@@ -809,6 +840,9 @@ def _main(argv: Optional[list[str]] = None) -> int:
                 print(cef, flush=stream_flush)
     except CEFValidationError as exc:
         print(f"syslogcef: strict validation failed: {exc}", file=sys.stderr)
+        return 1
+    except SendError as exc:
+        print(f"syslogcef: {exc}", file=sys.stderr)
         return 1
     finally:
         if sender:

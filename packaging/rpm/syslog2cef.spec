@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.9.1
+Version:        0.9.2
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,12 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.2-1
+- Security: a web client can no longer choose the source of its log line
+- Security: one long line can no longer keep a receiver busy
+- Read the source of Falco, SentinelOne, Symantec Endpoint Security (cloud),
+  FortiManager, Exchange, PingFederate and Aruba CX events, and of more others
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.1-1
 - A JSON message with a broken character no longer stops the program
 - A login name in brackets no longer poses as a device

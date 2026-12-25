@@ -1,0 +1,64 @@
+{
+  "patterns": [
+    {
+      "name": "zscaler_nss",
+      "description": "Zscaler NSS web and tunnel logs: pairs between tabs.",
+      "match": "msg",
+      "contains": [
+        "\tvendor=Zscaler"
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)?\\t?[A-Za-z_]{1,32}=",
+      "format": {
+        "type": "kv",
+        "pair_separator": "\t"
+      },
+      "fields": {
+        "src": [
+          "ClientIP",
+          "clientip",
+          "sourceip"
+        ],
+        "dst": [
+          "destinationip",
+          "serverip"
+        ],
+        "spt": "sourceport",
+        "duser": "user",
+        "act": "action",
+        "proto": "protocol",
+        "requestMethod": "requestmethod",
+        "request": "url",
+        "outcome": "status",
+        "reason": "reason",
+        "dhost": [
+          "hostname",
+          "host"
+        ],
+        "in": "responsesize",
+        "out": "requestsize",
+        "cat": "urlcategory"
+      },
+      "values": {
+        "act": {
+          "Allowed": "permitted",
+          "Allow": "permitted",
+          "Blocked": "denied",
+          "Block": "denied"
+        }
+      },
+      "vendor": "Zscaler",
+      "product": "NSS",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12\treason=Allowed\tprotocol=HTTPS\taction=Allowed\tserverip=203.0.113.9\trequestmethod=CONNECT\tvendor=Zscaler\tClientIP=192.0.2.38\tstatus=200\tuser=bob@example.com\turl=www.example.com:443",
+          "expect": {
+            "src": "192.0.2.38",
+            "dst": "203.0.113.9",
+            "duser": "bob@example.com",
+            "act": "permitted"
+          }
+        }
+      ]
+    }
+  ]
+}

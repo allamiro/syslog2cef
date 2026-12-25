@@ -1,0 +1,27 @@
+{
+  "deviceVendor": "Cisco",
+  "deviceProduct": "ISE",
+  "deviceVersion": "auto",
+  "eventClassId": "ise.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "app": "%(app_name).31s",
+    "src": "%(src)s",
+    "smac": "%(smac)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "suser": "%(suser)s",
+    "cat": "%(cat)s",
+    "reason": "%(reason)s",
+    "cs2Label": "rule",
+    "cs2": "%(rule)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

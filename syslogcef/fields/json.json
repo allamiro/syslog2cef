@@ -1,0 +1,179 @@
+{
+  "description": "What JSON logs call an address, port or user, best name first. Names are compared without case, '_', '-' and '.': \"client_ip\", \"clientIp\" and {\"client\": {\"ip\": ...}} are all \"clientip\". A name that starts with a dot counts only at the top of the record. Between a \"local\" and a \"remote\" address, the remote one is the source when a key listed in \"web\" shows that a request was served. Nothing below a key listed in 'untrusted' is read: a client chooses what stands there.",
+  "fields": {
+    "src": [
+      "sourceip",
+      "srcip",
+      "sourceipaddress",
+      "sourceaddress",
+      "srcaddr",
+      "srcaddress",
+      "srcendpointip",
+      "clientip",
+      "clientipaddress",
+      "clientaddr",
+      "clientaddress",
+      "callerip",
+      "calleripaddress",
+      "cclientaddr",
+      "localaddressip4",
+      "ipsrc",
+      "mlocalip",
+      "connsrcip",
+      "idorigh",
+      "clienthost",
+      "actoripaddress",
+      "actorip",
+      "senderip",
+      "senderipaddress",
+      "ipclient",
+      "loggedfrom",
+      "station",
+      "accessdeviceip",
+      "cltip",
+      "httpclientipaddress",
+      "connectionip",
+      "downstreamremoteaddress",
+      "srchost",
+      "ipaddress",
+      "useripaddress",
+      "userip",
+      "source",
+      "src",
+      "computerip",
+      ".ip"
+    ],
+    "spt": [
+      "sourceport",
+      "srcport",
+      "srcendpointport",
+      "clientport",
+      "clientsrcport",
+      "cclientport",
+      "idorigp",
+      "spt"
+    ],
+    "dst": [
+      "destinationip",
+      "destip",
+      "dstip",
+      "destinationipaddress",
+      "destinationaddress",
+      "destaddr",
+      "dstaddr",
+      "dstaddress",
+      "dstendpointip",
+      "serverip",
+      "serveraddr",
+      "serveraddress",
+      "sserveraddr",
+      "idresph",
+      "downstreamlocaladdress",
+      "remoteaddressip4",
+      "conndstip",
+      "targetaddress",
+      "dsthost",
+      "gatewaystation",
+      "virtualip",
+      "destination",
+      "dst"
+    ],
+    "dpt": [
+      "destinationport",
+      "destport",
+      "dstport",
+      "dstendpointport",
+      "serverport",
+      "sserverport",
+      "idrespp",
+      "targetport",
+      "dpt"
+    ],
+    "remote": [
+      "remoteip",
+      "remoteaddr",
+      "remoteaddress",
+      "remoteipaddress"
+    ],
+    "local": [
+      "localip",
+      "localaddr",
+      "localaddress",
+      "localipaddress"
+    ],
+    "remote_port": [
+      "remoteport"
+    ],
+    "local_port": [
+      "localport"
+    ],
+    "proto": [
+      "transport",
+      "networktransport",
+      "protocolname",
+      "ipprotocol",
+      "proto"
+    ],
+    "duser": [
+      "username",
+      "userprincipalname",
+      "principalemail",
+      "actoremail",
+      "clientusername",
+      "remoteuser",
+      "actoralternateid",
+      "authuser",
+      "login",
+      "user"
+    ],
+    "requestMethod": [
+      "requestmethod",
+      "httpmethod",
+      "httphttpmethod",
+      "method"
+    ],
+    "request": [
+      "requestpath",
+      "requesturi",
+      "httptarget",
+      "httpurl",
+      "uri"
+    ],
+    "outcome": [
+      "downstreamstatus",
+      "statuscode",
+      "httpstatuscode",
+      "responsecode",
+      "httpstatus",
+      "status"
+    ]
+  },
+  "web": [
+    "request",
+    "httprequest",
+    "requestline",
+    "http",
+    "transaction"
+  ],
+  "untrusted": [
+    "headers",
+    "header",
+    "requestheaders",
+    "responseheaders",
+    "httpheaders",
+    "params",
+    "parameters",
+    "query",
+    "querystring",
+    "body",
+    "cookies",
+    "cookie",
+    "args",
+    "form",
+    "linux",
+    "labels",
+    "tags",
+    "annotations",
+    "useragent"
+  ]
+}

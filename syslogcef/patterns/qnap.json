@@ -1,0 +1,32 @@
+{
+  "patterns": [
+    {
+      "name": "qnap",
+      "description": "Connection and event logs of QNAP storage.",
+      "match": "msg",
+      "contains": [
+        " log: Users: "
+      ],
+      "regex": "^(?:conn|event) log: Users: (?:---|(?P<duser>[^,]{1,256})), Source IP: (?P<src>[0-9A-Fa-f:.]{2,45}), Computer name: (?:---|(?P<shost>[^,\\s]{1,255}))?, (?:Connection type: (?P<app_name>[^,]{1,64}), )?.*(?:Action|Content): (?P<act>[^,]{1,63})$",
+      "values": {
+        "act": {
+          "Login Success": "permitted",
+          "Login Fail": "denied"
+        }
+      },
+      "vendor": "QNAP",
+      "product": "NAS",
+      "examples": [
+        {
+          "line": "<30>Dec 24 10:11:12 nas01 qulogd[14629]: conn log: Users: bob, Source IP: 192.0.2.33, Computer name: laptop7, Connection type: Samba, Accessed resources: ---, Action: Login Fail",
+          "expect": {
+            "src": "192.0.2.33",
+            "duser": "bob",
+            "act": "denied",
+            "shost": "laptop7"
+          }
+        }
+      ]
+    }
+  ]
+}

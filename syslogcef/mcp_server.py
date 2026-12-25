@@ -138,9 +138,11 @@ def convert_syslog(arguments: Mapping[str, Any]) -> Any:
         converter = StreamConverter(mode=mode, mapping=mapping, on_parse_error="raw")
         records = []
         by_parser: Dict[str, int] = {}
+        unrecognized = 0
         for line in lines:
             cef, event = converter.convert_event(line.rstrip("\r\n"))
             by_parser[event.source_hint] = by_parser.get(event.source_hint, 0) + 1
+            unrecognized += event.source_hint in UNMATCHED_HINTS and not event.bundled_pattern
             record: Dict[str, Any] = {"cef": cef}
             problems = _problems(event, mapping)
             if problems:
@@ -148,7 +150,7 @@ def convert_syslog(arguments: Mapping[str, Any]) -> Any:
             if explain:
                 record["parser"] = event.source_hint
                 record["mapping"] = mapping_label(event, mapping).replace("--mapping", "argument")
-                for key in ("pattern", "msg_pattern"):
+                for key in ("pattern", "msg_pattern", "bundled_pattern"):
                     if getattr(event, key, None):
                         record[key] = getattr(event, key)
                 record["fields"] = {
@@ -158,7 +160,7 @@ def convert_syslog(arguments: Mapping[str, Any]) -> Any:
     return {
         "records": records,
         "lines_by_parser": by_parser,
-        "unrecognized": sum(by_parser.get(hint, 0) for hint in UNMATCHED_HINTS),
+        "unrecognized": unrecognized,
     }
 
 
@@ -213,9 +215,11 @@ _PATTERNS_SCHEMA = {
     "type": "object",
     "description": (
         'Pattern file content: {"patterns": [{"name", "regex" (named groups; pri host app pid msgid msg ts are '
-        'special), "match": "line" or "msg", "timestamp_format", "app", "mapping" (a bundled mapping name), '
-        '"examples": [{"line", "expect": {field: value}, "matches": false}]}]}. Anchor the regex and avoid '
-        "nested quantifiers."
+        'special), "match": "line" or "msg", "timestamp_format", "app", "contains" (text every message has), '
+        '"mapping" (a bundled mapping name) or "vendor" and "product", "values" ({field: {text: value}}), '
+        '"examples": [{"line", "expect": {field: value}, "matches": false}]}]}. A JSON, CSV or key=value message needs no regex: '
+        '"format": "json", "kv" or {"type": "csv", "columns": [...]}, with "fields": {field: JSON path, pair or '
+        'column}. Anchor each regex and avoid nested quantifiers.'
     ),
 }
 

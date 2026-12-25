@@ -1,0 +1,361 @@
+{
+  "description": "Layouts of Cisco ASA, FTD and IOS messages, by message ID (ASA, FTD) or facility-mnemonic (IOS). Named groups are read by syslogcef/cisco.py. Every layout is matched at the start of the text after the code.",
+  "messages": [
+    {
+      "messages": [
+        "106001",
+        "106006",
+        "106007",
+        "106012",
+        "106015",
+        "106016",
+        "106017",
+        "106021"
+      ],
+      "layouts": [
+        "(?P<act>Deny) (?:inbound )?(?P<proto>\\w{1,16}) (?:\\(no connection\\) |reverse path check |spoof |due to Land Attack )?from \\(?%{EP:src} to %{EP:dst}%{ON_INTERFACE}",
+        "Inbound (?P<proto>\\w{1,16}) connection (?P<act>denied) from %{EP:src} to %{EP:dst}%{ON_INTERFACE}"
+      ]
+    },
+    {
+      "messages": [
+        "106010",
+        "106014",
+        "106023"
+      ],
+      "layouts": [
+        "(?P<act>Deny) (?:inbound )?(?:protocol )?(?P<proto>\\w{1,16}) src %{EP:src}%{PARENS} dst %{EP:dst}(?:.{0,300}? by access-group \\\"(?P<acl>[^\\\"]{1,256})\\\")?"
+      ]
+    },
+    {
+      "messages": [
+        "106100",
+        "106102",
+        "106103"
+      ],
+      "layouts": [
+        "access-list (?P<acl>\\S{1,256}) (?P<act>denied|permitted|est-allowed) (?P<proto>\\w{1,16}) (?:for user '?(?P<user>[^\\s']{1,256})'? )?%{EP:src}%{PARENS} -> %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "302013",
+        "302014",
+        "302015",
+        "302016",
+        "302017",
+        "302018",
+        "302022",
+        "302023",
+        "302024",
+        "302025",
+        "302026",
+        "302027",
+        "302303",
+        "302304"
+      ],
+      "layouts": [
+        "(?P<act>Built) (?P<dir>inbound|outbound) (?:[A-Za-z][a-z]{1,15} {1,2}){0,2}(?P<proto>\\w{1,16}) (?:state-bypass )?connection (?P<conn>\\d{1,20}) for %{EP:src}%{MAPPED:src_nat}%{PARENS} to %{EP:dst}%{MAPPED:dst_nat}",
+        "(?P<act>Built) (?:[A-Za-z][a-z]{1,15} {1,2}){0,2}(?P<proto>\\w{1,16}) (?:state-bypass )?connection (?:(?P<conn>\\d{1,20}) )?(?:for|from) %{EP:src}%{MAPPED:src_nat}%{PARENS} to %{EP:dst}%{MAPPED:dst_nat}",
+        "(?P<act>Teardown) (?:[A-Za-z][a-z]{1,15} {1,2}){0,2}(?P<proto>\\w{1,16}) (?:state-bypass )?connection (?:(?P<conn>\\d{1,20}) )?(?:for|from) %{EP:src}%{PARENS}(?: (?!to )\\S{1,256})? to %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "302020",
+        "302021"
+      ],
+      "layouts": [
+        "(?P<act>Built|Teardown) (?:(?P<dir>inbound|outbound) )?(?P<proto>ICMP) connection (?:\\d{1,20} )?for faddr %{EP:src}%{PARENS} gaddr %{EP:dst_nat} laddr %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "305011",
+        "305012"
+      ],
+      "layouts": [
+        "(?P<act>Built|Teardown) (?:static|dynamic) (?P<proto>\\w{1,16}) translation from %{EP:src}%{PARENS} to %{EP:nat_to}"
+      ]
+    },
+    {
+      "messages": [
+        "305006"
+      ],
+      "layouts": [
+        "\\w{1,16} translation creation (?P<act>failed) for (?P<proto>\\w{1,16}) src %{EP:src}%{PARENS} dst %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "305005"
+      ],
+      "layouts": [
+        "No translation group found for (?P<proto>\\w{1,16}) src %{EP:src} dst %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "304001"
+      ],
+      "layouts": [
+        "(?:(?P<user>[^\\s@]{1,256})@)?(?P<src>[0-9A-Fa-f:.]{2,45})(?:\\([^()\\s]{1,256}\\))? Accessed (?:JAVA )?URL (?:[^\\s@:]{1,256}@)?(?P<dst>[0-9A-Fa-f.]{2,45}):(?P<url>\\S{1,8192})"
+      ]
+    },
+    {
+      "messages": [
+        "304002"
+      ],
+      "layouts": [
+        "Access (?P<act>denied) URL (?P<url>\\S{1,8192}) SRC %{EP:src} DEST %{EP:dst}%{ON_INTERFACE}"
+      ]
+    },
+    {
+      "messages": [
+        "313005"
+      ],
+      "layouts": [
+        "No matching connection for ICMP error message: (?P<proto>icmp) src %{EP:src} dst %{EP:dst} \\(type [^()]{1,32}\\) on (?P<in_if>\\S{1,128}) interface"
+      ]
+    },
+    {
+      "messages": [
+        "313001",
+        "313004",
+        "313008"
+      ],
+      "layouts": [
+        "(?P<act>Denied) (?P<proto>ICMP|IPv6-ICMP) type=\\d{1,3}, (?:code=\\d{1,3} )?from (?:laddr )?%{EP:src} on interface (?P<in_if>\\S{1,128})(?: to %{EP:dst})?"
+      ]
+    },
+    {
+      "messages": [
+        "313009"
+      ],
+      "layouts": [
+        "(?P<act>Denied) invalid (?P<proto>ICMP) code \\d{1,3}, for %{EP:src}%{MAPPED:src_nat} to %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "315011"
+      ],
+      "layouts": [
+        "SSH session from %{EP:src} on interface (?P<in_if>\\S{1,128}) for user (?P<user>\\S{1,256}) disconnected"
+      ]
+    },
+    {
+      "messages": [
+        "338001",
+        "338002",
+        "338003",
+        "338004",
+        "338005",
+        "338006",
+        "338007",
+        "338008",
+        "338201",
+        "338202",
+        "338203",
+        "338204"
+      ],
+      "layouts": [
+        "Dynamic [Ff]ilter (?P<act>permitted|dropped|monitored) (?:black ?listed|grey ?listed|white ?listed) (?P<proto>\\w{1,16}) traffic from %{EP:src}%{MAPPED:src_nat} to %{EP:dst}%{MAPPED:dst_nat}"
+      ]
+    },
+    {
+      "messages": [
+        "401004"
+      ],
+      "layouts": [
+        "(?P<act>Shunned) packet: %{EP:src} ==> %{EP:dst} on interface (?P<in_if>\\S{1,128})"
+      ]
+    },
+    {
+      "messages": [
+        "110002",
+        "110003",
+        "113042",
+        "210007",
+        "303002",
+        "419002",
+        "434002",
+        "434004",
+        "500004",
+        "507003",
+        "805001",
+        "805002"
+      ],
+      "layouts": [
+        "(?:[A-Za-z][\\w.=,/-]{0,40} ){0,12}?(?:(?P<proto>TCP|UDP|ICMP|tcp|udp|icmp) )?(?:[A-Za-z][\\w.=,/-]{0,40} ){0,8}?(?:connection \\d{1,20} )?from (?P<src>\\S{1,300}?),?(?: \\([^()]{0,300}\\))? to %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "602101"
+      ],
+      "layouts": [
+        "PMTU-D packet .{1,100}?, dest_addr=(?P<dst>[^,\\s]{2,45}), src_addr=(?P<src>[^,\\s]{2,45}), prot=(?P<proto>\\w{1,16})"
+      ]
+    },
+    {
+      "messages": [
+        "605004",
+        "605005"
+      ],
+      "layouts": [
+        "Login (?P<act>denied|permitted) from %{EP:src} to %{EP:to_box} for user \\\"(?P<user>[^\\\"]{0,256})\\\""
+      ]
+    },
+    {
+      "messages": [
+        "607001"
+      ],
+      "layouts": [
+        "Pre-allocate \\w{1,16} .{1,60}? channel for %{EP:src} to %{EP:dst} from "
+      ]
+    },
+    {
+      "messages": [
+        "609001",
+        "609002"
+      ],
+      "layouts": [
+        "(?:Built|Teardown) local-host %{EP:src}"
+      ]
+    },
+    {
+      "messages": [
+        "111007"
+      ],
+      "layouts": [
+        "Begin configuration: (?P<src>\\S{2,45}) reading from "
+      ]
+    },
+    {
+      "messages": [
+        "710001",
+        "710002",
+        "710003",
+        "710005",
+        "710006"
+      ],
+      "layouts": [
+        "(?P<proto>\\w{1,16}) (?:access|request) (?P<act>denied|permitted|discarded|requested)(?: by ACL)? from %{EP:src} to %{EP:to_box}"
+      ]
+    },
+    {
+      "messages": [
+        "725001",
+        "725002",
+        "725003",
+        "725006",
+        "725007",
+        "725016"
+      ],
+      "layouts": [
+        "(?:Starting SSL handshake with|Device completed SSL handshake with|SSL session with|Device selects trust-point \\S{1,128} for|Device failed SSL handshake with) (?:client|peer) %{EP:src} to %{EP:dst}"
+      ]
+    },
+    {
+      "messages": [
+        "750001",
+        "750002",
+        "750003",
+        "750006",
+        "750007",
+        "750012",
+        "751025"
+      ],
+      "layouts": [
+        "Local:(?P<dst>\\S{2,45}):(?P<dpt>\\d{1,5}) Remote:(?P<src>\\S{2,45}):(?P<spt>\\d{1,5}) Username:(?P<user>\\S{1,256}) "
+      ]
+    },
+    {
+      "messages": [
+        "SEC-IPACCESSLOGP",
+        "SEC-IPACCESSLOGDP",
+        "SEC-IPACCESSLOGNP",
+        "SEC-IPACCESSLOGRP",
+        "SEC-IPACCESSLOGSP",
+        "SEC-IPACCESSLOGS",
+        "FMANFP-IPACCESSLOGP",
+        "FMANFP-IPACCESSLOGDP",
+        "FMANFP-IPACCESSLOGNP",
+        "FMANFP-IPV6ACCESSLOGP",
+        "FMANFP-IPV6ACCESSLOGDP",
+        "IPV6_ACL-ACCESSLOGP",
+        "IPV6_ACL-ACCESSLOGDP",
+        "IPV6_ACL-ACCESSLOGNP",
+        "IPV6_ACL-ACCESSLOGSP",
+        "IPV6-ACCESSLOGP",
+        "IPV6-ACCESSLOGDP",
+        "IPV6-ACCESSLOGNP",
+        "IPV6-ACCESSLOGSP",
+        "ACL-IPV4_ACL-IPACCESSLOGP",
+        "ACL-IPV4_ACL-IPACCESSLOGDP",
+        "ACL-IPV6_ACL-IPACCESSLOGP"
+      ],
+      "layouts": [
+        "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?(?:\\w{1,32}: {1,2})?(?:access-)?list (?P<acl>\\S{1,256}) (?P<act>denied|permitted|deny|permit) (?P<proto>\\w{1,16}) %{EP:src}(?: \\((?P<in_if>[^()\\s]{1,128})[^()]{0,128}\\))? -> %{EPC:dst}",
+        "list (?P<acl>\\S{1,256}) (?P<act>denied|permitted) %{EP:src} "
+      ]
+    },
+    {
+      "messages": [
+        "SYS-LOGOUT"
+      ],
+      "layouts": [
+        "User (?P<user>\\S{1,256}) has exited tty session \\d{1,5}\\((?P<src>[0-9A-Fa-f:.]{2,45})\\)"
+      ]
+    },
+    {
+      "messages": [
+        "SYS-CONFIG_I"
+      ],
+      "layouts": [
+        "Configured from \\S{1,64} by (?:(?P<user>\\S{1,256}) on )?\\S{1,32} \\((?P<src>[0-9A-Fa-f:.]{2,45})\\)"
+      ]
+    },
+    {
+      "messages": [
+        "DMI-AUTH_PASSED"
+      ],
+      "layouts": [
+        "(?:Switch \\d{1,2} )?R\\d/\\d: \\w{1,32}: User '(?P<user>[^']{1,256})' (?P<act>authenticated) successfully from (?P<src>[0-9A-Fa-f:.]{2,51}?)(?:(?<!:):(?P<spt>\\d{1,5}))? "
+      ]
+    },
+    {
+      "messages": [
+        "SEC_LOGIN-LOGIN_FAILED",
+        "SEC_LOGIN-LOGIN_SUCCESS"
+      ],
+      "layouts": [
+        "Login (?P<act>failed|Success) \\[user: ?(?P<user>[^\\]]{0,256})\\] \\[Source: ?(?P<src>[^\\]\\s]{1,300})\\] \\[localport: ?(?P<dpt>\\d{1,5})\\]"
+      ]
+    },
+    {
+      "messages": [
+        "TCP-BADAUTH"
+      ],
+      "layouts": [
+        "(?:No|Invalid) MD5 digest from %{EP:src} to %{EP:dst}"
+      ]
+    }
+  ],
+  "any_firewall_message": [
+    "Group <[^<>]{0,256}> User <(?P<user>[^<>]{1,256})> IP <\\S{2,45}> AnyConnect session resumed(?:\\. Connection| connection) from (?:IP )?<(?P<src>[^<>\\s]{2,45})>",
+    "Group \\S{1,256} User (?P<user>\\S{1,256}) IP \\S{2,45} AnyConnect session resumed(?:\\. Connection| connection) from (?:IP )?(?P<src>[0-9A-Fa-f:.]{2,45}?)\\.?$",
+    "(?:TunnelGroup <[^<>]{0,256}> GroupPolicy|Group) <[^<>]{0,256}> User <(?P<user>[^<>]{1,256})> IP <(?P<src>[^<>\\s]{2,45})>(?: |$)",
+    "Group (?![<=])\\S{1,256} User (?P<user>\\S{1,256}) IP (?P<src>[0-9A-Fa-f:.]{2,45}) ",
+    "(?:Group = [^,]{0,256}, )?(?:Username = (?P<user>[^,]{1,256}), )?IP = (?P<src>[^,\\s]{2,45})(?:,|$)",
+    "AAA user (?:authentication|authorization) (?P<act>Rejected|Successful) ?: (?:reason = [^:]{1,256}: )?(?:local database|server = {1,2}[^:]{1,256}) ?: user = (?P<user>[^:]{1,256}?)(?: ?: user IP = (?P<src>\\S{2,45}))?$",
+    "User '(?P<user>[^']{1,256})', running '[^']{1,64}' from IP (?P<src>[^,\\s]{2,45}), executed ",
+    "IPSEC: Received an? (?:ESP|non-IPSec) packet \\((?:SPI|protocol)= ?[^()]{1,128}\\) from %{EP:src}(?: \\(user= ?(?P<user>[^()]{1,256})\\))? to %{EP:dst}(?=[ .])",
+    "IPSEC: An? (?:inbound|outbound) [\\w -]{1,40} SA \\(SPI ?= ?\\w{1,20}\\) between (?P<src>\\S{2,45}) and (?P<dst>\\S{2,45}) \\(user ?= ?(?P<user>[^()]{1,256})\\)",
+    "User authentication (?P<act>succeeded|failed): IP address: (?P<src>[^,\\s]{2,45}), Uname: (?P<user>\\S{1,256})$",
+    "UAUTH: Session=\\w{1,20}, User=(?P<user>[^,]{1,256}), Assigned IP=(?P<src>[^,\\s]{2,45}),",
+    "user-identity: (?:Add|Delete) IP-User mapping (?P<src>\\S{2,45}) - (?P<user>\\S{1,256}) ",
+    "DAP: User (?P<user>[^\\s,]{1,256}), Addr (?P<src>[^\\s,]{2,45}), Connection "
+  ]
+}

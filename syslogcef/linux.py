@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from typing import Dict, Mapping, Optional
 
+from .services import read as read_service, split_endpoint
 from .validation import valid_fields
 
 _NAME = r".{0,1000}"
@@ -37,6 +38,12 @@ _SSHD = tuple(
         rf"(?:Connection (?:closed|reset) by|Disconnected from|Received disconnect from|Connection from"
         rf"|Did not receive identification string from|Unable to negotiate with"
         rf"|(?:error: )?(?:kex_exchange_identification|banner exchange): Connection from) {_ADDR} {_PORT}(?!\d)",
+        # Older releases leave the port out.
+        rf"(?:error: )?(?:Received disconnect from|Did not receive identification string from|Connection closed by) {_ADDR}(?:: |$| \[preauth\]$)",
+        rf"reverse mapping checking getaddrinfo for \S{{1,255}} \[{_ADDR}\] failed",
+        rf"Address {_ADDR} maps to \S{{1,255}}, but this does not map back",
+        rf"error: PAM: (?P<act>.{{1,64}}?) for (?:illegal user |invalid user )?(?P<duser>{_NAME}) from {_ADDR}(?: via \S{{1,255}})?$",
+        rf"Bad protocol version identification '.{{0,1000}}' from {_ADDR}(?: {_PORT})?$",
     )
 )
 _SUDO = re.compile(
@@ -47,8 +54,8 @@ _SUDO = re.compile(
 )
 _SU = re.compile(r"(?P<failed>FAILED SU )?\(to (?P<duser>[^)]{1,256})\) (?P<suser>\S{1,256}) on ")
 _PAM_FAILURE = re.compile(
-    r"pam_\w{1,32}\([^)]{1,128}\): authentication failure; logname=\S* uid=\d* euid=\d* tty=\S* "
-    rf"ruser=(?P<suser>\S*) rhost=(?P<src>\S*)(?:\s+user=(?P<duser>{_NAME}))?$",
+    r"(?:pam_\w{1,32}\([^)]{1,128}\): )?authentication failure; logname=\S* uid=\d* euid=\d* tty=\S* "
+    rf"ruser=(?P<suser>\S*) rhost=(?P<src>\S*)(?:\s+user=(?P<duser>{_NAME}))?\s*$",
     re.DOTALL,
 )
 _PAM_SESSION = re.compile(
@@ -60,23 +67,40 @@ _PAM_SESSION = re.compile(
 # that caused it in brackets after its own fields, so the first of each is
 # the one that belongs to the logged packet.
 _NETFILTER = re.compile(
-    r"(?P<prefix>.{0,200}?)(?<!\S)IN=(?P<in_if>\S{0,64}) OUT=(?P<out_if>\S{0,64}) .{0,400}?"
+    r"(?P<prefix>.{0,200}?)(?<![^\s\]])IN=(?P<in_if>\S{0,64}) OUT=(?P<out_if>\S{0,64}) .{0,400}?"
     r"(?<!\S)SRC=(?P<src>\S{2,64}) DST=(?P<dst>\S{2,64}) ",
     re.DOTALL,
 )
 _NETFILTER_PROTO = re.compile(r"(?<!\S)PROTO=(?P<proto>\S{1,31})(?: SPT=(?P<spt>\d{1,5}) DPT=(?P<dpt>\d{1,5}))?(?!\S)")
 _VERDICT = re.compile(r"(?<![A-Za-z])(?:(?P<deny>BLOCK|DROP|REJECT|DENY|DENIED)|(?P<allow>ALLOW|ACCEPT))(?:ED|PED)?(?![A-Za-z])", re.IGNORECASE)
 
+# EdgeOS and VyOS name the rule set, the rule and the verdict: "[WAN_IN-10-D]".
+_UBIQUITI_RULE = re.compile(r"\[[\w-]{1,64}-(?:\d{1,10}|default)-([ADR])\]$")
+
 _SSHD_ACTIONS = {"Accepted": "permitted", "Failed": "denied", "not allowed": "denied"}
 
 # Programs whose messages quote names chosen by a remote or local user.
 _AUTH_PROGRAMS = frozenset({"sshd", "sshd-session", "sshd-auth", "sudo", "su"})
 
+
+def is_login_program(app: Optional[str]) -> bool:
+    """Whether the messages of *app* hold names typed by whoever logs in.
+
+    Such a name may be written to look like the message of a firewall, so
+    these messages are never searched for another device.
+    """
+    return app in _AUTH_PROGRAMS
+
 # Every field reported here, as "linux.<name>" to mapping templates.
 FIELD_NAMES = (
     "src", "spt", "dst", "dpt", "proto", "act", "suser", "duser",
     "deviceInboundInterface", "deviceOutboundInterface", "command",
+    "smac", "request", "requestMethod", "outcome", "destinationDnsDomain",
 )
+
+# What devices write for "no value".
+_NOTHING = frozenset({"-", "?", "N/A", "n/a", "none", "None", "unknown", "(null)", "null", "*"})
+_PROTO_RE = re.compile(r"(\d{1,3}|[A-Za-z][\w-]{0,15})(?:/[\w.-]*)?")
 
 # Fields a key=value message from any other program may state.
 _PAIR_KEYS = ("src", "spt", "dst", "dpt", "proto", "act", "suser", "duser")
@@ -88,7 +112,8 @@ def _from_program(program: str, msg: str) -> Dict[str, Optional[str]]:
             match = pattern.match(msg)
             if match:
                 found = match.groupdict()
-                found["act"] = _SSHD_ACTIONS.get(found.get("act") or "")
+                act = found.get("act") or ""
+                found["act"] = "denied" if msg.startswith("error: PAM: ") else _SSHD_ACTIONS.get(act)
                 return found
     elif program == "sudo":
         match = _SUDO.match(msg)
@@ -133,20 +158,29 @@ def _from_netfilter(msg: str) -> Dict[str, Optional[str]]:
     if transport:
         found.update(transport.groupdict())
     verdict = _VERDICT.search(match.group("prefix"))
-    if verdict:
+    rule = _UBIQUITI_RULE.search(match.group("prefix")[-80:])
+    if rule:
+        found["act"] = "permitted" if rule.group(1) == "A" else "denied"
+    elif verdict:
         found["act"] = "denied" if verdict.group("deny") else "permitted"
     return found
 
 
-def extract_fields(app: Optional[str], msg: str) -> Dict[str, str]:
-    """Return the CEF fields stated in *msg*, logged by the program *app*."""
-    if msg.startswith("pam_"):
+def extract_fields(app: Optional[str], msg: str, raw: str = "") -> Optional[Dict[str, str]]:
+    """Return the CEF fields stated in *msg*, logged by the program *app*.
+
+    ``None`` means that no rule here knows the message.
+    """
+    if msg.startswith("pam_") or (app or "").endswith("(pam_unix)"):
         return valid_fields(_from_pam(msg))
     if app in _AUTH_PROGRAMS:
         return valid_fields(_from_program(app, msg))
     if "SRC=" in msg:
         return valid_fields(_from_netfilter(msg))
-    return {}
+    fields = read_service(app, msg, raw)
+    if fields is None:
+        return None
+    return valid_fields({name: value for name, value in fields.items() if value not in _NOTHING})
 
 
 def fields_from_pairs(app: Optional[str], msg: str, kv: Mapping[str, str]) -> Dict[str, str]:
@@ -155,9 +189,26 @@ def fields_from_pairs(app: Optional[str], msg: str, kv: Mapping[str, str]) -> Di
     Programs that log names chosen by a user give none: ``src=192.0.2.1``
     in such a message may be part of a login name.
     """
-    if app in _AUTH_PROGRAMS or msg.startswith("pam_"):
+    if app in _AUTH_PROGRAMS or msg.startswith("pam_") or (app or "").endswith("(pam_unix)"):
         return {}
-    return valid_fields({key: kv.get(key) for key in _PAIR_KEYS})
+    fields = {key: kv[key] for key in _PAIR_KEYS if key in kv and kv[key] not in _NOTHING}
+    for key in ("suser", "duser"):
+        # "[USER=root]" and "[... user=vpxuser] text".
+        if fields.get(key, "").endswith("]") and "[" not in fields[key]:
+            fields[key] = fields[key][:-1]
+    if not fields:
+        return {}
+    for side, port in (("src", "spt"), ("dst", "dpt")):
+        # Many programs write "src=192.0.2.1:80".
+        if ":" in fields.get(side, ""):
+            address, inner = split_endpoint(fields[side])
+            if inner and address:
+                fields[side] = address
+                fields.setdefault(port, inner)
+    if "proto" in fields:
+        proto = _PROTO_RE.fullmatch(fields["proto"])
+        fields["proto"] = proto.group(1) if proto else ""
+    return valid_fields(fields)
 
 
 __all__ = ["FIELD_NAMES", "extract_fields", "fields_from_pairs"]

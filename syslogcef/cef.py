@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Dict, Mapping
+from typing import Any, Dict, Mapping, Optional
 
 from .normalizer import NormalizedEvent
 from .utils import cef_escape, cef_escape_header, is_ip
@@ -20,6 +21,8 @@ HEADER_KEYS = (
 # Only the dictionary's own *Label keys pair this way; a custom extension
 # that merely ends in "Label" (classificationLabel) is independent data.
 _LABEL_SUFFIX = "Label"
+
+_PLAIN_TEMPLATE_RE = re.compile(r"%\(([^()]+)\)s")
 
 # Templates whose render failure has already been logged at warning level.
 # They come from mapping files, so the set stays as small as the mappings.
@@ -64,6 +67,13 @@ DEFAULT_MAPPING = {
 }
 
 
+@lru_cache(maxsize=1024)
+def _plain_field(template: str) -> Optional[str]:
+    """The field name of a template that is just ``%(name)s``."""
+    match = _PLAIN_TEMPLATE_RE.fullmatch(template)
+    return match.group(1) if match else None
+
+
 @lru_cache(maxsize=1)
 def _label_pairs() -> Dict[str, str]:
     """Dictionary custom-field label -> the key it labels (cs1Label -> cs1)."""
@@ -85,6 +95,8 @@ _IPV6_KEYS = {
     "sourceTranslatedAddress": ("c6a4", "Source Translated IPv6 Address"),
     "destinationTranslatedAddress": ("c6a1", "Destination Translated IPv6 Address"),
 }
+# How devices write "no translation".
+_UNSPECIFIED = frozenset({"0.0.0.0", "::"})
 _TRANSLATED_PORTS = {
     "sourceTranslatedPort": "sourceTranslatedAddress",
     "destinationTranslatedPort": "destinationTranslatedAddress",
@@ -105,8 +117,10 @@ def split_addresses(raw: Mapping[str, str]) -> Dict[str, str]:
     for key, value in raw.items():
         if key in _TRANSLATED_PORTS:
             address = _TRANSLATED_PORTS[key]
-            if address not in raw and _IPV6_KEYS[address][0] not in raw:
+            if raw.get(address, "::") in _UNSPECIFIED and _IPV6_KEYS[address][0] not in raw:
                 continue
+        elif value in _UNSPECIFIED and key.endswith("TranslatedAddress"):
+            continue
         if ":" in value and key in _IPV6_KEYS:
             key6, label = _IPV6_KEYS[key]
             if key6 not in raw and is_ip(value):
@@ -150,13 +164,6 @@ class MappingResolver:
         return header
 
     def _resolve_severity(self, fields: Mapping[str, Any]) -> str:
-        severity_map = DEFAULT_MAPPING["severity_map"].copy()
-        # Programmatic mappings may naturally use integer keys/values while
-        # JSON mappings always contain strings. Normalize both forms so a
-        # validated {6: 9} override behaves like {"6": "9"}.
-        severity_map.update(
-            {str(key): str(value) for key, value in self.mapping.get("severity_map", {}).items()}
-        )
         value = fields.get("severity")
         if value is None and "pri" in fields:
             # "pri" may come from an untrusted kv pair (pri=zzz), not just
@@ -167,7 +174,13 @@ class MappingResolver:
                 value = None
         if value is None:
             return "3"
-        mapped = str(severity_map.get(str(value), value))
+        key = str(value)
+        mapped = str(DEFAULT_MAPPING["severity_map"].get(key, value))
+        # Programmatic mappings may naturally use integer keys/values while
+        # JSON mappings always contain strings: {6: 9} is {"6": "9"}.
+        for name, replacement in self.mapping.get("severity_map", {}).items():
+            if str(name) == key:
+                mapped = str(replacement)
         # The CEF:0 header severity slot must be numeric 0-10; anything
         # else (non-numeric kv severity, bad severity_map value) falls
         # back to the default rather than corrupting the header. ASCII
@@ -193,7 +206,15 @@ class MappingResolver:
             merged.pop("cs1Label", None)
         merged.update(user_extensions)
         for key, template in merged.items():
-            value = self._format(template, fields)
+            # As in _format, without a call for each of the many keys a
+            # device leaves out.
+            name = _plain_field(template)
+            if name is None:
+                value = self._format(template, fields)
+            elif name in fields:
+                value = str(fields[name])
+            else:
+                continue
             if value:
                 raw[key] = str(value)
         # A label (cs1Label, cn1Label, flexString1Label, ...) is a constant
@@ -212,6 +233,11 @@ class MappingResolver:
         return {k: cef_escape(v) for k, v in self.resolve_raw_extensions(fields).items()}
 
     def _format(self, template: str, fields: Mapping[str, Any]) -> str:
+        # Most templates name one field, and most fields are not in the log:
+        # look those up instead of raising and catching a KeyError for each.
+        name = _plain_field(template)
+        if name is not None:
+            return str(fields[name]) if name in fields else ""
         try:
             return template % fields
         except KeyError as exc:

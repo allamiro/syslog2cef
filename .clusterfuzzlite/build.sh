@@ -4,13 +4,15 @@
 pip3 install .
 
 # PyInstaller (inside compile_python_fuzzer) only bundles Python modules;
-# package data files (mapping JSON, dictionary.json) must be added or the
+# package data files (the JSON files) must be added or the
 # fuzzer dies on startup with FileNotFoundError: cisco_asa.json.
 pkg_dir=$(python3 -c "import os, syslogcef; print(os.path.dirname(syslogcef.__file__))")
 
 for fuzzer in fuzz/fuzz_*.py; do
   compile_python_fuzzer "$fuzzer" \
     --add-data "$pkg_dir/mappings:syslogcef/mappings" \
+    --add-data "$pkg_dir/fields:syslogcef/fields" \
+    --add-data "$pkg_dir/patterns:syslogcef/patterns" \
     --add-data "$pkg_dir/dictionary.json:syslogcef"
 done
 

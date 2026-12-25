@@ -1,0 +1,24 @@
+{
+  "patterns": [
+    {
+      "name": "mosquitto",
+      "description": "MQTT clients that connect.",
+      "match": "msg",
+      "contains": [
+        "client connected from "
+      ],
+      "regex": "^(?:\\d{10}: )?New client connected from (?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5}) as (?:\\S{1,128}) \\(",
+      "vendor": "Eclipse",
+      "product": "Mosquitto",
+      "examples": [
+        {
+          "line": "1798107072: New client connected from 192.0.2.24:43985 as gateway-01 (p5, c1, k30, u'bob').",
+          "expect": {
+            "src": "192.0.2.24",
+            "spt": 43985
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_stealthwatch",
+      "description": "Stealthwatch alarms: pairs between bars.",
+      "match": "msg",
+      "contains": [
+        "Stealthwatch|"
+      ],
+      "regex": "^Stealthwatch\\|",
+      "format": {
+        "type": "kv",
+        "pair_separator": "|"
+      },
+      "fields": {
+        "src": "src",
+        "spt": "srcPort",
+        "dst": "dst",
+        "dpt": "dstPort",
+        "proto": [
+          "protocol",
+          "proto"
+        ],
+        "duser": "user",
+        "event_name": "msg",
+        "cat": "cat",
+        "externalId": "alarmID"
+      },
+      "vendor": "Cisco",
+      "product": "Stealthwatch",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 smc1 StealthWatch[4969]: Stealthwatch|7.3|13|0x7C|src=192.0.2.38|dst=198.51.100.12|dstPort=784|proto=6|msg=A watched port number has become active.|cat=Watch Port Active",
+          "expect": {
+            "src": "192.0.2.38",
+            "dst": "198.51.100.12",
+            "dpt": 784
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -6,9 +6,14 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, Optional
 
-from .firewalls import EXTRA_NAMES, read as read_firewall
+from .cisco import extract_fields as extract_cisco_fields
+from .custom import read_bundled
+from .devices import read as read_device
+from .dictionary import cef_keys, cef_keys_by_lower, field_aliases
+from .embedded import read as read_embedded
+from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
-from .linux import FIELD_NAMES, extract_fields, fields_from_pairs
+from .linux import FIELD_NAMES, extract_fields, fields_from_pairs, is_login_program
 from .parsers import ParsedEvent
 from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
 
@@ -35,6 +40,10 @@ class NormalizedEvent(ParsedEvent):
     extras: Dict[str, Any] = None
     # Bundled mapping of a device recognized by the structure of its message.
     vendor: Optional[str] = None
+    # The mapping of a CEF or LEEF record, which names its own vendor.
+    record_mapping: Optional[Dict[str, Any]] = None
+    # Name of the pattern shipped with syslogcef that read the message, if any.
+    bundled_pattern: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.kv is None:
@@ -43,12 +52,13 @@ class NormalizedEvent(ParsedEvent):
             self.extras = {}
 
     def as_field_dict(self) -> Dict[str, Any]:
+        timestamp = self.ts.isoformat() if self.ts else None
         base = {
             "pri": self.pri,
             "facility": self.facility,
             "severity": self.severity,
-            "timestamp": self.ts.isoformat() if self.ts else None,
-            "ts": self.ts.isoformat() if self.ts else None,
+            "timestamp": timestamp,
+            "ts": timestamp,
             "ts_orig": self.ts_orig,
             "host": self.host,
             "app": self.app,
@@ -147,14 +157,48 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     )
 
     _derive_common_fields(normalized)
-    _derive_firewall_fields(normalized)
+    login = is_login_program(normalized.app)
+    if not login:
+        _derive_firewall_fields(normalized)
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
     # Set even when empty, so that "proto_name=" in the message never shows.
     extras["proto_name"] = _protocol_name(proto) if proto else ""
-    if normalized.vendor is None:
+    embedded = None if login else read_embedded(normalized.app, msg)
+    if embedded is not None:
+        normalized.record_mapping, fields, severity = embedded
+        extras.update(fields)
+        if normalized.severity is None and severity is not None:
+            normalized.severity = _syslog_severity(int(severity))
+    elif normalized.vendor is None and (login or not _read_bundled_pattern(normalized)):
         _derive_linux_fields(normalized)
     return normalized
+
+
+def _read_bundled_pattern(event: NormalizedEvent) -> bool:
+    found = read_bundled(event.app, event.msg.lstrip(), event.raw)
+    if found is None:
+        return False
+    event.bundled_pattern, event.record_mapping, fields = found
+    host = fields.pop("host", None)
+    if host:
+        event.host = host
+        _derive_device_host(event)
+    captured = _captured_names(event)
+    for name in _FIREWALL_NAMES + EXTRA_NAMES:
+        # As above: what looked like a pair in this message is not one.
+        if name not in captured:
+            event.kv.pop(name, None)
+    for name, value in fields.items():
+        if name not in captured:
+            event.kv[name] = value
+    event.extras["proto_name"] = _protocol_name(event.kv["proto"]) if event.kv.get("proto") else ""
+    return True
+
+
+def _syslog_severity(cef_severity: int) -> int:
+    """The syslog level for a CEF severity, for a message without a priority."""
+    return 2 if cef_severity >= 9 else 3 if cef_severity >= 7 else 4 if cef_severity >= 4 else 6
 
 
 def _protocol_name(proto: str) -> str:
@@ -163,8 +207,6 @@ def _protocol_name(proto: str) -> str:
 
 def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
     """CEF names of the fields a pattern file captured; these always win."""
-    from .dictionary import cef_keys_by_lower, field_aliases
-
     if not event.fields:
         return frozenset()
     aliases, canonical = field_aliases(), cef_keys_by_lower()
@@ -177,10 +219,16 @@ def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
 
 
 def _derive_firewall_fields(event: NormalizedEvent) -> None:
-    found = read_firewall(event.app, event.msgid, event.sd, event.msg)
-    if found is None:
-        return
-    event.vendor, fields = found
+    device = read_device(event.source_hint, event.app, event.msg.lstrip(), event.raw.lstrip())
+    if device is not None:
+        event.vendor, fields = device[0], tidy(device[1])
+    else:
+        found = read_firewall(event.app, event.msgid, event.sd, event.msg.lstrip())
+        if found is None:
+            return
+        event.vendor, fields = found
+    if fields.get("host"):
+        event.kv["host"] = fields["host"]
     captured = _captured_names(event)
     # Text such as a logged URL may hold "src=192.0.2.1". This message was
     # read by its own syntax, so what looked like a pair in it is not one.
@@ -203,12 +251,17 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
         for name in _LINUX_NAMES:
             if name in store:
                 del store[name]
-    if "event_code" in event.kv and _extract_event_code(event.msg):
+    if "event_code" in event.kv and not is_login_program(event.app) and _extract_event_code(event.msg):
         return
-    found = extract_fields(event.app, event.msg)
-    for key, value in found.items():
-        event.kv.setdefault(key, value)
-    fields = found or fields_from_pairs(event.app, event.msg, event.kv)
+    # A JSON line that is no journal record keeps its fields in the raw text.
+    raw = event.raw.lstrip() if not event.msg or event.source_hint in ("rsyslog", "journald") or not event.app else ""
+    found = extract_fields(event.app, event.msg.lstrip(), raw)
+    fields = dict(found) if found else {}
+    if not fields and found is None:
+        fields = fields_from_pairs(event.app, event.msg, event.kv)
+    else:
+        for key, value in fields.items():
+            event.kv.setdefault(key, value)
     # What a pattern file captured wins over the built-in reading.
     for name in _captured_names(event):
         if name in FIELD_NAMES and event.kv.get(name):
@@ -241,8 +294,6 @@ def _derive_device_host(event: NormalizedEvent) -> None:
     # host under exactly one of two names so a mapping can emit dvchost
     # when it fits and keep the full value in shost when it does not:
     # nothing is truncated and --strict never rejects a valid hostname.
-    from .dictionary import cef_keys
-
     host = _effective_host(event)
     max_len = cef_keys()["dvchost"][1]
     fits = len(host) <= max_len
@@ -258,8 +309,6 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     # including kv pairs extracted from adaptive-parsed lines — so
     # mappings and validation always see canonical CEF keys. Original
     # keys are kept; an existing canonical key is never overwritten.
-    from .dictionary import cef_keys_by_lower, field_aliases
-
     # Source formats frequently vary only in field-name casing (SRCIP,
     # SrcIp, srcip). Preserve every original key, add a lowercase spelling,
     # and prefer an explicitly lowercase value when both forms are present.
@@ -286,14 +335,12 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
         if canonical not in event.kv and alias in event.kv:
             event.kv[canonical] = event.kv[alias]
 
-    cisco_code = _extract_event_code(event.msg)
+    cisco_code = None if is_login_program(event.app) else _extract_event_code(event.msg)
     if cisco_code and "event_code" not in event.kv:
         event.kv["event_code"] = cisco_code
     if cisco_code:
         # Pairs and pattern captures already present win over the prose.
-        from .cisco import extract_fields
-
-        for key, value in extract_fields(cisco_code, event.msg).items():
+        for key, value in extract_cisco_fields(cisco_code, event.msg).items():
             event.kv.setdefault(key, value)
 
     # Cisco codes embed the severity digit (%SEC-6-IPACCESSLOGRP -> 6);

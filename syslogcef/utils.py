@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import re
 import socket
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ _NUL = "\x00"
 
 # A trailing "+HH", "+HHMM", or "+HH:MM" offset, required to follow a
 # time-of-day component so a bare "2026-07" is never treated as offset.
+_FRACTION_RE = re.compile(r"(?<=:\d{2})[.,](\d{1,32})")
 _TZ_OFFSET_RE = re.compile(r"^(.*\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)([+-]\d{2}):?(\d{2})?$")
 
 
@@ -95,6 +97,11 @@ def parse_iso8601(value: str) -> datetime:
         raise ValueError(f"ambiguous epoch precision ({digits} digits): {value!r}")
     if value.endswith("Z"):
         value = value[:-1] + "+00:00"
+    # Python < 3.11 reads a fraction of three or six digits only, and no
+    # version keeps more than six.
+    fraction = _FRACTION_RE.search(value)
+    if fraction:
+        value = f"{value[:fraction.start()]}.{fraction.group(1)[:6].ljust(6, '0')}{value[fraction.end():]}"
     # Normalize compact UTC offsets ("+02", "+0200") to "+02:00": macOS
     # install.log stamps hour-only offsets, and Python < 3.11
     # fromisoformat only accepts the colon form.
@@ -177,6 +184,34 @@ def ensure_tzaware(ts: Optional[datetime]) -> Optional[datetime]:
     if ts.tzinfo is None:
         return ts.replace(tzinfo=timezone.utc)
     return ts
+
+
+def _json_integer(digits: str) -> Any:
+    # Converting a number takes quadratic time in its length, which Python
+    # versions without the integer digit limit do not refuse.
+    return int(digits) if len(digits) <= 64 else digits
+
+
+_JSON_DECODER = json.JSONDecoder(parse_int=_json_integer)
+_last_json: Tuple[Optional[str], Any] = (None, None)
+
+
+def load_json(text: str) -> Any:
+    """Parse JSON from an untrusted line; anything unusable is a ``ValueError``.
+
+    Several readers look at the same line in turn, so the last result is
+    kept. Treat it as read-only.
+    """
+    global _last_json
+    last_text, last_data = _last_json
+    if text == last_text:
+        return last_data
+    try:
+        data = _JSON_DECODER.decode(text)
+    except RecursionError:
+        raise ValueError("JSON is nested too deeply") from None
+    _last_json = (text, data)
+    return data
 
 
 def sanitize_message(msg: str) -> str:

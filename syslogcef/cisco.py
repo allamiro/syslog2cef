@@ -4,7 +4,7 @@ These messages state addresses, ports, protocol and verdict in prose
 (``Deny tcp src outside:198.51.100.7/5555 dst inside:10.2.2.2/443 by
 access-group "out_in"``) rather than key=value pairs. :func:`extract_fields`
 returns them under CEF key names for the message IDs listed in
-``_PATTERNS``; any other message gives an empty dict.
+``fields/cisco.json``; any other message gives an empty dict.
 
 The text is untrusted: patterns are anchored at the start of the message
 and free of nested quantifiers, and an address or port is only reported
@@ -18,94 +18,33 @@ import re
 from functools import lru_cache
 from typing import Dict, List, Optional, Pattern, Tuple
 
-# An endpoint token: "outside:198.51.100.7/5555", "outside/198.51.100.7(5555)",
-# "198.51.100.7(5555)" or a bare address. _endpoint() takes it apart.
-_EP = r"\S{1,300}"
-# Identity firewall users and mapped addresses, "(198.51.100.7/5555)(DOM\bob)".
-_PARENS = r"(?:\s?\([^()]{0,300}\)){0,3}"
-_MAPPED = r"(?:\s\((?P<{0}>[^()\s]{{1,300}})\))?"
-
-_ON_INTERFACE = r"(?:.{0,200}? on interface (?P<in_if>\S{1,128}))?"
+from .fields import load_fields
 
 
-def _compile(*sources: str) -> Tuple[Pattern[str], ...]:
-    return tuple(re.compile(source, re.DOTALL) for source in sources)
-
-
-_CONNECTION = _compile(
-    r"(?P<act>Built) (?P<dir>inbound|outbound) (?P<proto>\w{1,16}) connection (?P<conn>\d{1,20}) for "
-    rf"(?P<src>{_EP})" + _MAPPED.format("src_nat") + _PARENS
-    + rf" to (?P<dst>{_EP})" + _MAPPED.format("dst_nat"),
-    rf"(?P<act>Teardown) (?P<proto>\w{{1,16}}) connection (?P<conn>\d{{1,20}}) for (?P<src>{_EP}){_PARENS} to (?P<dst>{_EP})",
-)
-_ICMP_CONNECTION = _compile(
-    r"(?P<act>Built|Teardown) (?:(?P<dir>inbound|outbound) )?(?P<proto>ICMP) connection (?:\d{1,20} )?for "
-    rf"faddr (?P<src>{_EP}){_PARENS} gaddr (?P<dst_nat>{_EP}) laddr (?P<dst>{_EP})",
-)
-_ACCESS_GROUP = _compile(
-    rf"(?P<act>Deny) (?:inbound )?(?:protocol )?(?P<proto>\w{{1,16}}) src (?P<src>{_EP}){_PARENS} dst (?P<dst>{_EP})"
-    r'(?:.{0,300}? by access-group "(?P<acl>[^"]{1,256})")?',
-)
-_FROM_TO = _compile(
-    rf"(?P<act>Deny) (?:inbound )?(?P<proto>\w{{1,16}}) (?:\(no connection\) |reverse path check )?from (?P<src>{_EP}) to (?P<dst>{_EP}){_ON_INTERFACE}",
-    rf"Inbound (?P<proto>\w{{1,16}}) connection (?P<act>denied) from (?P<src>{_EP}) to (?P<dst>{_EP}){_ON_INTERFACE}",
-)
-_TO_THE_BOX = _compile(
-    rf"(?P<proto>\w{{1,16}}) (?:access|request) (?P<act>denied|permitted|discarded)(?: by ACL)? from (?P<src>{_EP}) to (?P<to_box>{_EP})",
-)
-_LOGIN = _compile(
-    rf'Login (?P<act>denied|permitted) from (?P<src>{_EP}) to (?P<to_box>{_EP}) for user "(?P<user>[^"]{{1,256}})"',
-)
-_IOS_ACL = _compile(
-    r"list (?P<acl>\S{1,256}) (?P<act>denied|permitted) (?P<proto>\w{1,16}) "
-    rf"(?P<src>{_EP})(?: \((?P<in_if>[^()\s]{{1,128}})[^()]{{0,128}}\))? -> (?P<dst>[^\s,]{{1,300}})",
-    rf"list (?P<acl>\S{{1,256}}) (?P<act>denied|permitted) (?P<src>{_EP}) ",
-)
-_IOS_LOGIN = _compile(
-    r"Login (?P<act>failed|Success) \[user: ?(?P<user>[^\]]{0,256})\] \[Source: ?(?P<src>[^\]\s]{1,300})\] \[localport: ?(?P<dpt>\d{1,5})\]",
-)
-
-# Message ID (ASA/FTD number, or IOS facility-mnemonic) -> layouts to try.
-_PATTERNS: Dict[str, Tuple[Pattern[str], ...]] = {
-    "106001": _FROM_TO,
-    "106006": _FROM_TO,
-    "106007": _FROM_TO,
-    "106014": _ACCESS_GROUP,
-    "106015": _FROM_TO,
-    "106021": _FROM_TO,
-    "106023": _ACCESS_GROUP,
-    "106100": _compile(
-        r"access-list (?P<acl>\S{1,256}) (?P<act>denied|permitted|est-allowed) (?P<proto>\w{1,16}) "
-        rf"(?P<src>{_EP}){_PARENS} -> (?P<dst>{_EP})",
-    ),
-    "302013": _CONNECTION,
-    "302014": _CONNECTION,
-    "302015": _CONNECTION,
-    "302016": _CONNECTION,
-    "302020": _ICMP_CONNECTION,
-    "302021": _ICMP_CONNECTION,
-    "305011": _compile(
-        rf"(?P<act>Built) (?:static|dynamic) (?P<proto>\w{{1,16}}) translation from (?P<src>{_EP}){_PARENS} to (?P<nat_to>{_EP})",
-    ),
-    "605004": _LOGIN,
-    "605005": _LOGIN,
-    "710002": _TO_THE_BOX,
-    "710003": _TO_THE_BOX,
-    "710005": _TO_THE_BOX,
-    "SEC-IPACCESSLOGP": _IOS_ACL,
-    "SEC-IPACCESSLOGDP": _IOS_ACL,
-    "SEC-IPACCESSLOGNP": _IOS_ACL,
-    "SEC-IPACCESSLOGRP": _IOS_ACL,
-    "SEC-IPACCESSLOGS": _IOS_ACL,
-    "IPV6_ACL-ACCESSLOGP": _IOS_ACL,
-    "IPV6_ACL-ACCESSLOGDP": _IOS_ACL,
-    "SEC_LOGIN-LOGIN_FAILED": _IOS_LOGIN,
-    "SEC_LOGIN-LOGIN_SUCCESS": _IOS_LOGIN,
+# What the layouts in fields/cisco.json are built from. An endpoint token is
+# "outside:198.51.100.7/5555", "outside/198.51.100.7(5555)",
+# "198.51.100.7(5555)" or a bare address; _endpoint() takes it apart.
+_FRAGMENTS = {
+    "EP": r"(?P<{0}>\S{{1,300}})",
+    "EPC": r"(?P<{0}>[^\s,]{{1,300}})",
+    "MAPPED": r"(?:\s?\((?P<{0}>[^()\s]{{1,300}})\))?",
+    # Identity firewall users and mapped addresses, "(198.51.100.7/5555)(DOM\bob)".
+    "PARENS": r"(?:\s?\([^()]{{0,300}}\)){{0,3}}",
+    "ON_INTERFACE": r"(?:.{{0,200}}? on interface (?P<in_if>\S{{1,128}}))?",
 }
+_FRAGMENT_RE = re.compile(r"%\{([A-Z_]+)(?::(\w+))?\}")
+_LAYOUTS = load_fields("cisco")
+_BY_MESSAGE: Dict[str, List[str]] = {name: group["layouts"] for group in _LAYOUTS["messages"] for name in group["messages"]}
+
+
+@lru_cache(maxsize=None)
+def _compiled(layout: str) -> Pattern[str]:
+    return re.compile(_FRAGMENT_RE.sub(lambda m: _FRAGMENTS[m.group(1)].format(m.group(2)), layout), re.DOTALL)
+
 
 # FTD connection, intrusion, file and malware events: "Key: value, Key: value".
 _FTD_EVENT_IDS = frozenset({"430001", "430002", "430003", "430004", "430005"})
-_FTD_KEY_RE = re.compile(r"(?:^|, )(?P<key>[A-Za-z][A-Za-z0-9_]{0,63}): ")
+_FTD_KEY_RE = re.compile(r"(?:^|, )(?P<key>[A-Za-z][A-Za-z0-9_]{0,63}|Prefilter Policy): ")
 _FTD_KEYS = {
     "AccessControlRuleAction": "act",
     "InlineResult": "act",
@@ -129,10 +68,12 @@ _FTD_MAX_LEN = {
     "accessList": 1023,
 }
 
-_ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted"}
+_ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted", "rejected": "denied", "successful": "permitted", "authenticated": "permitted",
+            "succeeded": "permitted", "permit": "permitted", "dropped": "denied", "shunned": "denied"}
 
 _CODE_RE = re.compile(r"(?P<facility>[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*)-\d-(?P<mnemonic>[A-Z0-9_]+)")
 _IDENTITY_RE = re.compile(r"\([^()]*[^()\d][^()]*\)$")
+_IPV4_PORT_RE = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})")
 _PORT_RE = re.compile(r"^(?P<head>.+?)(?:/(?P<slash>\d{1,5})|\((?P<paren>\d{1,5})\))$", re.DOTALL)
 
 
@@ -162,6 +103,9 @@ def _endpoint(token: Optional[str]) -> Tuple[Optional[str], Optional[str], Optio
         return None, None, None
     token = _IDENTITY_RE.sub("", token.rstrip(","))
     port = None
+    plain = _IPV4_PORT_RE.fullmatch(token)
+    if plain:
+        return None, _address(plain.group(1)), _port(plain.group(2))
     match = _PORT_RE.match(token)
     if match:
         token, port = match.group("head"), _port(match.group("slash") or match.group("paren"))
@@ -175,7 +119,13 @@ def _endpoint(token: Optional[str]) -> Tuple[Optional[str], Optional[str], Optio
     # may be an IPv6 address holding more colons.
     split = re.match(r"([^:/]{1,128})[:/](.+)$", token, re.DOTALL)
     if split:
-        return split.group(1), _address(split.group(2)), port
+        name, rest = split.groups()
+        address = _address(rest)
+        if address is None and ":" in rest:
+            # In multiple context mode the context comes first: "v1:outside:...".
+            context, rest = rest.split(":", 1)
+            name, address = f"{name}:{context}", _address(rest)
+        return name, address, port
     return None, None, port
 
 
@@ -202,15 +152,19 @@ def _put_translated(fields: Dict[str, str], token: Optional[str], side: str, add
 
 def _from_match(match: "re.Match[str]") -> Dict[str, str]:
     gd = match.groupdict()
-    fields: Dict[str, str] = {"act": _ACTIONS.get(gd["act"].lower(), gd["act"].lower())}
+    fields: Dict[str, str] = {}
+    if gd.get("act"):
+        fields["act"] = _ACTIONS.get(gd["act"].lower(), gd["act"].lower())
     if gd.get("proto"):
         fields["proto"] = gd["proto"].upper()
     if gd.get("conn"):
         fields["externalId"] = gd["conn"]
     if gd.get("acl"):
         fields["accessList"] = gd["acl"]
-    if gd.get("user"):
+    if gd.get("user") and gd["user"] not in ("Unknown", "*****"):
         fields["duser"] = gd["user"]
+    if gd.get("url"):
+        fields["request"] = gd["url"]
 
     src_token, src_nat = gd.get("src"), gd.get("src_nat")
     dst_token, dst_nat = gd.get("dst"), gd.get("dst_nat")
@@ -232,7 +186,7 @@ def _from_match(match: "re.Match[str]") -> Dict[str, str]:
     _put_address(fields, src, "src", "c6a2")
     _put_address(fields, dst, "dst", "c6a3")
     for key, value in (
-        ("spt", spt),
+        ("spt", spt if spt is not None else _port(gd.get("spt"))),
         ("dpt", dpt if dpt is not None else _port(gd.get("dpt"))),
         ("deviceInboundInterface", gd.get("in_if") or src_if),
         ("deviceOutboundInterface", dst_if),
@@ -246,7 +200,7 @@ def _from_match(match: "re.Match[str]") -> Dict[str, str]:
     return fields
 
 
-def _from_ftd_event(body: str) -> Dict[str, str]:
+def from_ftd_event(body: str) -> Dict[str, str]:
     keys: List["re.Match[str]"] = list(_FTD_KEY_RE.finditer(body))
     fields: Dict[str, str] = {}
     for index, match in enumerate(keys):
@@ -283,10 +237,10 @@ def extract_fields(code: str, msg: str) -> Dict[str, str]:
     if not match:
         return {}
     facility, mnemonic = match.group("facility"), match.group("mnemonic")
-    is_firewall = facility in ("ASA", "FTD", "PIX")
-    patterns = _PATTERNS.get(mnemonic if is_firewall else f"{facility}-{mnemonic}", ())
+    is_firewall = facility in ("ASA", "FTD", "PIX", "FWSM")
+    layouts = _BY_MESSAGE.get(mnemonic if is_firewall else f"{facility}-{mnemonic}", [])
     is_ftd_event = is_firewall and mnemonic in _FTD_EVENT_IDS
-    if not patterns and not is_ftd_event:
+    if not layouts and not is_firewall:
         return {}
     # The text starts after the first ": " that follows the code.
     start = msg.find(": ", msg.find(f"-{mnemonic}"))
@@ -294,12 +248,17 @@ def extract_fields(code: str, msg: str) -> Dict[str, str]:
         return {}
     body = msg[start + 2:].lstrip()
     if is_ftd_event:
-        return _from_ftd_event(body)
-    for pattern in patterns:
-        found = pattern.match(body)
+        return from_ftd_event(body)
+    if body[:1] == "%":
+        # Some FTD releases write the code twice.
+        body = body.partition(": ")[2].lstrip()
+    # VPN and AAA messages name the user and the address in one of a few
+    # ways, whatever the message ID.
+    for layout in (*layouts, *(_LAYOUTS["any_firewall_message"] if is_firewall else ())):
+        found = _compiled(layout).match(body)
         if found:
             return _from_match(found)
     return {}
 
 
-__all__ = ["extract_fields"]
+__all__ = ["extract_fields", "from_ftd_event"]

@@ -1,0 +1,36 @@
+{
+  "patterns": [
+    {
+      "name": "sophos_web_appliance",
+      "description": "Sophos Web Appliance.",
+      "match": "msg",
+      "contains": [
+        " target_ip="
+      ],
+      "regex": "^h=",
+      "format": "kv",
+      "fields": {
+        "src": "h",
+        "dst": "target_ip",
+        "duser": "u",
+        "requestMethod": "meth",
+        "outcome": "s",
+        "dhost": "dom",
+        "in": "in",
+        "out": "out"
+      },
+      "vendor": "Sophos",
+      "product": "Web Appliance",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 swa1 h=192.0.2.13 u=\"EXAMPLE\\bob\" s=200 in=1255 out=26198 meth=GET dom=\"example.com\" target_ip=\"203.0.113.94\" os=Windows",
+          "expect": {
+            "src": "192.0.2.13",
+            "dst": "203.0.113.94",
+            "outcome": 200
+          }
+        }
+      ]
+    }
+  ]
+}

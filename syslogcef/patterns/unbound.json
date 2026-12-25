@@ -1,0 +1,25 @@
+{
+  "patterns": [
+    {
+      "name": "unbound",
+      "description": "DNS queries answered by Unbound.",
+      "match": "msg",
+      "app": "unbound",
+      "contains": [
+        "info: "
+      ],
+      "regex": "^\\[\\d{1,10}:\\d{1,10}\\] info: (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<destinationDnsDomain>\\S{1,255}) [A-Z0-9]{1,10} IN(?: |$)",
+      "vendor": "NLnet Labs",
+      "product": "Unbound",
+      "examples": [
+        {
+          "line": "<30>Dec 24 10:11:12 fw1 unbound[75499]: [26931:0] info: 192.0.2.1 www.example.com. A IN",
+          "expect": {
+            "src": "192.0.2.1",
+            "destinationDnsDomain": "www.example.com."
+          }
+        }
+      ]
+    }
+  ]
+}

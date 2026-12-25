@@ -1,0 +1,50 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_iis",
+      "description": "IIS, W3C extended format with the default fields, with or without site and server name.",
+      "match": "msg",
+      "contains": [
+        " /"
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d (?:(?:[A-Z0-9]{3,16} )?[\\w-][\\w.-]{0,63} )??(?:(?P<dst>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? )?(?P<requestMethod>[A-Z]{3,16}) (?P<request>/\\S{0,8192}) \\S{1,8192} (?P<dpt>\\d{1,5}) (?:-|(?P<duser>\\S{1,256})) (?P<src>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})?(?: |$)",
+      "vendor": "Microsoft",
+      "product": "IIS",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12 W3SVC1 WEB1 10.0.0.42 GET /default.aspx - 80 - 192.0.2.38 HTTP/1.0 - - - - 403 4 5 1372 18 0",
+          "expect": {
+            "src": "192.0.2.38",
+            "dst": "10.0.0.42",
+            "dpt": 80,
+            "request": "/default.aspx"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_httperr",
+      "description": "HTTP.sys error log (HTTPERR).",
+      "match": "msg",
+      "contains": [
+        " HTTP/"
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d (?P<src>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<spt>\\d{1,5}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?:%\\d{1,5})? (?P<dpt>\\d{1,5}) HTTP/[\\d.]{1,3} (?P<requestMethod>[A-Z]{3,16}) (?P<request>/\\S{0,8192}) (?:-|(?P<outcome>\\d{3})) \\S{1,16} (?P<reason>\\S{1,64})(?: |$)",
+      "vendor": "Microsoft",
+      "product": "IIS",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12 192.0.2.13 2780 10.0.0.1 80 HTTP/1.1 GET /index.htm 400 - Hostname -",
+          "expect": {
+            "src": "192.0.2.13",
+            "spt": 2780,
+            "dst": "10.0.0.1",
+            "dpt": 80,
+            "outcome": 400,
+            "reason": "Hostname"
+          }
+        }
+      ]
+    }
+  ]
+}

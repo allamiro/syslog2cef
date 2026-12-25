@@ -1,0 +1,68 @@
+{
+  "patterns": [
+    {
+      "name": "bluecoat_w3c",
+      "description": "Blue Coat ProxySG logs with the W3C field names. s-ip is the proxy itself.",
+      "match": "msg",
+      "contains": [
+        "c-ip=",
+        "cs-method="
+      ],
+      "regex": "^(?:c|s|r|x|cs|sc|rs|sr|date|time|timestamp)[\\w()-]{0,64}=",
+      "format": "kv",
+      "fields": {
+        "src": "c-ip",
+        "dst": [
+          "r-ip",
+          "s-supplier-ip"
+        ],
+        "dpt": "cs-uri-port",
+        "duser": "cs-username",
+        "act": "s-action",
+        "requestMethod": "cs-method",
+        "outcome": "sc-status",
+        "dhost": "cs-host",
+        "in": "sc-bytes",
+        "out": "cs-bytes",
+        "requestClientApplication": "cs-User-Agent"
+      },
+      "vendor": "Broadcom",
+      "product": "ProxySG",
+      "examples": [
+        {
+          "line": "<134>1 2026-12-24T10:11:12Z proxy1 bluecoat - splunk_format - c-ip=192.0.2.6 cs-bytes=6269 cs-host=www.example.com cs-method=GET cs-uri-port=8000 cs-User-Agent=\"ocspd/1.0.3\" cs-username=user4 s-action=TCP_HIT s-supplier-ip=203.0.113.6 sc-status=200",
+          "expect": {
+            "src": "192.0.2.6",
+            "dst": "203.0.113.6",
+            "dpt": 8000,
+            "duser": "user4",
+            "outcome": 200
+          }
+        }
+      ]
+    },
+    {
+      "name": "bluecoat_main",
+      "description": "Blue Coat ProxySG, main log format.",
+      "match": "msg",
+      "contains": [
+        " \"",
+        "_"
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d \\d{1,12} (?P<src>[0-9A-Fa-f:.]{2,45}) (?:-|(?P<duser>\\S{1,256})) \\S{1,256} \\S{1,64} \\S{1,64} \\\"(?P<cat>[^\\\"]{0,512})\\\" \\S{1,8192} {1,2}(?P<outcome>\\d{3}) (?P<act>[A-Z_]{3,64}) (?P<requestMethod>[A-Z_]{3,16}) \\S{1,256} \\S{1,16} (?P<dhost>\\S{1,255}) (?P<dpt>\\d{1,5}) ",
+      "vendor": "Broadcom",
+      "product": "ProxySG",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 proxy1 ProxySG: 2026-12-24 10:11:12 122207 192.0.2.165 - - - OBSERVED \"Technology/Internet\" -  200 TCP_TUNNELED CONNECT - tcp www.example.com 443 / - - - 198.51.100.2 5414 2416 -",
+          "expect": {
+            "src": "192.0.2.165",
+            "dhost": "www.example.com",
+            "dpt": 443,
+            "outcome": 200
+          }
+        }
+      ]
+    }
+  ]
+}

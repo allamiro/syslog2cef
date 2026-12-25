@@ -1,0 +1,24 @@
+{
+  "deviceVendor": "Citrix",
+  "deviceProduct": "NetScaler",
+  "deviceVersion": "auto",
+  "eventClassId": "netscaler.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "duser": "%(duser)s",
+    "in": "%(in)s",
+    "out": "%(out)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

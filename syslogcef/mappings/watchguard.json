@@ -1,0 +1,31 @@
+{
+  "deviceVendor": "WatchGuard",
+  "deviceProduct": "Firebox",
+  "deviceVersion": "auto",
+  "eventClassId": "watchguard.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "suser": "%(suser)s",
+    "in": "%(in)s",
+    "out": "%(out)s",
+    "request": "%(request)s",
+    "cs2Label": "rule",
+    "cs2": "%(rule)s",
+    "cs3Label": "sourceZone",
+    "cs3": "%(source_zone)s",
+    "cs4Label": "destinationZone",
+    "cs4": "%(destination_zone)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

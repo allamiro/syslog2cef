@@ -27,19 +27,28 @@ platforms that consume CEF.
 - Automatic detection and parsing of multiple syslog dialects:
   RFC3164 (BSD), RFC5424 (including structured data), rsyslog JSON and
   file formats, systemd journal exports (JSON, short, and ISO formats),
-  Cisco console/buffer lines, ISO-timestamp syslog, and key=value streams
-  (Fortinet, Sophos). Unknown layouts are learned adaptively.
+  Cisco console/buffer lines, ISO-timestamp syslog, key=value streams
+  (Fortinet, Sophos), and the headers of Cisco Meraki and Citrix
+  NetScaler. Unknown layouts are learned adaptively.
 - Deterministic vendor/product mappings bundled for Cisco ASA, Cisco IOS,
   Palo Alto PAN-OS, Fortinet FortiGate, Check Point, Juniper SRX, Sophos XG
-  Firewall, pfSense/OPNsense, F5 BIG-IP, VMware ESXi, and generic Linux,
-  with automatic mapping selection based on message content.
+  Firewall, pfSense/OPNsense, F5 BIG-IP, VMware ESXi, SonicWall, WatchGuard,
+  Cisco Meraki, Cisco ISE, Citrix NetScaler, MikroTik, Symantec Endpoint
+  Protection, Microsoft Windows events, and generic Linux, with automatic
+  mapping selection based on message content.
+- Pattern files for further products (Squid, IIS, Snort, Zscaler, Blue Coat,
+  AWS load balancers and others) ship with the package. They are written
+  like your own: see "Other products".
+- CEF and LEEF records inside a syslog message are kept as they are, with
+  the vendor's own header, and corrected where they break the format.
 - Addresses, ports, protocol, action, interfaces, NAT addresses and access
   list taken from the text of Cisco ASA, FTD and IOS traffic messages
   (see "Cisco message fields"), and addresses, users, commands and verdicts
   from sshd, sudo, su, PAM and iptables/nftables/ufw messages (see "Linux
   message fields").
 - Custom mappings supplied as JSON files or Python dictionaries, and custom
-  parsers supplied as regex pattern files.
+  parsers supplied as pattern files, by regex or by naming the JSON keys,
+  CSV columns or key=value pairs to use.
 - Validation of CEF extension values against the ArcSight extension
   dictionary (`--validate`, `--strict`).
 - Network receiver (`--listen udp:514`) and forwarding to UDP, TCP, or
@@ -151,7 +160,7 @@ Options:
 | `paths` | Input files; stdin is used when omitted. |
 | `-o, --output FILE` | Write CEF lines to a file instead of stdout. Accepts strftime codes for timed files (see "Timed output files"). |
 | `-a, --append` | Append to `--output` instead of truncating it (implied for templated paths). |
-| `--mode MODE` | Parser override: `rfc3164`, `rfc5424`, `rsyslog_json`, `rsyslog_file`, `journald_json`, `journald_short`, `journald_iso`, `cisco_seq`, `iso_syslog`, `kv`, or a name from `--patterns`. Auto-detected when omitted. |
+| `--mode MODE` | Parser override: `rfc3164`, `rfc5424`, `rsyslog_json`, `rsyslog_file`, `journald_json`, `journald_short`, `journald_iso`, `cisco_seq`, `iso_syslog`, `kv`, `meraki`, `netscaler`, `record` (CEF, LEEF or PAN-OS CSV without a syslog header), or a name from `--patterns`. Auto-detected when omitted. |
 | `--mapping FILE` | Mapping JSON file. Auto-selected from message content when omitted. |
 | `--patterns FILE` | Custom parser patterns (see "Custom Parsers"); may be repeated. |
 | `--check-patterns` | Run the `examples` in every `--patterns` file, print `PASS`/`FAIL` per example (and a `FAIL` line per unknown key), and exit 1 if any fail. Takes no input. |
@@ -193,8 +202,10 @@ cef = to_cef(normalized, mapping="my_mapping.json")
 ```
 
 Bundled mappings are importable from `syslogcef.mappings` (`CHECKPOINT`,
-`CISCO_ASA`, `CISCO_IOS`, `F5`, `FORTINET`, `JUNIPER_SRX`, `LINUX`,
-`PALO_ALTO`, `PFSENSE`, `SOPHOS`, `VMWARE`, or `load_mapping(name)`).
+`CISCO_ASA`, `CISCO_IOS`, `CISCO_ISE`, `F5`, `FORTINET`, `GENERIC`,
+`JUNIPER_SRX`, `LINUX`, `MERAKI`, `MIKROTIK`, `NETSCALER`, `PALO_ALTO`,
+`PFSENSE`, `SONICWALL`, `SOPHOS`, `SYMANTEC_EP`, `VMWARE`, `WATCHGUARD`,
+`WINDOWS`, or `load_mapping(name)`).
 
 ## Mapping Files
 
@@ -329,10 +340,18 @@ syslog header they use:
 
 | Device | Format | Event class ID |
 | ------ | ------ | -------------- |
-| Palo Alto PAN-OS | Default CSV. Fields from `TRAFFIC` and `THREAT` logs; other log types are identified only | `panos.TRAFFIC.end` |
+| Palo Alto PAN-OS | Default CSV. Fields from traffic, threat, decryption, tunnel, GlobalProtect, authentication, User-ID, HIP match, correlation and configuration logs; other types are identified only | `panos.TRAFFIC.end` |
 | Juniper SRX | Structured syslog (`set security log format sd-syslog`) from `RT_FLOW`, `RT_IDP`, `RT_UTM` and other `RT_` programs | `srx.RT_FLOW_SESSION_CREATE` |
 | pfSense, OPNsense | `filterlog` | `filterlog.block` |
-| Check Point | Log Exporter, `syslog` format | `checkpoint.Drop` |
+| Check Point | Log Exporter, `syslog` and `splunk` format | `checkpoint.Drop` |
+| SonicWall | Default syslog (`id=firewall sn=...`) | `sonicwall.98` |
+| WatchGuard Firebox | Messages with a `msg_id` | `watchguard.3000-0148` |
+| Cisco Meraki | MX, MR and MS events | `meraki.flows` |
+| MikroTik RouterOS | Firewall and login messages | `routeros.firewall` |
+| Citrix NetScaler (ADC) | Audit log | `netscaler.TCP.CONN_TERMINATE` |
+| Cisco ISE | `CISE_` categories | `ise.5200` |
+| Symantec Endpoint Protection | Manager syslog | `sep.traffic` |
+| Windows | Security and other event logs as JSON (Winlogbeat, NXLog) or XML | `windows.4625` |
 
 - All report the addresses, ports, protocol and `act`; where the device
   logs them, also the user, application, interfaces, byte counts, session
@@ -416,6 +435,28 @@ device emitting the same pairs behind an unrecognized prefix both end up
 with `src` and `dpt` available to mapping templates, with no per-device
 configuration.
 
+## Other products
+
+Products that need no code of their own are described by pattern files in
+[syslogcef/patterns/](syslogcef/patterns/), one per product: AWS load
+balancers and CloudFront, Barracuda WAF, Blue Coat ProxySG, Cisco
+Stealthwatch and Umbrella, CoreDNS, Keycloak, Microsoft DHCP and IIS,
+Mosquitto, QNAP, Snort and Suricata, Sophos Web Appliance, Squid, Unbound,
+VMware vCenter and Zscaler. They are used when the message fits and no
+other rule knows the device.
+
+Any other JSON message reports the addresses, ports, user, request and
+status that it states under a usual name, such as `client_ip`, `srcIp` or
+`{"source": {"ip": ...}}`. The names are listed in
+[syslogcef/fields/json.json](syslogcef/fields/json.json). Request headers,
+parameters and similar parts, which a client fills as it likes, are not
+read.
+
+Is your device missing? Write a pattern file for it (next section), and
+consider contributing it:
+[CONTRIBUTING.md](CONTRIBUTING.md#adding-a-device-or-log-format) shows where
+it goes.
+
 ## Custom Parsers
 
 When a device's messages carry values syslogcef does not pick out, or its
@@ -457,6 +498,11 @@ syslogcef --patterns sshd.json /var/log/secure         # convert
 - Shorthands such as `%{IP:src}`, `%{PORT:spt}` and `%{USER:suser}` stand
   in for tested regexes. Named groups other than those header fields
   become fields that mapping templates can use (`%(src)s`).
+- JSON, CSV and key=value messages need no regex: `"format": "json"` with
+  `"fields": {"src": "client.ip"}` reads them by name, `values` translates
+  what the device writes, and `vendor` and `product` name it without a
+  mapping file. See
+  [JSON, CSV and key=value messages](docs/patterns.md#json-csv-and-keyvalue-messages).
 - `mapping` (a bundled mapping name or a JSON file next to the pattern
   file) applies to the events the pattern matches; `--mapping` still wins.
 - Files are validated at startup, so a bad regex or mapping fails with a

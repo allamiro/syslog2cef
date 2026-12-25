@@ -1,0 +1,27 @@
+{
+  "deviceVendor": "Cisco",
+  "deviceProduct": "Meraki",
+  "deviceVersion": "auto",
+  "eventClassId": "meraki.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "smac": "%(smac)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "suser": "%(suser)s",
+    "request": "%(request)s",
+    "requestMethod": "%(requestMethod)s",
+    "cs3Label": "signature",
+    "cs3": "%(threat)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

@@ -195,6 +195,9 @@ def _read_bundled_pattern(event: NormalizedEvent) -> bool:
         _derive_device_host(event)
     if event.app and _PROGRAM_RE.fullmatch(event.app):
         fields.setdefault("sproc", event.app)
+    if event.pid is None:
+        # "pid=" in the message may be part of a URL.
+        event.extras.pop("dvcpid", None)
     captured = _captured_names(event)
     for name in _FIREWALL_NAMES + EXTRA_NAMES:
         # As above: what looked like a pair in this message is not one.

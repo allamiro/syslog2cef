@@ -502,6 +502,11 @@ def read_bundled(app: Optional[str], msg: str, raw: str) -> Optional[Tuple[str, 
             if pattern.apps and str(app or "").lower() not in pattern.apps:
                 continue
             fields = pattern._read(text, search=True)
+            if fields and pattern.format is not None and pattern.format.kind == "json" and text.startswith("{"):
+                # The names that tell the product must be its own.
+                own = pattern.format.own_part(text)
+                if own is not None and not pattern._read(own, search=True):
+                    continue
             if fields:
                 return pattern.name, mapping, valid_fields(fields)
     return None

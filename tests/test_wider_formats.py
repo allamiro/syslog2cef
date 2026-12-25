@@ -15,7 +15,7 @@ MAC = "00:00:5e:00:53:01"
 
 def fields(line):
     head = convert_line(line).split(" cs1Label=")[0]
-    found = dict(re.findall(r"(?<=[ |])(src|spt|dst|dpt|act|suser|duser|smac|c6a2|c6a3|dvchost|requestMethod)=(\S+)", head))
+    found = dict(re.findall(r"(?<=[ |])(src|spt|dst|dpt|act|suser|duser|smac|c6a2|c6a3|dvchost|shost|dhost|dvcpid|requestMethod)=(\S+)", head))
     found["vendor"] = head.split("|")[1]
     return found
 
@@ -142,3 +142,38 @@ def test_a_stranger_does_not_choose_the_source(line, src):
 def test_junos_programs_are_not_called_a_firewall():
     line = f'<37>1 2026-12-24T10:11:12Z sw1 sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.40 username="bob" source-address="{SRC}"]'
     assert convert_line(line).startswith("CEF:0|Juniper Networks|Junos|auto|junos.SSHD_LOGIN_FAILED|")
+
+
+@pytest.mark.parametrize("names", [
+    ("feature_uid", "product_uid"), ("analystVerdict", "detectionTime"), ("microsoft_oauth_user_id", "created_by"), ("triggeringEvents", "cloudAccounts"),
+    ("last_client", "var_key"), ("from_zone", "to_zone"), ("action_local_ip", "action_remote_ip"), ("composite_id", "cid"), ("IPSourceAddress", "MitigationSystem"),
+])
+@pytest.mark.parametrize("place", ["query", "payload"])
+def test_the_query_of_a_web_request_does_not_name_the_product(names, place):
+    record = {"client_ip": SRC, "message": "request", "status": 200, place: {name: "1" for name in names}}
+    event = normalize_event(parse_syslog(json.dumps(record)))
+    assert event.bundled_pattern is None
+    assert event.extras.get("linux.src") == SRC
+
+
+SEP = HEADER + "SymantecServer: Virus found,IP Address: {local},Computer name: pc1,Source: Auto-Protect scan,Risk name: EICAR,Occurrences: 1,{file},Actual action: Cleaned by deletion,User: bob{origin},Disposition: Bad"
+
+
+@pytest.mark.parametrize("file, origin, expected", [
+    ("c:/x", f",Source computer: pc2,Source IP: {SRC}", (SRC, "pc2", DST, "pc1")),
+    ("c:/x", ",Source computer: ,Source IP: ", (DST, "pc1", None, None)),
+    ("c:/x", ",Source computer: pc2,Source IP: 0.0.0.0", (DST, "pc1", None, None)),
+    ("c:/x", "", (DST, "pc1", None, None)),
+    ("c:/a,Source IP: 203.0.113.66,b", "", (DST, "pc1", None, None)),
+    ("c:/a,User: x,Source computer: y,Source IP: 203.0.113.66,b", "", (DST, "pc1", None, None)),
+    ("c:/a,Source computer: y,Source IP: 203.0.113.66,b", f",Source computer: pc2,Source IP: {SRC}", (DST, "pc1", None, None)),
+])
+def test_symantec_addresses_and_names_belong_together(file, origin, expected):
+    found = fields(SEP.format(local=DST, file=file, origin=origin))
+    assert tuple(found.get(name) for name in ("src", "shost", "dst", "dhost")) == expected
+
+
+def test_a_process_id_comes_from_the_header_only():
+    line = "squid: 1340875127.391 108 192.0.2.1 TCP_MISS/200 2545 GET http://www.example.com/a?pid=4242 - DIRECT/198.51.100.2 text/html"
+    assert "dvcpid" not in fields(HEADER + line)
+    assert fields(HEADER + line.replace("squid:", "squid[7]:"))["dvcpid"] == "7"

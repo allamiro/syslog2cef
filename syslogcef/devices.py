@@ -300,6 +300,8 @@ def _read_watchguard_vpn(text: str, fields: Fields) -> None:
 
 _SEP_KEYS = {key: name for name, keys in _DEVICES["symantec_ep"].items() for key in keys}
 _SEP_KEY_RE = re.compile(rf",\s?({'|'.join(sorted(map(re.escape, _SEP_KEYS), key=len, reverse=True))}): ?")
+# Sources that say no more than "this computer".
+_SEP_ITSELF = frozenset({"0.0.0.0", "::", "127.0.0.1", "::1"})
 _SEP_FLOW_RE = re.compile(r",(?:(TCP|UDP|ICMP|IP|ETHERNET|OTHERS),)?(Inbound|Outbound)(?:,(TCP|UDP|ICMP|IP|ETHERNET|OTHERS))?,")
 
 
@@ -307,6 +309,8 @@ _SEP_FLOW_RE = re.compile(r",(?:(TCP|UDP|ICMP|IP|ETHERNET|OTHERS),)?(Inbound|Out
 # what application control did.
 _SEP_BARE_RE = re.compile(r"(?:(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,)?[A-Z][a-z]{1,15},)?[\w.-]{1,255},(?:Event Description: |Local Host(?: IP)?: )"
     r"|(?:Virus|Security risk|Potential risk) found,(?:Computer name|IP Address): ")
+# Where a threat came from, always in this order. A file path may hold it too.
+_SEP_ORIGIN_RE = re.compile(r",User: [^,]*,Source computer: (?P<name>[^,]{0,255}),Source IP: (?P<src>[^,\s]{2,45})(?=,|$)")
 _SEP_CONTROL_RE = re.compile(r"[\w.-]{1,255},(?P<src>\d{1,3}(?:\.\d{1,3}){3}),(?P<act>Blocked|Allowed|Continue|Terminated),(?P<name>[^,]{0,512}),.{0,512}?,?Begin: \d{4}-", re.DOTALL)
 
 
@@ -334,7 +338,7 @@ def _read_sep(app: Optional[str], msg: str) -> Optional[Fields]:
         "suser": values.get("user"), "rule": values.get("rule"), "threat": values.get("threat"),
         "fname": values.get("application"), "act": _verdict(values.get("action", "")) or values.get("action"),
     }
-    local = {"src": values.get("source") or values.get("local") or values.get("address"), "spt": values.get("local_port"),
+    local = {"src": values.get("local") or values.get("address"), "spt": values.get("local_port"),
              "smac": _mac(values.get("local_mac")), "shost": values.get("local_name")}
     remote = {"src": values.get("remote"), "spt": values.get("remote_port"),
               "smac": _mac(values.get("remote_mac")), "shost": values.get("remote_name")}
@@ -352,6 +356,10 @@ def _read_sep(app: Optional[str], msg: str) -> Optional[Fields]:
     fields.update(source)
     if len(flows) == 1 or values.get("remote"):
         fields.update({"dst": target["src"], "dpt": target["spt"], "dmac": target["smac"], "dhost": target["shost"]})
+    origins = _SEP_ORIGIN_RE.findall(msg) if msg.count(",Source IP:") == msg.count(",User: ") == 1 else []
+    if origins and not fields.get("dst") and is_ip(origins[0][1]) and origins[0][1] not in _SEP_ITSELF:
+        name, address = origins[0]
+        fields.update({"src": address, "shost": name.strip(), "smac": None, "dst": local["src"], "dhost": local["shost"]})
     if fields.get("proto") is None:
         # Without a transport the "ports" are types and codes.
         fields.pop("spt", None)

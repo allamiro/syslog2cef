@@ -20,6 +20,7 @@ so is a value that does not fit the CEF key it is meant for.
 from __future__ import annotations
 
 import csv
+import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -154,6 +155,22 @@ class MessageFormat:
         if self.fields is None:
             return {key: str(_scalar(value)) for key, value in data.items() if _FIELD_RE.fullmatch(key) and _scalar(value) is not None}
         return self._pick(lambda path: _json_path(data, path))
+
+    def own_part(self, text: str) -> Optional[str]:
+        """The JSON record with the objects emptied that no field is read from.
+
+        ``None`` when there are none. A record of another program may hold
+        anything in such an object, the query of a web request for example.
+        """
+        if self.fields is None:
+            return None
+        try:
+            data = load_json(text)
+        except ValueError:
+            return None
+        read = {path.split(".", 1)[0] for paths in self.fields.values() for path in map(str, paths)}
+        others = {key: type(value)() for key, value in data.items() if key not in read and value and isinstance(value, (dict, list))}
+        return json.dumps({**data, **others}, ensure_ascii=False) if others else None
 
     def _csv(self, text: str) -> Optional[Dict[str, str]]:
         try:

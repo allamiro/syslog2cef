@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The client is read from access log lines without a status, and from those
   with a URL of more than 4,096 characters.
+- A JSON record is no longer taken for one of another product, and its source
+  left out, because of names in an object that this product does not have, such
+  as the query of a web request. This concerned Cortex XDR, CrowdStrike, Menlo
+  Security and Nozomi Networks, for example.
+- `dvcpid` of an event read by a pattern file that ships with syslogcef is the
+  process ID of the header, never a `pid=` in a URL.
 
 ### Added
 

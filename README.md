@@ -273,8 +273,8 @@ Field templates that reference missing keys resolve to an empty string
 rather than failing the event. Mapping files and Python mapping dictionaries
 are validated before rendering; malformed templates, severity maps, and CEF
 extension keys fail with a configuration error instead of corrupting a record.
-See [docs/cef_fields.md](docs/cef_fields.md) for the full CEF extension
-dictionary.
+See [docs/cef_fields.md](docs/cef_fields.md) for every CEF key, and for what to
+know when sending to ArcSight or to another SIEM.
 
 ## MCP Server
 

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--validate` and `--strict` know the CEF keys `dvcmac`,
+  `destinationTranslatedZoneKey`, `parserVersion` and `parserIdentifier`.
+  They were reported as "not in the ArcSight dictionary", and their values
+  were not checked.
+- `docs/cef_fields.md` says what to know when sending to ArcSight or to
+  another SIEM, and lists `c6a2` and `dvcmac`.
+
+### Fixed
+
+- `--strict` no longer rejects dates that the CEF standard allows: without a
+  year, with milliseconds, or with a time zone
+  (`Jan 18 2026 11:07:53.250 UTC`). Only `MMM dd yyyy HH:mm:ss` and epoch
+  times passed.
+- `docs/cef_fields.md` named `dmac` the MAC address of the device. It is that
+  of the destination, and syslog2cef always used it that way.
+
 ## [0.8.1] - 2026-12-25
 
 ### Security

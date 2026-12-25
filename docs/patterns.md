@@ -710,8 +710,8 @@ Be careful with:
 - `app`: in CEF, `app=` means the application protocol (HTTP, SSH). The
   syslog program name is the field `app`, which belongs in CEF `sproc=`.
 - IPv6 addresses: `--validate` accepts only IPv4 in `src` and `dst`. If a
-  field can hold IPv6, see the IPv6 custom fields (`c6a1`, `c6a3`, `c6a4`) in
-  [docs/cef_fields.md](cef_fields.md).
+  field can hold IPv6, set `"split_addresses": true` in the mapping: an IPv6
+  source then goes to `c6a2` and an IPv6 destination to `c6a3`.
 - Values the mapping cannot change: a template copies text, it cannot turn
   `Failed` into `failure`. If your SIEM content expects specific values, match
   them in the regex where you can, or adjust the SIEM side.

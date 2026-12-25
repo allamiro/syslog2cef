@@ -36,6 +36,23 @@ def test_timestamp_formats():
     assert bad and bad[0].fatal
 
 
+@pytest.mark.parametrize("value", [
+    "Jan 18 11:07:53", "Jan 18 11:07:53.250", "Jan 18 11:07:53 UTC", "Jan 18 11:07:53.250 CEST",
+    "Jan 18 2026 11:07:53", "Jan 18 2026 11:07:53.250", "Jan 18 2026 11:07:53 GMT+02:00",
+    "Jan 18 2026 11:07:53.250 UTC", "Feb 29 11:07:53",
+])
+def test_every_date_format_of_the_standard(value):
+    assert validate_extensions({"rt": value}) == []
+
+
+@pytest.mark.parametrize("value", [
+    "Jan 18", "Jan 32 11:07:53", "Feb 29 2026 11:07:53", "Foo 18 11:07:53", "Jan 18 25:07:53",
+    "Jan 18 2026 11:07:53.2500000", "Jan 18 2026 11:07:53 not a zone", "Jan 18 2026 11:07:53\n",
+])
+def test_other_dates_are_reported(value):
+    assert [f.key for f in validate_extensions({"rt": value}) if f.fatal] == ["rt"]
+
+
 def test_strict_mode_raises_through_pipeline():
     # The ASA mapping maps src= from the message; a bogus IP violates the
     # dictionary in strict mode.

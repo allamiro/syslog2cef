@@ -29,10 +29,16 @@ CEF_KEYS: Dict[str, Tuple[str, int]] = cef_keys()
 CONSUMER_KEYS = consumer_keys()
 
 MAC_RE = re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
-# MMM dd yyyy HH:mm:ss, as lenient on field widths as strptime was.
+# MMM dd [yyyy] HH:mm:ss[.SSS] [zzz], the date formats of the CEF standard, as
+# lenient on field widths as strptime was. zzz is a name (UTC, CEST) or an
+# offset from GMT (GMT+02:00).
 CEF_DATETIME_RE = re.compile(
-    r"([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})"
+    r"([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{4}))?\s+(\d{1,2}):(\d{1,2}):(\d{1,2})"
+    r"(?:\.\d{3})?(?:\s+(?:GMT[+-]\d{1,2}:\d{2}|[A-Z]{1,5}))?",
+    re.ASCII,
 )
+# Checks a date that names no year, so that Feb 29 is accepted.
+_LEAP_YEAR = 2000
 
 
 class CEFValidationError(ValueError):
@@ -106,7 +112,7 @@ def value_problem(key: str, value: str) -> str | None:
                 return None  # epoch seconds through nanoseconds
             return f"epoch timestamp has implausible magnitude: {value!r}"
         if not _is_cef_datetime(value):
-            return f"expected 'MMM dd yyyy HH:mm:ss' or epoch milliseconds, got {value!r}"
+            return f"expected a CEF date such as 'MMM dd yyyy HH:mm:ss' or epoch milliseconds, got {value!r}"
         return None
     return None
 
@@ -140,7 +146,7 @@ def _is_cef_datetime(value: str) -> bool:
     month, day, year, hour, minute, second = match.groups()
     try:
         datetime(
-            int(year), month_abbr_to_int(month.title()), int(day),
+            int(year or _LEAP_YEAR), month_abbr_to_int(month.title()), int(day),
             int(hour), int(minute), int(second),
         )
     except ValueError:

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from syslogcef import convert_line, normalize_event, parse_syslog
 from syslogcef.dictionary import cef_keys, consumer_keys, field_aliases
 from syslogcef.validation import CEF_KEYS, validate_extensions
@@ -140,3 +143,35 @@ def test_custom_cs1_does_not_inherit_rawevent_label():
 
     assert "cs1=abc123" in cef
     assert "cs1Label=rawEvent" not in cef
+
+
+def test_docs_page_lists_the_dictionary():
+    page = (Path(__file__).parents[1] / "docs" / "cef_fields.md").read_text(encoding="utf-8")
+    producers, consumers = page.split("## Event Producers")[1].split("## Event Consumers")
+    row = re.compile(r"^\| [01]\.[12] \| (\w+) \| [^|]+ \| ([^|]+) \| (\d*) ?\|", re.M)
+    kinds = {
+        "String": {"str"}, "MAC address": {"mac"}, "IPv4 address": {"ipv4"}, "IPv6 address": {"ipv6"},
+        "IP address": {"ip"}, "Timestamp": {"ts"}, "Floating point": {"float"}, "Double": {"float"},
+        "Integer": {"int", "port"}, "Long": {"long"}, "Integer/Long": {"long"}, "Integer (64-bit)": {"long"},
+    }
+    listed = {}
+    for scope, table in (("producer", producers), ("consumer", consumers)):
+        for key, kind, length in row.findall(table):
+            assert key not in listed, f"{key} is listed twice"
+            listed[key] = scope
+            assert key in cef_keys(), f"{key} is not in dictionary.json"
+            assert cef_keys()[key][0] in kinds[kind], key
+            assert cef_keys()[key][1] == int(length or 0), key
+
+    assert set(listed) == set(cef_keys())
+    assert {key for key, scope in listed.items() if scope == "consumer"} == consumer_keys()
+
+
+def test_keys_of_every_revision_are_checked():
+    good = {
+        "dmac": "00:0d:60:af:1b:61", "dvcmac": "00:0d:60:af:1b:61", "destinationTranslatedZoneKey": "7",
+        "parserVersion": "25-12-26", "parserIdentifier": "x" * 36,
+    }
+    assert validate_extensions(good) == []
+    bad = {"dvcmac": "x", "destinationTranslatedZoneKey": "x", "parserVersion": "x" * 9, "parserIdentifier": "x" * 37}
+    assert {f.key for f in validate_extensions(bad) if f.fatal} == set(bad)

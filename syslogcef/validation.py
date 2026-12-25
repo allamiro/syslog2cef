@@ -34,7 +34,7 @@ MAC_RE = re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
 # offset from GMT (GMT+02:00).
 CEF_DATETIME_RE = re.compile(
     r"([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{4}))?\s+(\d{1,2}):(\d{1,2}):(\d{1,2})"
-    r"(?:\.\d{3})?(?:\s+(?:GMT[+-]\d{1,2}:\d{2}|[A-Z]{1,5}))?",
+    r"(?:\.\d{3})?(?:\s+(?:GMT[+-](?:[01]?\d|2[0-3]):[0-5]\d|[A-Z]{1,5}))?",
     re.ASCII,
 )
 # Checks a date that names no year, so that Feb 29 is accepted.

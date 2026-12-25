@@ -53,8 +53,19 @@ A mapping file decides which key a value goes to; see
 
 The standard sends CEF behind a syslog header
 (`Jan 18 11:07:53 host CEF:0|...`) and allows files without one. syslog2cef
-writes records without it, also with `--send`. If your collector needs the
-header, let a syslog daemon such as rsyslog add it.
+writes records without it. If your collector needs the header, add
+`--syslog-header` when sending:
+
+```bash
+syslogcef --listen udp:514 --send udp://siem.example.com:514 --syslog-header
+```
+
+```text
+<134>Jan 18 11:07:53 fw1 CEF:0|Cisco|ASA|...
+```
+
+Time and host are those of the event, taken from `rt` and from `dvchost` or
+`shost`. The time is in UTC.
 
 ## Notes from the specification
 
@@ -62,6 +73,9 @@ header, let a syslog daemon such as rsyslog add it.
   followed by `key=value` extensions separated by spaces. Vendor and product
   hold up to 63 characters, the device version 31, the event class ID 1023
   and the name 512. Severity is 0 to 10; syslog2cef always writes a number.
+- **Escaping**: `\` and `|` are escaped with a backslash in the header, `\` and
+  `=` in extension values. A pipe in an extension value stays as it is. A line
+  break in an extension value is written as `\n` or `\r`.
 - **Keys**: use the short key, not the full name. The standard says that
   sending with the full name fails.
 - **Version**: the standard gives `CEF:0` to specification 0.1 and `CEF:1` to

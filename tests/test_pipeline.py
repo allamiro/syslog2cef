@@ -29,7 +29,9 @@ def test_header_pipe_injection_is_escaped():
     # The message lands in the CEF "name" header slot; pipes inside it must be
     # escaped so they cannot forge extra header fields.
     assert "evil\\|Fake\\|Vendor" in cef
-    assert cef.count("|") - cef.count("\\|") == 7
+    header, extensions = cef.split("|msg=", 1)[0], cef.split("|msg=", 1)[1]
+    assert header.count("|") - header.count("\\|") == 6
+    assert extensions.startswith("evil|Fake|Vendor|9|spoofed message ")
 
 
 def test_header_newlines_become_spaces():

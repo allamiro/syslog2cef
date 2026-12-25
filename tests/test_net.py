@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import socket
 import threading
 
@@ -305,3 +306,55 @@ def test_tcp_records_queued_while_consumer_stalls_are_not_reaped(monkeypatch):
     client["conn"].close()
 
     assert lines + result.get("lines", []) == ["first", "second"]
+
+
+# --- syslog header ------------------------------------------------------------
+
+def _utc(ms):
+    from datetime import datetime, timezone
+
+    when = datetime.fromtimestamp(ms / 1000, timezone.utc)
+    return f"{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[when.month - 1]} {when.day:2d} {when:%H:%M:%S}"
+
+
+def test_syslog_header_states_time_and_host_of_the_event():
+    from syslogcef.net import with_syslog_header
+
+    record = "CEF:0|V|P|1|id|name|3|msg=x rt=1767697673000 shost=srv1 dvchost=fw1"
+    assert with_syslog_header(record) == f"<134>{_utc(1767697673000)} fw1 {record}"
+    record = "CEF:0|V|P|1|id|name|3|shost=2001:db8::1 rt=1767697673000"
+    assert with_syslog_header(record) == f"<134>{_utc(1767697673000)} 2001:db8::1 {record}"
+
+
+def test_syslog_header_without_time_or_host(monkeypatch):
+    from syslogcef.net import with_syslog_header
+
+    monkeypatch.setattr(socket, "gethostname", lambda: "relay1")
+    for extensions in ("msg=x", "rt=yesterday dvchost=two words", "rt=9999999999999999999", "dvchost=a\\=b", ""):
+        line = with_syslog_header(f"CEF:0|V|P|1|id|name|3|{extensions}")
+        assert re.match(r"<134>[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d relay1 CEF:0\|", line), line
+
+
+def test_log_text_cannot_choose_the_syslog_header():
+    from syslogcef import convert_line
+    from syslogcef.net import with_syslog_header
+
+    text = "a | dvchost=evil rt=1000000000000 | shost=evil rt=1000000000000 x"
+    cef = convert_line(f"<13>Jan  6 11:07:53 srv1 app[1]: {text}")
+    # The very time and host of the original line.
+    assert with_syslog_header(cef).startswith("<134>Jan  6 11:07:53 srv1 CEF:0|")
+
+
+def test_udp_sender_adds_the_syslog_header():
+    from syslogcef.net import create_sender
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as rx:
+        rx.bind(("127.0.0.1", 0))
+        rx.settimeout(5)
+        sender = create_sender(f"udp://127.0.0.1:{rx.getsockname()[1]}", syslog_header=True)
+        try:
+            sender.send("CEF:0|V|P|1|id|name|3|rt=1767697673000 dvchost=fw1")
+            received = rx.recv(65535).decode()
+        finally:
+            sender.close()
+    assert received == f"<134>{_utc(1767697673000)} fw1 CEF:0|V|P|1|id|name|3|rt=1767697673000 dvchost=fw1"

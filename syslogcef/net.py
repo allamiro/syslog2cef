@@ -8,8 +8,10 @@ overrides, outputs).
 from __future__ import annotations
 
 import logging
+import re
 import selectors
 import socket
+from datetime import datetime, timezone
 from typing import Callable, Iterator, Optional, Tuple
 
 import time as _time
@@ -243,19 +245,64 @@ class RateLimiter:
         self._next = max(self._next, now) + self.interval
 
 
+# A record up to its extensions. A pipe in a header value is escaped.
+_CEF_HEADER_RE = re.compile(r"CEF:\d+(?:\|(?:[^|\\]|\\.)*){6}\|")
+# "=" is escaped in every value, so these match real keys only. A value may
+# hold spaces and ends where the next key starts.
+_VALUE_END = r"(?= [A-Za-z0-9_.]+=|$)"
+_RECORD_TIME_RE = re.compile(rf"(?:^| )rt=([0-9]{{13}}){_VALUE_END}")
+_RECORD_HOST_RES = tuple(
+    re.compile(rf"(?:^| ){key}=([A-Za-z0-9._:-]{{1,255}}){_VALUE_END}") for key in ("dvchost", "shost")
+)
+# Not strftime("%b"), which follows the locale.
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+# Facility local0, severity informational. The severity of the event is in
+# the CEF header.
+_SYSLOG_PRI = 134
+
+
+def with_syslog_header(record: str) -> str:
+    """Put a BSD syslog header (RFC 3164) in front of a CEF record.
+
+    Time and host are those of the record (``rt``; ``dvchost`` or ``shost``),
+    so the receiver sees the device and not this machine. A record without
+    them gets the current time and the name of this machine. The time is
+    in UTC, which is how the parsers read such a header.
+    """
+    header = _CEF_HEADER_RE.match(record)
+    extensions = record[header.end():] if header else ""
+    when = datetime.now(timezone.utc)
+    stated = _RECORD_TIME_RE.search(extensions)
+    if stated:
+        try:
+            when = datetime.fromtimestamp(int(stated.group(1)) / 1000, timezone.utc)
+        except (ValueError, OverflowError, OSError):
+            pass
+    host = next((found.group(1) for found in (key.search(extensions) for key in _RECORD_HOST_RES) if found), None)
+    if host is None:
+        host = "".join(socket.gethostname().split()) or "localhost"
+    return f"<{_SYSLOG_PRI}>{_MONTHS[when.month - 1]} {when.day:2d} {when:%H:%M:%S} {host} {record}"
+
+
 class SyslogSender:
     """Send CEF records to a syslog destination over UDP or TCP.
 
     TCP sends are newline-delimited and reconnect with backoff on failure.
+    With ``syslog_header`` each record gets a header, see
+    :func:`with_syslog_header`.
     """
 
     RETRY_DELAYS = (0.5, 1.0, 2.0)
 
-    def __init__(self, proto: str, host: str, port: int, *, limiter: Optional[RateLimiter] = None):
+    def __init__(
+        self, proto: str, host: str, port: int, *,
+        limiter: Optional[RateLimiter] = None, syslog_header: bool = False,
+    ):
         self.proto = proto
         self.host = host
         self.port = port
         self.limiter = limiter
+        self.syslog_header = syslog_header
         self._sock: Optional[socket.socket] = None
         if proto == "udp":
             self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -267,6 +314,8 @@ class SyslogSender:
     def send(self, record: str) -> None:
         if self.limiter:
             self.limiter.wait()
+        if self.syslog_header:
+            record = with_syslog_header(record)
         payload = record.encode("utf-8")
         if self.proto == "udp":
             self._sock.sendto(payload, (self.host, self.port))
@@ -346,16 +395,22 @@ class KafkaSender:
             )
 
 
-def create_sender(url: str, *, eps: Optional[float] = None):
-    """Create a sender from udp://host:port, tcp://host:port, or kafka://broker/topic."""
+def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool = False):
+    """Create a sender from udp://host:port, tcp://host:port, or kafka://broker/topic.
+
+    ``syslog_header`` puts a syslog header in front of each record sent to a
+    udp:// or tcp:// destination.
+    """
 
     parsed = urlparse(url)
     limiter = RateLimiter(eps) if eps is not None else None
     if parsed.scheme in ("udp", "tcp"):
         if not parsed.hostname or not parsed.port:
             raise ValueError(f"Invalid send target {url!r}; expected {parsed.scheme}://HOST:PORT")
-        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter)
+        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter, syslog_header=syslog_header)
     if parsed.scheme == "kafka":
+        if syslog_header:
+            raise ValueError("a syslog header can only be sent to udp:// or tcp://, not to kafka://")
         topic = parsed.path.lstrip("/")
         if not parsed.hostname or not topic:
             raise ValueError(f"Invalid send target {url!r}; expected kafka://BROKER:PORT/TOPIC")
@@ -364,4 +419,4 @@ def create_sender(url: str, *, eps: Optional[float] = None):
     raise ValueError(f"Unsupported send scheme {parsed.scheme!r}; use udp://, tcp://, or kafka://")
 
 
-__all__ += ["RateLimiter", "SyslogSender", "KafkaSender", "create_sender"]
+__all__ += ["RateLimiter", "SyslogSender", "KafkaSender", "create_sender", "with_syslog_header"]

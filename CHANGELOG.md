@@ -13,8 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `destinationTranslatedZoneKey`, `parserVersion` and `parserIdentifier`.
   They were reported as "not in the ArcSight dictionary", and their values
   were not checked.
+- `--syslog-header` puts a syslog header in front of each record sent with
+  `--send` to `udp://` or `tcp://`, for collectors that need one:
+  `<134>Jan 18 11:07:53 fw1 CEF:0|...`. Time and host are those of the event.
+  In Python: `create_sender(url, syslog_header=True)`.
 - `docs/cef_fields.md` says what to know when sending to ArcSight or to
   another SIEM, and lists `c6a2` and `dvcmac`.
+
+### Changed
+
+- **A pipe in an extension value is written as `|`, no longer as `\|`.** The
+  CEF standard escapes pipes in the header only, so a SIEM could show the
+  backslash as part of the value. Rules or parsers that look for `\|` in
+  `msg`, `cs1` or another extension must look for `|`. Pipes in the header
+  are escaped as before.
 
 ### Fixed
 

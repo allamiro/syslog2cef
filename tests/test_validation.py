@@ -48,6 +48,7 @@ def test_every_date_format_of_the_standard(value):
 @pytest.mark.parametrize("value", [
     "Jan 18", "Jan 32 11:07:53", "Feb 29 2026 11:07:53", "Foo 18 11:07:53", "Jan 18 25:07:53",
     "Jan 18 2026 11:07:53.2500000", "Jan 18 2026 11:07:53 not a zone", "Jan 18 2026 11:07:53\n",
+    "Jan 18 2026 11:07:53 GMT+99:99", "Jan 18 2026 11:07:53 GMT+24:00", "Jan 18 2026 11:07:53 GMT-02:60",
 ])
 def test_other_dates_are_reported(value):
     assert [f.key for f in validate_extensions({"rt": value}) if f.fatal] == ["rt"]

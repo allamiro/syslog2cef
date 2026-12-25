@@ -36,8 +36,9 @@ from a file, standard input, or the network.
 
 ### CEF output integrity
 
-- Values placed into CEF extension fields are escaped (backslash, pipe,
-  equals sign, CR/LF); NUL bytes are replaced with U+FFFD.
+- Values placed into CEF extension fields are escaped (backslash, equals
+  sign, CR/LF); NUL bytes are replaced with U+FFFD. A pipe separates header
+  fields only, and is not escaped in extension fields.
 - Values placed into CEF header fields are escaped (backslash, pipe) and
   CR/LF are replaced with spaces, so crafted log messages cannot forge CEF
   header fields or split records.

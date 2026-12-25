@@ -846,10 +846,10 @@ syslogcef --patterns sshd.json --check-patterns
 ```text
 usage: syslogcef [-h] [-o OUTPUT] [-a] [--mode MODE] [--mapping MAPPING]
                  [--patterns FILE] [--tail] [--check-patterns]
-                 [--listen PROTO:PORT] [--send URL] [--eps EPS]
-                 [--multiprocess] [--pool-size POOL_SIZE] [--validate]
-                 [--strict] [--explain] [--stats] [--log-level LOG_LEVEL]
-                 [--version]
+                 [--listen PROTO:PORT] [--send URL] [--syslog-header]
+                 [--eps EPS] [--multiprocess] [--pool-size POOL_SIZE]
+                 [--validate] [--strict] [--explain] [--stats] [--mcp]
+                 [--log-level LOG_LEVEL] [--version]
                  [paths ...]
 syslogcef: error: sshd.json: pattern 'sshd_auth': unknown shorthand %{IPADDR}; known: DATA, GREEDYDATA, HOSTNAME, INT, IP, IPV4, IPV6, LOGLEVEL, MAC, NOTSPACE, NUMBER, PATH, PORT, QUOTEDSTRING, SYSLOGTIMESTAMP, TIMESTAMP_ISO8601, USER, WORD
 ```

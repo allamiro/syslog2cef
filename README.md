@@ -167,6 +167,7 @@ Options:
 | `--tail` | Follow input files like `tail -f`. |
 | `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, or `udp:10.0.0.5:514`. |
 | `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
+| `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://` or `tcp://`, for collectors that need one. |
 | `--eps N` | Rate-limit `--send` to at most N events per second. |
 | `--multiprocess` | Convert lines using a process pool. |
 | `--pool-size N` | Worker count for `--multiprocess` (default: CPU count minus one). |
@@ -550,7 +551,7 @@ sudo systemctl enable --now syslogcef
 
 The environment file has three variables; everything else goes through
 `EXTRA_ARGS`, which accepts any command line flag (`--mode`, `--mapping`,
-`--listen`, `--send`, `--eps`, `--validate`, `--strict`,
+`--listen`, `--send`, `--syslog-header`, `--eps`, `--validate`, `--strict`,
 `--multiprocess`, `--log-level`, ...):
 
 ```bash

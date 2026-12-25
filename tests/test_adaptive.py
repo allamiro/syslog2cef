@@ -3,6 +3,8 @@ from __future__ import annotations
 """Tests for the new format parsers and the adaptive pattern detector."""
 
 
+import time
+
 import pytest
 
 from syslogcef import convert_line, normalize_event, parse_syslog
@@ -367,3 +369,13 @@ def test_adaptive_ip_host_followed_by_comma(host):
     clear_cache()
     assert parse_syslog(f"2021/05/01 10:00:00 {host}, session up").host == host
     assert parse_syslog(f"2021/05/02 11:00:00 {host}, session down").host == host
+
+
+@pytest.mark.parametrize("before", ['{"id":"1","timestamp":"2026-12-24T10:11:12.000Z","ip":"192.0.', "<13>x 2026-12-24T10:11:12.000Z host"])
+@pytest.mark.parametrize("separators", [",", ":", ":,"])
+def test_separators_after_a_host_take_linear_time(before, separators):
+    """Each one was checked for an address on its own: 40,000 took ten seconds."""
+    line = before + separators * (60_000 // len(separators))
+    start = time.process_time()
+    convert_line(line)
+    assert time.process_time() - start < 3

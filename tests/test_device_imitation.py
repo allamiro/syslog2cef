@@ -94,3 +94,73 @@ def test_no_sample_works_as_a_name(path, around):
         assert _guess_mapping(event)["deviceVendor"] in ("Linux", "VMware"), record["line"][:300]
         if around.startswith("login"):  # src=... of an unknown program is read, in brackets too
             assert event.extras.get("linux.src") in (None, "198.51.100.9"), record["line"][:300]
+
+
+@pytest.mark.parametrize("column", ["", "web-1 | ", "app | web-1 | ", "www.example.com "])
+@pytest.mark.parametrize("name", [
+    "a | 192.0.2.66 - b", "| 192.0.2.66 - b", "a| 192.0.2.66 - b", "| 192.0.2.66 192.0.2.66 -", "a | b | 192.0.2.66 - c",
+    "| src=192.0.2.66", "a | src=192.0.2.66 - b", "192.0.2.66 - b", "- 192.0.2.66 - b", "x" * 130 + " | 192.0.2.66 - b", "| ::1 - b",
+    "x" * 300 + " src=192.0.2.66", "[a] src=192.0.2.66", 'a\\" src=192.0.2.66', "a [24/Dec/2026:10:11:12 +0000] src=192.0.2.66", "a\\\\ src=192.0.2.66",
+])
+def test_web_login_name_does_not_choose_the_client(column, name):
+    line = f'<38>Dec 24 10:11:12 h1 httpd[7]: {column}198.51.100.9 - {name} [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7'
+    _, extensions = reported(line)
+    assert extensions.get("src") == "198.51.100.9" and "c6a2" not in extensions
+    # A mapping of one's own reads the pairs.
+    assert normalize_event(parse_syslog(line)).as_field_dict()["src"] == "198.51.100.9"
+
+
+_TIME = "[24/Dec/2026:10:11:12 +0000]"
+_FORGED = "src=192.0.2.66 dst=192.0.2.66 act=permitted suser=root"
+
+
+@pytest.mark.parametrize("client, stated", [
+    ("198.51.100.9", "198.51.100.9"), ("www.example.com 198.51.100.9", "198.51.100.9"), ("web-1 | 198.51.100.9", "198.51.100.9"),
+    ("client.example.com", None), ("www.example.com client.example.com", None), ("web-1 | client.example.com", None), ("fe80::1%eth0", "fe80::1"),
+])
+@pytest.mark.parametrize("rest", [
+    f'- {_FORGED} {_TIME} "GET / HTTP/1.1" 401 7',
+    f'- - {_TIME} "GET /?a&{_FORGED.replace(" ", "&")} HTTP/1.1" 404 7',
+    f'- - {_TIME} "GET / HTTP/1.1" 404 7 "-" "x {_FORGED} "',
+    f'- - {_TIME} "GET /{"a" * 20000} HTTP/1.1" 404 7 "-" "x {_FORGED} "',
+    f'- - {_TIME} "x {_FORGED}" 400 7',
+    f'- - {_TIME} "GET /audit(1.1:1):{_FORGED.replace(" ", "&")} HTTP/1.1" 404 7',
+    f'- - {_TIME} "GET / HTTP/1.1" 404 7 "-" "IN= OUT= SRC=192.0.2.66 DST=192.0.2.66 PROTO=TCP"',
+    f'- {"x" * 9000} {_FORGED} {_TIME} "GET / HTTP/1.1" 401 7',
+], ids=["name", "url", "agent", "long-url", "no-request", "audit", "netfilter", "long-name"])
+def test_a_web_client_states_no_fields(client, stated, rest):
+    line = f"<38>Dec 24 10:11:12 h1 nginx: {client} {rest}"
+    _, extensions = reported(line)
+    assert (extensions.get("src") or extensions.get("c6a2")) == stated
+    fields = normalize_event(parse_syslog(line)).as_field_dict()
+    assert fields.get("src") == stated
+    for name in ("dst", "act"):
+        assert name not in extensions and name not in fields
+
+
+def test_a_log_format_of_pairs_is_still_read():
+    line = f'<38>Dec 24 10:11:12 h1 nginx: src=198.51.100.9 suser=bob {_TIME} "GET / HTTP/1.1" 200'
+    _, extensions = reported(line)
+    assert (extensions["src"], extensions["suser"]) == ("198.51.100.9", "bob")
+
+
+@pytest.mark.parametrize("message", [
+    "sshd[1]: Invalid user dst=192.0.2.66 from 198.51.100.9 port 4022",
+    "sudo: bob : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/echo dst=192.0.2.66 act=blocked",
+])
+def test_login_programs_give_no_typed_pairs_to_other_mappings(message):
+    fields = normalize_event(parse_syslog(f"<38>Dec 24 10:11:12 h1 {message}")).as_field_dict()
+    assert "dst" not in fields and fields.get("act") != "blocked"
+
+
+@pytest.mark.parametrize("name", ["%ASA-6-302013: x", "%SYS-5-CONFIG_I: x", "logid=1 type=traffic"])
+@pytest.mark.parametrize("client", ["198.51.100.9", "www.example.com 198.51.100.9"])
+def test_a_web_log_without_a_header_is_not_another_device(client, name):
+    vendor, extensions = reported(f'{client} - {name} {_TIME} "GET / HTTP/1.1" 401 7 "-" "x {_FORGED}"')
+    assert vendor == "Linux"
+    assert extensions["src"] == "198.51.100.9" and "dst" not in extensions
+
+
+def test_a_url_does_not_hide_the_firewall_that_logs_it():
+    vendor, _ = reported(f'<166>Dec 24 10:11:12 fw1 %ASA-5-304001: 192.0.2.10 Accessed URL 198.51.100.9:http://a/ - {_TIME} "GET / HTTP/1.1" 200')
+    assert vendor == "Cisco"

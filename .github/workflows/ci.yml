@@ -11,12 +11,19 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request makes the run of the previous one useless. It
+# would only hold the runners that the new run waits for. Runs on main go on.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     # Pinned: ubuntu-latest moved to 26.04, where actions/setup-python has
     # no CPython 3.9 build, failing the declared-minimum matrix entry.
     # Revisit when 3.9 support is dropped.
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +50,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Set up Python
@@ -73,6 +81,7 @@ jobs:
     # spec, packaging and sdist problems on the pull request rather than
     # at release time.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     container: fedora:44
     steps:
       - name: Install build tools
@@ -100,6 +109,7 @@ jobs:
 
   docker:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Lint Dockerfile
@@ -116,3 +126,12 @@ jobs:
             CEF:0*) ;;
             *) echo "image did not produce CEF output" >&2; exit 1 ;;
           esac
+      - name: Receiver keeps running on hostile messages
+        # The image as people run it: a receiver that forwards. Some of these
+        # messages once stopped it, the others are of a kind that could.
+        run: |
+          docker run -d --name receiver --network host syslog2cef:ci \
+            --listen udp:127.0.0.1:5514 --send udp://127.0.0.1:5515
+          python3 tests/load/hostile.py 5514 5515 || { docker logs receiver; exit 1; }
+          test "$(docker inspect -f '{{.State.Running}}' receiver)" = true
+          docker rm -f receiver

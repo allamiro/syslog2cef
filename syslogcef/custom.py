@@ -223,7 +223,7 @@ class CustomPattern:
             match = self.regex.search(text) if search and not self.anchored else self.regex.match(text)
             if match is None:
                 return None
-            groups = {k: v for k, v in match.groupdict().items() if v is not None}
+            groups = translate({k: v for k, v in match.groupdict().items() if v is not None}, self.values)
         if self.format is not None:
             found = self.format.read(text)
             if not found:
@@ -234,7 +234,7 @@ class CustomPattern:
             found = translate(found, self.values)
             envelope = {k: v for k, v in found.items() if k in _ENVELOPE_GROUPS}
             groups = {**valid_fields({k: v for k, v in found.items() if k not in envelope}), **envelope, **groups}
-        return translate(groups, self.values) if self.values else groups
+        return groups
 
     def parse(self, line: str, *, now: Optional[datetime] = None) -> Optional[ParsedEvent]:
         if self.match != "line":

@@ -35,6 +35,17 @@ def test_json_by_path(load):
         assert f" {pair}" in ends(record)
 
 
+@pytest.mark.parametrize("entry", [
+    {"format": "json", "fields": {"act": "verdict"}},
+    {"regex": '^.{0,20}"verdict": ?"(?P<act>[a-z]{1,9})"'},
+    {"regex": '^.{0,20}"verdict": ?"(?P<act>[a-z]{1,9})"', "format": "json", "fields": {"src": "ip"}},
+])
+def test_values_are_translated_once(load, entry):
+    load({"name": "acme", "match": "msg", "app": "acme", "values": {"act": {"allow": "deny", "deny": "allow"}}, **entry})
+    record = convert_line('<134>Dec 24 10:11:12 waf1 acme: {"verdict": "allow", "ip": "192.0.2.7"}')
+    assert " act=deny " in record
+
+
 def test_json_line_without_a_header(load):
     load({"name": "acme", "match": "msg", "format": "json", "vendor": "Acme", "product": "WAF", "contains": "acme-waf", "fields": {"src": "who"}})
     assert " src=192.0.2.7 " in convert_line('{"kind":"acme-waf","who":"192.0.2.7"}')

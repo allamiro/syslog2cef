@@ -10,7 +10,6 @@ from __future__ import annotations
 import errno
 import logging
 import re
-import select
 import selectors
 import socket
 from datetime import datetime, timezone
@@ -454,10 +453,15 @@ class SyslogSender:
 
     def _closed_by_peer(self) -> bool:
         # The first write after the peer closed would succeed, and the record
-        # be lost.
-        if not select.select([self._sock], [], [], 0)[0]:
-            return False
-        return not self._sock.recv(65536)
+        # be lost. Not select(), which fails for descriptors above 1023.
+        timeout = self._sock.gettimeout()
+        self._sock.settimeout(0)
+        try:
+            return not self._sock.recv(65536)
+        except (BlockingIOError, InterruptedError):
+            return False  # open, with nothing to read
+        finally:
+            self._sock.settimeout(timeout)
 
     def _disconnect(self) -> None:
         if self._sock is not None:

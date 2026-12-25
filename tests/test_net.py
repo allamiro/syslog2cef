@@ -490,6 +490,37 @@ def test_no_record_is_lost_when_the_destination_restarts():
     assert received == ["one", "two"]
 
 
+def test_sender_works_with_a_high_descriptor():
+    # As with --tail of more than a thousand files; select() stops at 1023.
+    fcntl = pytest.importorskip("fcntl")
+    resource = pytest.importorskip("resource")
+    from syslogcef.net import create_sender
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft != resource.RLIM_INFINITY and soft < 1200:
+        if hard != resource.RLIM_INFINITY and hard < 1200:
+            pytest.skip("the system does not allow 1200 descriptors")
+        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
+    received: list = []
+    try:
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            sender = create_sender(f"tcp://127.0.0.1:{server.getsockname()[1]}")
+            low = sender._connect()
+            sender._sock = socket.socket(fileno=fcntl.fcntl(low.fileno(), fcntl.F_DUPFD, 1100))
+            sender._sock.settimeout(10)
+            low.close()
+            reading = threading.Thread(target=_receive, args=(server, 2, received), daemon=True)
+            reading.start()
+            sender.send("one")
+            sender.send("two")
+            reading.join(10)
+            assert sender._sock.fileno() >= 1100 and sender._sock.gettimeout() == 10
+            sender.close()
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+    assert received == ["one", "two"]
+
+
 def test_receiver_survives_running_out_of_descriptors(monkeypatch, caplog):
     from syslogcef import net
 

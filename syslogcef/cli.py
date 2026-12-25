@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import queue
 import sys
 import threading
@@ -640,8 +641,34 @@ VERSION_TEXT = (
 )
 
 
-# Exit status for a run stopped with Ctrl-C (SIGINT), as shells report it.
+# Exit status for a run stopped with Ctrl-C (SIGINT), or because the reader of
+# its output went away (SIGPIPE), as shells report them.
 EXIT_INTERRUPTED = 130
+EXIT_BROKEN_PIPE = 141
+
+
+def _use_utf8(stream: Any) -> None:
+    """Read or write *stream* as UTF-8, like files, and never fail on a character.
+
+    Without this one byte that is not UTF-8 ends ``... | syslogcef``.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is not None:
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):  # in use already by a calling program
+            pass
+
+
+def _input_problem(path: Path) -> Optional[str]:
+    """Why *path* cannot be read, without opening it: it may be a pipe."""
+    try:
+        os.stat(path)
+    except (OSError, ValueError) as exc:
+        return getattr(exc, "strerror", None) or str(exc)
+    if path.is_dir():
+        return "Is a directory"
+    return None if os.access(path, os.R_OK) else "Permission denied"
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -650,11 +677,37 @@ def main(argv: Optional[list[str]] = None) -> int:
     Ctrl-C (KeyboardInterrupt) ends ``--tail`` and ``--listen`` runs, so
     it exits with status 130 and no traceback. Any ``--stats`` summary is
     printed before that, while the interrupt unwinds the conversion loop.
+
+    A file, port or disk that cannot be used ends the run with status 1 and
+    one line that says why. So does ``| head`` closing the output, silently
+    and with status 141.
     """
     try:
-        return _main(argv)
+        status = _main(argv)
+        if sys.stdout is not None:
+            # Now, not when Python exits, where a closed pipe is reported.
+            sys.stdout.flush()
+        return status
     except KeyboardInterrupt:
         return EXIT_INTERRUPTED
+    except BrokenPipeError:
+        _discard_output()
+        return EXIT_BROKEN_PIPE
+    except OSError as exc:
+        logger.debug("The run ended here:", exc_info=True)
+        where = f"{exc.filename}: " if exc.filename else ""
+        print(f"syslogcef: {where}{exc.strerror or exc}", file=sys.stderr)
+        return 1
+
+
+def _discard_output() -> None:
+    """Point stdout at nothing, so that Python's flush at exit cannot fail."""
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, sys.stdout.fileno())
+        os.close(null)
+    except (OSError, ValueError, AttributeError):
+        pass
 
 
 def _main(argv: Optional[list[str]] = None) -> int:
@@ -682,7 +735,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--multiprocess", action="store_true", help="Process lines using a process pool")
     parser.add_argument("--pool-size", type=int, help="Number of worker processes for --multiprocess")
     parser.add_argument("--validate", action="store_true", help="Validate CEF extensions against the ArcSight dictionary; violations are logged as warnings")
-    parser.add_argument("--strict", action="store_true", help="Like --validate, but exit with an error on type/length violations")
+    parser.add_argument("--strict", action="store_true", help="Like --validate, but exit with an error on type/length violations; use --validate with --listen and --tail, where one long message would end the run")
     parser.add_argument("--explain", action="store_true", help="Instead of bare CEF, print one block per input line showing the parser, matching patterns, mapping, extracted fields and the CEF record (not with --send, --output or --multiprocess)")
     parser.add_argument("--stats", action="store_true", help="When input ends (or on interrupt), print to stderr how many lines each parser and msg pattern matched, plus samples of unmatched lines (not with --multiprocess)")
     parser.add_argument("--mcp", action="store_true", help="Serve the Model Context Protocol on stdin/stdout, so an MCP client can convert sample lines, test patterns and look up CEF fields; may be combined with --patterns only")
@@ -743,10 +796,19 @@ def _main(argv: Optional[list[str]] = None) -> int:
             except PatternFileError as exc:
                 parser.error(str(exc))
 
+    # Before an output file is opened, which may empty it.
+    for path in args.paths:
+        problem = _input_problem(path)
+        if problem:
+            print(f"syslogcef: {path}: {problem}", file=sys.stderr)
+            return 1
+
     if args.mcp:
         from .mcp_server import serve
 
         return serve()
+
+    _use_utf8(sys.stdout)
 
     if args.check_patterns:
         if not args.patterns:
@@ -788,6 +850,9 @@ def _main(argv: Optional[list[str]] = None) -> int:
             mapping = _load_mapping(args.mapping)
         except (OSError, ValueError) as exc:
             parser.error(f"invalid --mapping: {exc}")
+
+    if not args.paths and not args.listen:
+        _use_utf8(sys.stdin)
 
     stats = None
     if args.stats:

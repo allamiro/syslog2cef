@@ -172,7 +172,7 @@ Options:
 | `--multiprocess` | Convert lines using a process pool. |
 | `--pool-size N` | Worker count for `--multiprocess` (default: CPU count minus one). |
 | `--validate` | Check CEF extensions against the ArcSight dictionary; violations are logged as warnings. |
-| `--strict` | Like `--validate`, but exit with an error on type or length violations. |
+| `--strict` | Like `--validate`, but exit with an error on type or length violations. For checking files and mappings: with `--listen` or `--tail`, one long message would end the run. |
 | `--explain` | Print, per input line, the parser, matched patterns, mapping, all fields, and the CEF record instead of bare CEF. Not with `--output`, `--send`, or `--multiprocess`. |
 | `--stats` | After input ends, print line counts by parser and by msg pattern, plus the first unmatched lines, to stderr. Not with `--multiprocess`. |
 | `--mcp` | Serve the Model Context Protocol on stdin/stdout (see "MCP Server"). Combines with `--patterns` and `--log-level` only. |

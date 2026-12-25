@@ -142,6 +142,13 @@ custom keys.
 Like
 .BR \-\-validate ,
 but exit with status 1 on the first type or length violation.
+Use
+.B \-\-validate
+with
+.B \-\-listen
+and
+.BR \-\-tail ,
+where one long message would end the run.
 .TP
 .B \-\-multiprocess
 Convert lines using a process pool.
@@ -474,7 +481,10 @@ authoring guide.
 Success.
 .TP
 .B 1
-Strict validation failed, an input file could not be read, a
+Strict validation failed, an input file could not be read, an output
+file could not be written, the port of
+.B \-\-listen
+is in use or not permitted, a
 network destination was unreachable after retries, or an example
 failed or an unknown key was found under
 .BR \-\-check\-patterns .
@@ -491,6 +501,10 @@ or
 Output written so far is flushed and any
 .B \-\-stats
 summary is printed first.
+.TP
+.B 141
+The program reading the output ended first, for example
+.BR "| head" .
 .SH EXAMPLES
 Convert a log file to CEF on standard output:
 .PP

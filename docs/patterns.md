@@ -570,8 +570,9 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 - In a JSON file that ships with syslogcef, the names in `contains` and `regex`
   must stand at the top level of the record, or in an object that one of its
   `fields` is read from. So the query of a web request that another program logs
-  does not make its record look like one of this product. Your own files match
-  the names anywhere.
+  does not make its record look like one of this product. A pattern for JSON
+  that ships with syslogcef therefore has a `format` even when its `regex` finds
+  all values. Your own files match the names anywhere.
 - Text before a JSON record, as in `door event 7: {"client": ...}`, is what
   `regex` is for: `^door event \\d+: ` matches it, and the record is read from
   where the match ends. A single word such as `door: ` is the program name of

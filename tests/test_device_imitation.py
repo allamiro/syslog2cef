@@ -175,3 +175,18 @@ def test_a_web_log_without_a_header_is_not_another_device(client, name):
 def test_a_url_does_not_hide_the_firewall_that_logs_it():
     vendor, _ = reported(f'<166>Dec 24 10:11:12 fw1 %ASA-5-304001: 192.0.2.10 Accessed URL 198.51.100.9:http://a/ - {_TIME} "GET / HTTP/1.1" 200')
     assert vendor == "Cisco"
+
+
+@pytest.mark.parametrize("request_object, source", [
+    ({"SourceIp": "192.0.2.66", "username": "root"}, "198.51.100.9"),
+    ({"form": {"src_ip": "192.0.2.66"}, "data": {"source_ip": "192.0.2.66"}}, "198.51.100.9"),
+])
+def test_a_request_parameter_is_not_the_source(request_object, source):
+    record = {"src_ip": source, "username": "bob", "request": request_object}
+    _, extensions = reported(json.dumps(record))
+    assert (extensions["src"], extensions["duser"]) == (source, "bob")
+    del record["src_ip"]
+    record["request"] = {"data": {"source_ip": "192.0.2.66"}, "remote_ip": source}
+    assert reported(json.dumps(record))[1]["src"] == source
+    del record["request"]["remote_ip"]
+    assert "src" not in reported(json.dumps(record))[1]

@@ -352,6 +352,7 @@ for _field, _spellings in _NAMES["fields"].items():
         _JSON_NAMES.setdefault(_spelling, []).append((_field, _rank))
 _UNTRUSTED = frozenset(_NAMES["untrusted"])
 _WEB = frozenset(_NAMES["web"])
+_REQUEST, _IN_REQUEST = frozenset(_NAMES["request"]), frozenset(_NAMES["in_request"])
 _SHAPES = {
     **{_name: re.compile(r"\d{1,5}") for _name in ("spt", "dpt", "local_port", "remote_port")},
     "proto": re.compile(r"[A-Za-z][\w-]{1,15}|\d{1,3}"), "requestMethod": re.compile(r"[A-Z]{3,16}"),
@@ -360,6 +361,7 @@ _SHAPES = {
 _Found = Tuple[int, int, str, str, str]
 _ADDRESSES = frozenset({"src", "dst", "local", "remote"})
 _PORTS = frozenset({"spt", "dpt", "local_port", "remote_port"})
+_OWN_FIRST = _ADDRESSES | {"suser", "duser", "act"}
 _JSON_PREFIX_RE = re.compile(r"[\w-]{1,64}(?: -)?: ?(?=\{\")")
 _JSON_MAX = 65536
 # How much of a record is looked at; the names that matter come early.
@@ -400,11 +402,12 @@ def _json(text: str) -> Optional[Fields]:
     # field -> (rank, depth, parent, value, key): the best name, then the outermost.
     best: Dict[str, _Found] = {}
     ports: Dict[str, List[_Found]] = {}
-    level: List[Tuple[str, Dict[str, Any]]] = [("", data)]
+    # The flag: whether the object is part of a request.
+    level: List[Tuple[str, Dict[str, Any], bool]] = [("", data, False)]
     seen, web = 0, False
     for depth in range(_JSON_DEPTH):
-        inner: List[Tuple[str, Dict[str, Any]]] = []
-        for parent, items in level:
+        inner: List[Tuple[str, Dict[str, Any], bool]] = []
+        for parent, items, asked in level:
             for key, value in items.items():
                 seen += 1
                 if seen > _JSON_VALUES:
@@ -415,13 +418,17 @@ def _json(text: str) -> Optional[Fields]:
                 if isinstance(value, dict):
                     name = _folded(key)
                     web = web or name in _WEB
-                    inner.append((name, value))
+                    if not asked or not _IN_REQUEST.isdisjoint(map(_folded, key.split("."))):
+                        inner.append((name, value, asked or name in _REQUEST))
                     continue
                 if isinstance(value, list) and len(value) == 1:
                     value = value[0]
                 if not meaning or not isinstance(value, (str, int)) or isinstance(value, bool):
                     continue
                 for field, rank in meaning:
+                    if asked and field in _OWN_FIRST:
+                        # It may be a parameter: the record's own name comes first.
+                        rank += len(_JSON_NAMES)
                     found = (rank, depth, parent, str(value), key)
                     if field in best and best[field][:2] <= found[:2]:
                         continue

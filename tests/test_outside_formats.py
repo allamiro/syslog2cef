@@ -138,6 +138,15 @@ def test_a_host_that_connects_to_itself_keeps_both_ends():
     check(line, src="192.0.2.1", spt="4000", dst="192.0.2.1", dpt="80")
 
 
+@pytest.mark.parametrize("ports, spt", [
+    ({"source_port": 4000}, "4000"),
+    ({"remote_port": 5000}, "5000"),
+    ({"source_port": 4000, "remote_port": 5000}, "4000"),
+])
+def test_the_source_under_two_names_keeps_its_port(ports, spt):
+    check(as_json(source_ip="192.0.2.1", remote_addr="192.0.2.1", **ports), src="192.0.2.1", spt=spt)
+
+
 def test_json_behind_a_name():
     check('vectra_json_audit -: {"user": "bob", "source_ip": "192.0.2.1"}', src="192.0.2.1", duser="bob")
     check('<13>Dec 24 10:11:12 h1 api: bad request {"source_ip": "192.0.2.66"}', src=None)

@@ -381,8 +381,8 @@ def _json_fields(best: Dict[str, _Found], ports: Dict[str, List[_Found]], web: b
         name, port_name = ends[side]
         if name not in best:
             continue
-        if name == "src" and "remote" in best and best["remote"][3] == best["src"][3]:
-            # The same client under both names; the port stands with one.
+        if name == "src" and port_name not in ports and "remote" in best and best["remote"][3] == best["src"][3]:
+            # The same client under both names; the port stands with the other.
             name, port_name = remote
         fields[side], own_port = split_endpoint(best[name][3])
         # A port belongs to the address next to it.

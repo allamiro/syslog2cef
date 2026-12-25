@@ -28,31 +28,53 @@ As a service, that is one file in `/etc/syslogcef/conf.d/` for each; see
 
 Measured on an Apple M5 laptop with Python 3.14 while it was busy with other
 work, so expect a quiet machine of that kind to do better and a small virtual
-machine to do worse:
+machine to do worse. No record was lost, repeated or malformed, except where
+the table says so.
+
+From `loggen`, the load generator of syslog-ng, through syslogcef to a
+syslog-ng server:
+
+| Input | Message size | syslogcef | Messages per second | MB per second |
+| --- | --- | --- | --- | --- |
+| TCP, 10 senders | 300 bytes | one process | 5,500 | 1.6 |
+| TCP, 10 senders | 300 bytes | 4 workers | 10,700 | 3.2 |
+| TCP, 10 senders | 8,000 bytes | 4 workers | 4,200 | 34 |
+| TCP, 10 senders | 60,000 bytes | one process | 1,600 | 95 |
+| UDP | 300 bytes | one process | 2,000 | 0.6 |
+| UDP | 300 bytes | one process | 4,100, of which 1.4% lost | 1.2 |
+| UDP | 300 bytes | 4 workers | 6,000 | 1.8 |
+
+"4 workers" is `--multiprocess --pool-size 4`. For TCP these are the highest
+rates; for UDP, the rates that were sent.
+
+From files to files:
 
 | Case | Lines per second |
 | --- | --- |
 | One file, one process | 5,700 to 7,800 |
-| One file, `--multiprocess --pool-size 4` | 14,000 to 18,000 |
-| One file, `--multiprocess --pool-size 8` | 24,000 |
+| One file, 4 workers | 14,000 to 18,000 |
+| One file of 243 MB with 1.5 million lines, 8 workers | 31,600 |
 | Four files to four outputs, four processes | 27,000 together |
 | 100 growing files to one output, one process | 5,000 to 6,500 |
-| 200 TCP senders to a file and a TCP destination, one process | 4,400 to 5,000 |
 
-A line had 275 bytes on average. 5,000 lines per second are then 1.4 MB per
-second, or about 120 GB a day. The records take about 2.4 times the space of
-the lines, because each carries the original line in `cs1`.
+5,000 lines of 300 bytes per second are 1.5 MB per second, or 130 GB a day.
+The records take two to four times the space of the lines, because each
+carries the original line in `cs1`.
 
-Memory does not grow with the input: a process stayed below 40 MB for a file of
-8 MB and for one of 66 MB. With `--multiprocess` each worker is another
-process.
+Memory does not grow with the input. One process stays below 40 MB. With
+`--multiprocess` each worker is another process: 8 workers used 310 MB together
+for the file of 243 MB. Long lines need more, as up to 16 MB of them wait for
+the workers.
 
-Measure your own machine, which also checks that no record is lost, repeated or
-in the wrong output:
+### Measure your own machine
 
 ```bash
-python tests/load/capacity.py
+python tests/load/capacity.py                      # files, tailing, TCP and UDP
+tests/load/loggen.sh tcp 300 10 6000 100000        # with loggen, needs Docker
+tests/load/loggen.sh udp 300 1 40000 6000 --multiprocess --pool-size 4
 ```
+
+Both number every message and report whether each arrived exactly once.
 
 ## When more arrives than it can convert
 
@@ -60,7 +82,7 @@ python tests/load/capacity.py
 | --- | --- |
 | Files | Nothing is lost; the records come later. |
 | TCP | Nothing is lost; the senders have to wait. |
-| UDP | The system keeps what fits into the receive buffer and drops the rest. Three seconds with 10,000 lines per second arrived whole in one process, longer ones may not. |
+| UDP | The system keeps what fits into the receive buffer and drops the rest. |
 
 For much UDP, use `--multiprocess`, split the senders over several ports with a
 process for each, or use TCP. syslogcef asks for a receive buffer of 8 MiB, and
@@ -78,6 +100,7 @@ sudo sysctl -w net.core.rmem_max=8388608
 | The destination is down or its name cannot be resolved | With `--tail` and `--listen`, syslogcef waits and tries again every 5 seconds. Meanwhile it reads no input, as described above, and writes no further records to `-o`. Any other run ends with an error after four attempts. |
 | The destination restarts | syslogcef connects again. Records that the destination had received but not processed are up to the destination. |
 | A record is too large for a UDP datagram | Its long values are cut, to 4,000 bytes at first. TCP carries records of any size. |
+| syslogcef is stopped | Lines it has received over the network and not converted yet are lost. |
 | A line cannot be parsed | It is converted as a raw message. |
 | Too many TCP connections | New ones are refused; open ones go on. |
 

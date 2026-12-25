@@ -323,3 +323,37 @@ def test_exited_but_unreaped_child_does_not_count_as_alive():
         assert not _alive(pid)
     finally:
         child.wait()
+
+
+def test_long_lines_do_not_pile_up_in_memory():
+    import queue
+
+    from syslogcef import cli
+
+    feed = cli._LineQueue(1000, 100)
+    feed.put_nowait("x" * 60)
+    feed.put_nowait("y" * 60)
+    with pytest.raises(queue.Full):
+        feed.put_nowait("z")
+    assert feed.get_nowait() == "x" * 60
+    feed.put_nowait("z")
+    feed.put_nowait(cli._INPUT_END)
+    assert [feed.get_nowait() for _ in range(3)] == ["y" * 60, "z", cli._INPUT_END]
+    with pytest.raises(queue.Empty):
+        feed.get_nowait()
+
+
+def test_a_chunk_of_long_lines_is_short(monkeypatch):
+    from syslogcef import cli
+
+    monkeypatch.setattr(cli, "_MP_CHUNK_CHARS", 100)
+    feed = cli._LineQueue(1000, 10**6)
+    for size in (60, 60, 60, 500, 1):
+        feed.put_nowait("x" * size)
+    feed.put_nowait(cli._INPUT_END)
+    sizes = []
+    end = None
+    while end is None:
+        chunk, end = cli._take_chunk(feed, block=False)
+        sizes.append([len(line) for line in chunk])
+    assert sizes == [[60, 60], [60, 500], [1]]

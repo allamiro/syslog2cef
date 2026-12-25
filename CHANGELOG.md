@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   send to the receiver could stop it.
 - A TCP receiver that runs out of file descriptors keeps going. It leaves some
   free for output files, and accepts new connections again when it can.
+- With `--multiprocess`, long lines that wait for a worker no longer fill the
+  memory. Only their number was limited, not their size.
 
 ### Added
 
@@ -38,8 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs/cef_fields.md` says what to know when sending to ArcSight or to
   another SIEM, and lists `c6a2` and `dvcmac`.
 - `docs/capacity.md` covers several inputs and destinations, speed, and limits.
-  `tests/load/capacity.py` measures a machine and checks that no record is
-  lost.
+  `tests/load/` holds two benchmarks that also check that no record is lost,
+  one with `loggen` of syslog-ng.
 
 ### Changed
 

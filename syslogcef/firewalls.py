@@ -198,6 +198,12 @@ def read(app: Optional[str], msgid: Optional[str], sd: Mapping[str, Any], msg: s
         vendor, fields = "palo_alto", _read_pan(msg, match) if match else None
     if fields is None:
         return None
+    if (fields.get("proto") or "").lower() in ("1", "58", "icmp", "ipv6-icmp", "icmp6"):
+        # What stands in the port fields is an ICMP type, code or identifier.
+        for name in ("spt", "dpt", "sourceTranslatedPort", "destinationTranslatedPort"):
+            fields.pop(name, None)
+    if fields.get("externalId") == "0":
+        del fields["externalId"]
     return vendor, valid_fields(fields)
 
 

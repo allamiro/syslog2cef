@@ -46,14 +46,18 @@ class ParsedEvent:
     msg_pattern: Optional[str] = None
 
 
+# What follows a timestamp when the sender leaves the hostname out: the
+# program with its pid ("sshd[7]: "; no hostname looks like that), or the
+# start of a PAN-OS record ("1,2024/01/15 ").
+_NO_HOST = r"(?:[\w./-]{1,128}\[\d{1,10}\]:\s|[^\s,]{0,32},\d{4}/\d\d/\d\d\s)"
+
 RFC3164_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
     r"(?P<month>[A-Z][a-z]{2})\s+"
     r"(?P<day>\d{1,2})\s+"
     r"(?:(?P<year>\d{4})\s+)?"
     r"(?P<time>\d{2}:\d{2}:\d{2})\s"
-    r"(?P<host>[^\s]+?):?\s+"
-    r"(?::\s+)?"
+    rf"(?:(?={_NO_HOST})|(?P<host>[^\s]+?):?\s+(?::\s+)?)"
     r"(?:(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )
@@ -73,7 +77,7 @@ RFC5424_RE = re.compile(
 
 RSYSLOG_FILE_RE = re.compile(
     r"^(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?))\s"
-    r"(?P<host>[^\s]+)\s"
+    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
     r"(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
@@ -82,14 +86,14 @@ JOURNALCTL_SHORT_RE = re.compile(
     r"^(?P<month>[A-Z][a-z]{2})\s+"
     r"(?P<day>\d{1,2})\s"
     r"(?P<time>\d{2}:\d{2}:\d{2})\s"
-    r"(?P<host>[^\s]+)\s"
+    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
     r"(?P<tag>[^:\[]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
 
 JOURNALCTL_ISO_RE = re.compile(
     r"^(?P<timestamp>\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?)(?:Z|[+-]\d{2}(?::?\d{2})?)?)\s"
-    r"(?P<host>[^\s]+)\s"
+    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
     r"(?P<tag>[^:\[]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
@@ -127,8 +131,7 @@ CISCO_SEQ_RE = re.compile(
 ISO_SYSLOG_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
     r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)\s+"
-    r"(?P<host>[^\s]+?):?\s+"
-    r"(?::\s+)?"
+    rf"(?:(?={_NO_HOST})|(?P<host>[^\s]+?):?\s+(?::\s+)?)"
     r"(?:(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )

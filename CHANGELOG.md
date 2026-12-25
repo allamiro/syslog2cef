@@ -53,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is reported with the time it was converted, like a line without a
   timestamp. It used to give an `rt` that `--strict` rejects and that files
   the event decades in the past.
+- A line whose header has no hostname (`Jan 15 10:20:30 filterlog[1234]:
+  ...`, the default of pfSense) reports the program as the program. It was
+  taken for the host, and the program and process ID were lost.
 - Text inside a Palo Alto log, such as a visited URL holding
   `%ASA-6-302013:` or `src=192.0.2.1`, no longer decides which vendor the
   record names or what its `src` is.

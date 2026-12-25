@@ -114,6 +114,14 @@ def test_pan_ipv6_and_other_log_types():
     check(line, ["Palo Alto Networks", "PAN-OS", "panos.SYSTEM.auth", "SYSTEM auth"], {"dvchost": "PA-220"}, absent=("src", "act"))
 
 
+def test_icmp_has_no_ports():
+    ext = convert(pan("TRAFFIC", "drop").replace(",tcp,", ",icmp,").replace(",1234,1,", ",0,1,"))[1]
+    assert ext["proto"] == "ICMP"
+    assert not {"spt", "dpt", "sourceTranslatedPort", "externalId"} & set(ext)
+    flow = SRX_FLOW.format(nat="192.0.2.10", natport="54321", user="bob").replace('protocol-id="6"', 'protocol-id="1"')
+    assert not {"spt", "dpt"} & set(convert(srx("RT_FLOW_SESSION_DENY", flow))[1])
+
+
 @pytest.mark.parametrize("cut", [60, 100, 150, 200, 250])
 def test_pan_truncated_line(cut):
     assert convert(pan()[:len(PAN_HEAD) + cut])[0][0] == "Palo Alto Networks"

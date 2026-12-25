@@ -162,6 +162,7 @@ Options:
 | `--strict` | Like `--validate`, but exit with an error on type or length violations. |
 | `--explain` | Print, per input line, the parser, matched patterns, mapping, all fields, and the CEF record instead of bare CEF. Not with `--output`, `--send`, or `--multiprocess`. |
 | `--stats` | After input ends, print line counts by parser and by msg pattern, plus the first unmatched lines, to stderr. Not with `--multiprocess`. |
+| `--mcp` | Serve the Model Context Protocol on stdin/stdout (see "MCP Server"). Combines with `--patterns` and `--log-level` only. |
 | `--log-level LEVEL` | Python logging level (default `WARNING`). |
 | `--version` | Print the version, copyright, license and author, then exit. |
 
@@ -250,6 +251,33 @@ are validated before rendering; malformed templates, severity maps, and CEF
 extension keys fail with a configuration error instead of corrupting a record.
 See [docs/cef_fields.md](docs/cef_fields.md) for the full CEF extension
 dictionary.
+
+## MCP Server
+
+`syslogcef --mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server for working out how a device's logs convert, from an editor or
+assistant that speaks MCP. Register it as a stdio server:
+
+```json
+{
+  "mcpServers": {
+    "syslog2cef": { "command": "syslogcef", "args": ["--mcp"] }
+  }
+}
+```
+
+| Tool | Purpose |
+| ---- | ------- |
+| `convert_syslog` | Convert up to 1000 lines and list values that violate the ArcSight dictionary. With `explain`, also show the parser, the mapping and every field. Takes a mapping, a mode, or a pattern file to try out. |
+| `check_patterns` | Validate a pattern file and run its examples. |
+| `get_mapping` | Show a bundled mapping, as a starting point for your own. |
+| `find_cef_field` | Find CEF keys by name or by source field name, with type and maximum length. |
+
+The tools work on the text they are given. They open no file named by the
+client and no network connection, and a pattern or mapping passed to a call
+applies to that call only. Add `--patterns FILE` to make your own patterns
+available in every call. Log lines sent through a client reach whatever
+model it uses, so remove sensitive data from samples first.
 
 ## Cisco message fields
 

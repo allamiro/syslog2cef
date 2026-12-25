@@ -101,10 +101,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
 
 from .parsers import PARSERS, ParsedEvent
 from .shorthands import expand as _expand_shorthands
@@ -391,6 +392,25 @@ def clear_registry() -> None:
     del _loaded[:]
     _pattern_mappings.clear()
     _overridden.clear()
+
+
+@contextmanager
+def isolated_patterns() -> Iterator[None]:
+    """Undo, on exit, every pattern and parser registration made inside.
+
+    Patterns already loaded stay active inside the block, so a pattern can
+    be tried next to them without becoming permanent.
+    """
+    lists = [(state, list(state)) for state in (_before, _after, _msg_patterns, _loaded)]
+    tables = [(state, state.copy()) for state in (_registered, _pattern_mappings, _overridden)]
+    try:
+        yield
+    finally:
+        for state, saved in lists:
+            state[:] = saved
+        for table, saved_table in tables:
+            table.clear()
+            table.update(saved_table)
 
 
 def _resolve_mapping(ref: Any, base_dir: Path, where: str) -> Mapping[str, Any]:

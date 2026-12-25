@@ -7,6 +7,7 @@ import re
 import socket
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -266,12 +267,24 @@ def guess_hostname() -> str:
         return "localhost"
 
 
-def is_ip(value: str) -> bool:
+def ip_version(value: str) -> int:
+    """4 or 6 for an IP address, 0 for other text."""
+    # An address is short; longer text is not worth a place in the cache.
+    return _ip_version(value) if len(value) <= 64 else _ip_version.__wrapped__(value)
+
+
+# Cached: an address is looked at several times on its way to the record, and
+# comes back in the messages that follow.
+@lru_cache(maxsize=4096)
+def _ip_version(value: str) -> int:
     try:
-        ipaddress.ip_address(value)
-        return True
+        return ipaddress.ip_address(value).version
     except ValueError:
-        return False
+        return 0
+
+
+def is_ip(value: str) -> bool:
+    return ip_version(value) != 0
 
 
 @dataclass

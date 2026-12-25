@@ -117,8 +117,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
+from operator import itemgetter
 from pathlib import Path
-from typing import Any, Callable, Collection, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, Callable, Collection, Dict, FrozenSet, Iterator, List, Mapping, Optional, Set, Tuple, Union
 
 from .formats import FormatError, MessageFormat, check_values, translate, without_priority
 from .mappings import BUNDLED
@@ -456,18 +457,30 @@ def _reads_json(pattern: CustomPattern) -> bool:
     return pattern.regex.pattern.startswith(r"^\{")
 
 
+_rank = itemgetter(0)
+_QUOTED_RE = re.compile(r'"[^"]+"')
+_Bundled = Tuple[CustomPattern, Mapping[str, Any]]
+
+
 @lru_cache(maxsize=None)
-def _bundled(for_json: bool) -> Tuple[Tuple[str, CustomPattern, Mapping[str, Any]], ...]:
-    """The pattern files that ship with syslogcef: those for JSON, or the others."""
-    found = []
+def _bundled(for_json: bool) -> Tuple[FrozenSet[str], Tuple[str, ...], Dict[str, Tuple[Tuple[int, _Bundled], ...]]]:
+    """The pattern files that ship with syslogcef: those for JSON, or the others.
+
+    What the markers (a text that the message must hold) quote, when they are
+    one name in quotes like ``"client_ip"``; the other markers; and the
+    patterns of each marker with their rank.
+    """
+    ranked: Dict[str, List[Tuple[int, _Bundled]]] = {}
+    rank = 0
     for name, data in bundled_files():
         patterns, mappings = parse_entries(data, Path("syslogcef/patterns") / name)
-        found += [
-            (max(pattern.contains, key=len, default=""), pattern, mappings[pattern.name])
-            for pattern in patterns
-            if _reads_json(pattern) == for_json
-        ]
-    return tuple(found)
+        for pattern in patterns:
+            if _reads_json(pattern) == for_json:
+                rank += 1
+                ranked.setdefault(max(pattern.contains, key=len, default=""), []).append((rank, (pattern, mappings[pattern.name])))
+    quoted = frozenset(marker[1:-1] for marker in ranked if _QUOTED_RE.fullmatch(marker))
+    others = tuple(marker for marker in ranked if not _QUOTED_RE.fullmatch(marker))
+    return quoted, others, {marker: tuple(entries) for marker, entries in ranked.items()}
 
 
 def read_bundled(app: Optional[str], msg: str, raw: str) -> Optional[Tuple[str, Mapping[str, Any], Dict[str, str]]]:
@@ -477,9 +490,16 @@ def read_bundled(app: Optional[str], msg: str, raw: str) -> Optional[Tuple[str, 
     *raw* is tried as well.
     """
     for text in (msg, raw) if raw[:1] != "<" and raw != msg else (msg,):
-        for marker, pattern, mapping in _bundled(text.startswith("{")):
-            # Nearly every message ends here, for every pattern.
-            if marker not in text or (pattern.apps and str(app or "").lower() not in pattern.apps):
+        quoted, others, ranked = _bundled(text.startswith("{"))
+        # Nearly every marker is missing from nearly every message, so they
+        # are looked for together, not one by one.
+        present = [f'"{name}"' for name in quoted.intersection(text.split('"'))]
+        present += filter(text.__contains__, others)
+        if not present:
+            continue
+        candidates = ranked[present[0]] if len(present) == 1 else sorted((entry for marker in present for entry in ranked[marker]), key=_rank)
+        for _, (pattern, mapping) in candidates:
+            if pattern.apps and str(app or "").lower() not in pattern.apps:
                 continue
             fields = pattern._read(text, search=True)
             if fields:

@@ -239,15 +239,17 @@ def extract_fields(code: str, msg: str) -> Dict[str, str]:
         return {}
     facility, mnemonic = match.group("facility"), match.group("mnemonic")
     is_firewall = facility in ("ASA", "FTD", "PIX", "FWSM", "NGIPS")
-    names = (mnemonic,) if is_firewall else (f"{facility}-{mnemonic}", f"{facility.partition('-')[0]}-{mnemonic}")
-    # A switch adds the module that wrote the message: "SYS-SW1-6-LOGOUT".
-    layouts = next((_BY_MESSAGE[name] for name in names if name in _BY_MESSAGE), [])
+    if is_firewall:
+        layouts = _BY_MESSAGE.get(mnemonic, [])
+    else:
+        # A switch adds the module that wrote the message: "SYS-SW1-6-LOGOUT".
+        layouts = _BY_MESSAGE.get(f"{facility}-{mnemonic}") or _BY_MESSAGE.get(f"{facility.partition('-')[0]}-{mnemonic}", [])
     is_ftd_event = is_firewall and mnemonic in _FTD_EVENT_IDS
     if not layouts and not is_firewall:
         return {}
     # The text starts after the first ": " that follows the code.
     end = msg.find(f"-{mnemonic}") + len(mnemonic) + 1
-    if is_firewall and re.match(r" [A-Z]", msg[end:end + 2]):
+    if is_firewall and msg[end:end + 1] == " " and "A" <= msg[end + 1:end + 2] <= "Z":
         # Some relays drop the colon.
         start = end
     else:

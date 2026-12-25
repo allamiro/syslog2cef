@@ -105,6 +105,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   encryption keys.
 - More names of addresses in JSON, and lists that hold one value.
 
+### Changed
+
+- JSON messages take about 6% less work to convert than in 0.9.0, although more
+  products are looked for. An address is checked once, not several times.
+
 ### Fixed
 
 - An input file that cannot be read no longer empties the file named with

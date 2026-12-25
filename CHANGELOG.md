@@ -7,8 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **Palo Alto, Juniper SRX, pfSense, OPNsense and Check Point events change
+  vendor, product and event class ID.** They were reported as
+  `Linux|Syslog|...|linux.syslog`. SIEM rules that find them that way must
+  use the new names, listed under "Firewall message fields" in the README.
+  The device is in `dvchost` instead of `shost`.
+- **Linux, FortiGate and Sophos events carry new fields**, listed under
+  Added. Rules that treat them as absent need a review.
+- **IPv6 addresses from FortiGate and Sophos move** from `src` and `dst` to
+  `c6a2` and `c6a3`, and the ESXi hostname is no longer in `dvc`.
+
 ### Added
 
+- Bundled mappings for Palo Alto PAN-OS (`palo_alto`), Juniper SRX
+  (`juniper_srx`), pfSense and OPNsense (`pfsense`) and Check Point
+  (`checkpoint`), chosen automatically. Their records report the vendor,
+  addresses, ports, protocol, action, rule, zones, NAT addresses, user,
+  application and URL. These devices used to be reported as `Linux|Syslog`
+  with nothing but the text. See "Firewall message fields" in the README.
 - Linux records carry the addresses, ports, users, verdict and command
   stated by sshd, sudo, su, PAM and iptables/nftables/ufw messages, and the
   valid `src`, `dst`, `suser`, `act` and similar `key=value` pairs of any
@@ -35,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is reported with the time it was converted, like a line without a
   timestamp. It used to give an `rt` that `--strict` rejects and that files
   the event decades in the past.
+- Text inside a Palo Alto log, such as a visited URL holding
+  `%ASA-6-302013:` or `src=192.0.2.1`, no longer decides which vendor the
+  record names or what its `src` is.
 - `--strict` no longer stops at ordinary lines from ESXi hosts, or at IPv6
   traffic from FortiGate and Sophos. ESXi records put the hostname in
   `dvc`, which takes an IPv4 address only; it is now set only when the

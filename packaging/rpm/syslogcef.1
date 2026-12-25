@@ -28,8 +28,8 @@ back to a raw-message event. With a forced \fB\-\-mode\fR, a line the
 parser rejects is still converted as a raw-message event and a
 warning is logged; the stream never aborts.
 .PP
-Vendor mappings for Cisco ASA/IOS, F5 BIG-IP, Fortinet, Sophos,
-VMware, and generic Linux are bundled and selected automatically from
+Vendor mappings for Cisco ASA/IOS, Palo Alto, Fortinet, Check Point,
+Juniper SRX, Sophos, pfSense/OPNsense, F5 BIG-IP, VMware, and generic Linux are bundled and selected automatically from
 message content. The Linux mapping reports the addresses, users, commands
 and verdicts stated by sshd, sudo, su, PAM and netfilter messages. Log
 content is treated as untrusted input: CEF header
@@ -326,11 +326,15 @@ only on events whose program name equals one of them, ignoring case.
 .TP
 .B mapping
 A bundled mapping name
-.RB ( cisco_asa ,
+.RB ( checkpoint ,
+.BR cisco_asa ,
 .BR cisco_ios ,
 .BR f5 ,
 .BR fortinet ,
+.BR juniper_srx ,
 .BR linux ,
+.BR palo_alto ,
+.BR pfsense ,
 .BR sophos ,
 .BR vmware )
 or a mapping JSON file, relative paths being resolved against the

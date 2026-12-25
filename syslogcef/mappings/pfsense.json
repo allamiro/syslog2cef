@@ -1,0 +1,26 @@
+{
+  "deviceVendor": "pfSense",
+  "deviceProduct": "filterlog",
+  "deviceVersion": "auto",
+  "eventClassId": "filterlog.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "deviceDirection": "%(deviceDirection)s",
+    "deviceInboundInterface": "%(deviceInboundInterface)s",
+    "deviceOutboundInterface": "%(deviceOutboundInterface)s",
+    "cs2Label": "rule",
+    "cs2": "%(rule)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

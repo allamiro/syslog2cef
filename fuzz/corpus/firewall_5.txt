@@ -1,0 +1,1 @@
+<134>1 2020-03-30T06:13:42Z gw-da58d3 CheckPoint 8363 - [action:"Drop"; flags:"425984"; ifdir:"outbound"; ifname:"eth0"; loguid:"{0x5e818f46,0x0,0x6401a8c0,0x7ce5}"; origin:"192.168.1.100"; dst:"10.3.3.3"; proto:"6"; rule_name:"a \"b\"; src:\"9.9.9.9\""; s_port:"50000"; service:"445"; service_id:"microsoft-ds"; src:"10.2.2.2"; product:"VPN-1 & FireWall-1"; xlatesrc:"0.0.0.0"]

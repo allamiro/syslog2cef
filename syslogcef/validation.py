@@ -14,7 +14,7 @@ import ipaddress
 import re
 from datetime import datetime
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Mapping, Tuple
 
 from .dictionary import cef_keys, consumer_keys
 from .utils import month_abbr_to_int
@@ -111,6 +111,26 @@ def value_problem(key: str, value: str) -> str | None:
     return None
 
 
+def valid_fields(fields: Mapping[str, str | None]) -> Dict[str, str]:
+    """Keep the values that fit their CEF key.
+
+    An address may also be IPv6, for a mapping with ``split_addresses`` to
+    move, except in ``dvc``, which has no counterpart. Text beyond the maximum length of its key is cut.
+    """
+    kept: Dict[str, str] = {}
+    for key, value in fields.items():
+        if not value:
+            continue
+        if key in CEF_KEYS:
+            kind, max_len = CEF_KEYS[key]
+            if kind == _S:
+                value = value[:max_len] if max_len else value
+            elif value_problem(key, value) is not None and (kind != "ipv4" or key == "dvc" or not _is_ip(value)):
+                continue
+        kept[key] = value
+    return kept
+
+
 def _is_cef_datetime(value: str) -> bool:
     # Not strptime("%b ..."): %b follows LC_TIME, so a German locale
     # rejects "Mar"/"May"/"Dec". CEF's MMM is always English.
@@ -156,4 +176,4 @@ def validate_extensions(extensions: Dict[str, str]) -> List[Finding]:
     return findings
 
 
-__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "validate_extensions", "value_problem"]
+__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "valid_fields", "validate_extensions", "value_problem"]

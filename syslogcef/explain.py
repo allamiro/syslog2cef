@@ -11,25 +11,13 @@ from __future__ import annotations
 from typing import Any, Dict, List, Mapping, Optional
 
 from . import custom
-from .mappings import CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
+from .mappings import BUNDLED
 
 MAX_VALUE_LEN = 200
 MAX_SAMPLES = 5
 
 # Source hints for lines no specific parser recognized.
 UNMATCHED_HINTS = frozenset({"adaptive", "unknown"})
-
-# Bundled mappings, compared by identity with what the auto-detection
-# returned, so the label names the mapping actually used.
-_BUNDLED = (
-    (CISCO_ASA, "cisco_asa"),
-    (CISCO_IOS, "cisco_ios"),
-    (F5, "f5"),
-    (FORTINET, "fortinet"),
-    (LINUX, "linux"),
-    (SOPHOS, "sophos"),
-    (VMWARE, "vmware"),
-)
 
 
 def truncate(text: str, limit: int = MAX_VALUE_LEN) -> str:
@@ -41,7 +29,7 @@ def truncate(text: str, limit: int = MAX_VALUE_LEN) -> str:
 
 def bundled_name(mapping: Any) -> Optional[str]:
     """Return the bundled mapping name for *mapping* (by identity), else None."""
-    for candidate, name in _BUNDLED:
+    for name, candidate in BUNDLED.items():
         if mapping is candidate:
             return name
     return None

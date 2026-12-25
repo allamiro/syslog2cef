@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional, Tuple
 
+from . import custom
 from .parsers import ParsedEvent, ParserError, autodetect_and_parse
 from .normalizer import NormalizedEvent, _extract_event_code, normalize
 from .utils import sanitize_message
@@ -109,7 +110,6 @@ def parse_syslog(
         Optional datetime used when inferring missing year information.
     """
 
-    from . import custom
 
     parsed = autodetect_and_parse(line, mode=mode, now=now)
     # Message-level patterns refine whatever parsed the line (built-in,
@@ -201,7 +201,6 @@ def _convert_forced_fallback(
     ``StreamConverter(on_parse_error="raw")`` converts it; the caller does
     the logging, so the first-line warning is not repeated per worker.
     """
-    from . import custom
 
     rejected = False
     try:
@@ -311,7 +310,6 @@ def to_cef(
     if mapping is None:
         # A mapping declared by the matching pattern beats the heuristic;
         # an explicit mapping (--mapping) always wins over both.
-        from . import custom
 
         pattern_mapping = custom.mapping_for(event)
         if pattern_mapping is not None:
@@ -433,7 +431,6 @@ class StreamConverter:
         # continuation line has inherited its app and lost its indentation,
         # so app-filtered patterns are judged in load order against the
         # same event a non-continuation line would present.
-        from . import custom
 
         custom.apply_msg_patterns(parsed)
         normalized = normalize_event(parsed)

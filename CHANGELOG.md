@@ -92,7 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Conversion takes about a third longer per line than in 0.7.0, since far
+- Conversion takes 30 to 40% longer per line than in 0.7.0, since far
   more is read from each message.
 
 ### Fixed

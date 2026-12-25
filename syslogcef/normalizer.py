@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, Optional
 
+from .cisco import extract_fields as extract_cisco_fields
+from .custom import read_bundled
 from .devices import read as read_device
+from .dictionary import cef_keys, cef_keys_by_lower, field_aliases
 from .embedded import read as read_embedded
 from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
@@ -49,12 +52,13 @@ class NormalizedEvent(ParsedEvent):
             self.extras = {}
 
     def as_field_dict(self) -> Dict[str, Any]:
+        timestamp = self.ts.isoformat() if self.ts else None
         base = {
             "pri": self.pri,
             "facility": self.facility,
             "severity": self.severity,
-            "timestamp": self.ts.isoformat() if self.ts else None,
-            "ts": self.ts.isoformat() if self.ts else None,
+            "timestamp": timestamp,
+            "ts": timestamp,
             "ts_orig": self.ts_orig,
             "host": self.host,
             "app": self.app,
@@ -170,8 +174,6 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
 
 
 def _read_bundled_pattern(event: NormalizedEvent) -> bool:
-    from .custom import read_bundled
-
     found = read_bundled(event.app, event.msg.lstrip(), event.raw)
     if found is None:
         return False
@@ -203,8 +205,6 @@ def _protocol_name(proto: str) -> str:
 
 def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
     """CEF names of the fields a pattern file captured; these always win."""
-    from .dictionary import cef_keys_by_lower, field_aliases
-
     if not event.fields:
         return frozenset()
     aliases, canonical = field_aliases(), cef_keys_by_lower()
@@ -292,8 +292,6 @@ def _derive_device_host(event: NormalizedEvent) -> None:
     # host under exactly one of two names so a mapping can emit dvchost
     # when it fits and keep the full value in shost when it does not:
     # nothing is truncated and --strict never rejects a valid hostname.
-    from .dictionary import cef_keys
-
     host = _effective_host(event)
     max_len = cef_keys()["dvchost"][1]
     fits = len(host) <= max_len
@@ -309,8 +307,6 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     # including kv pairs extracted from adaptive-parsed lines — so
     # mappings and validation always see canonical CEF keys. Original
     # keys are kept; an existing canonical key is never overwritten.
-    from .dictionary import cef_keys_by_lower, field_aliases
-
     # Source formats frequently vary only in field-name casing (SRCIP,
     # SrcIp, srcip). Preserve every original key, add a lowercase spelling,
     # and prefer an explicitly lowercase value when both forms are present.
@@ -342,9 +338,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
         event.kv["event_code"] = cisco_code
     if cisco_code:
         # Pairs and pattern captures already present win over the prose.
-        from .cisco import extract_fields
-
-        for key, value in extract_fields(cisco_code, event.msg).items():
+        for key, value in extract_cisco_fields(cisco_code, event.msg).items():
             event.kv.setdefault(key, value)
 
     # Cisco codes embed the severity digit (%SEC-6-IPACCESSLOGRP -> 6);

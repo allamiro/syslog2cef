@@ -45,9 +45,10 @@ def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
 # host ident user [time] "request" status, optionally behind the virtual host
 # or a "thread |" column. The client writes only what follows the first quote,
 # except its login name, which the time must follow.
+_ACCESS_COLUMN_RE = re.compile(r"[^\"\[\]|]{0,120}\| ?")
 _ACCESS_RE = re.compile(
-    rf"(?:[^\"\[\]|]{{0,120}}(?:\|[^\"\[\]|]{{0,120}}){{0,2}}\| )?(?:[^\s\"\[\]]{{0,255}}[A-Za-z][^\s\"\[\]]{{0,255}} )?(?P<src>{_IP}) "
-    rf"(?:(?P<behind>{_IP}) )?\S{{1,64}} (?P<suser>[^\[\]\"]{{1,256}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}[: ][^\]]{{8,24}}\] "
+    rf"(?:[^\s\"\[\]]{{0,255}}[A-Za-z][^\s\"\[\]]{{0,255}} )?(?P<src>{_IP}) "
+    rf"(?:(?P<behind>{_IP}) )?\S{{1,64}} (?P<suser>(?:[^\"\\]|\\.){{1,8192}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}[: ][^\]]{{8,24}}\] "
     r"\"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})(?: HTTP/[\d.]{1,4})?|(?:[^\"\\]|\\.){0,4096})\" (?P<outcome>\d{3})(?!\d)"
 )
 _NGINX_ERROR_RE = re.compile(r"(?:\d{4}/\d\d/\d\d \d\d:\d\d:\d\d )?\[(?:debug|info|notice|warn|error|crit|alert|emerg)\] \d{1,10}#\d{1,10}: ")
@@ -63,6 +64,19 @@ _DRUPAL_RE = re.compile(rf"https?://[^|\s]{{1,255}}\|\d{{10}}\|(?P<act>[^|]{{1,6
 
 def _web(app: str, msg: str) -> Optional[Fields]:
     match = _ACCESS_RE.match(msg) if '"' in msg else None
+    if match is None and '"' in msg:
+        # The client stands after the first column that fits. A login name may
+        # hold "| 192.0.2.1 - x" itself: before that are the client and a "-",
+        # which no column holds.
+        end = 0
+        for _ in range(3):
+            column = _ACCESS_COLUMN_RE.match(msg, end)
+            if column is None or any(word == "-" or is_ip(word) for word in column.group().split()):
+                break
+            end = column.end()
+            match = _ACCESS_RE.match(msg, end)
+            if match:
+                break
     if match:
         fields: Fields = match.groupdict()
         behind = fields.pop("behind")

@@ -94,3 +94,17 @@ def test_no_sample_works_as_a_name(path, around):
         assert _guess_mapping(event)["deviceVendor"] in ("Linux", "VMware"), record["line"][:300]
         if around.startswith("login"):  # src=... of an unknown program is read, in brackets too
             assert event.extras.get("linux.src") in (None, "198.51.100.9"), record["line"][:300]
+
+
+@pytest.mark.parametrize("column", ["", "web-1 | ", "app | web-1 | ", "www.example.com "])
+@pytest.mark.parametrize("name", [
+    "a | 192.0.2.66 - b", "| 192.0.2.66 - b", "a| 192.0.2.66 - b", "| 192.0.2.66 192.0.2.66 -", "a | b | 192.0.2.66 - c",
+    "| src=192.0.2.66", "a | src=192.0.2.66 - b", "192.0.2.66 - b", "- 192.0.2.66 - b", "x" * 130 + " | 192.0.2.66 - b", "| ::1 - b",
+    "x" * 300 + " src=192.0.2.66", "[a] src=192.0.2.66", 'a\\" src=192.0.2.66', "a [24/Dec/2026:10:11:12 +0000] src=192.0.2.66", "a\\\\ src=192.0.2.66",
+])
+def test_web_login_name_does_not_choose_the_client(column, name):
+    line = f'<38>Dec 24 10:11:12 h1 httpd[7]: {column}198.51.100.9 - {name} [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7'
+    _, extensions = reported(line)
+    assert extensions.get("src") == "198.51.100.9" and "c6a2" not in extensions
+    # A mapping of one's own reads the pairs.
+    assert normalize_event(parse_syslog(line)).as_field_dict()["src"] == "198.51.100.9"

@@ -264,11 +264,15 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
     fields = dict(found) if found else {}
     if not fields and found is None:
         fields = fields_from_pairs(event.app, event.msg, event.kv)
-    else:
-        for key, value in fields.items():
-            event.kv.setdefault(key, value)
+    captured = _captured_names(event)
+    if found is not None:
+        # For mappings of one's own. A pair of the same name in such a message
+        # is text that somebody typed.
+        for name, value in fields.items():
+            if value and name not in captured:
+                event.kv[name] = value
     # What a pattern file captured wins over the built-in reading.
-    for name in _captured_names(event):
+    for name in captured:
         if name in FIELD_NAMES and event.kv.get(name):
             fields[name] = event.kv[name]
     for name, value in fields.items():

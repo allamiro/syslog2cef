@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The login name in a web access log can no longer choose the source address.
+  Such a name needs no valid password: a failed login is logged too. A name
+  like `a | 192.0.2.66 - b` was read as a column and a client of its own.
+  In a mapping of your own, `%(src)s` now is the source that was read from an
+  access log or a login message, not a `src=` in the name.
+
 ## [0.9.1] - 2026-12-25
 
 ### Upgrade notes

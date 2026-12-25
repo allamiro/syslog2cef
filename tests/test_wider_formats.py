@@ -23,6 +23,9 @@ CASES = {
     # rsyslog's short form of a repeated message
     "repeated_sshd": (HEADER + f"sshd[7]: message repeated 2 times: [ Failed password for root from {SRC} port 4242 ssh2]", {"src": SRC, "spt": "4242", "duser": "root", "act": "denied"}),
     "repeated_asa": (HEADER + f"%ASA-4-106023: message repeated 3 times: [ Deny tcp src outside:{SRC}/80 dst inside:{DST}/22 by access-group \"a\"]", {"vendor": "Cisco", "src": SRC, "dst": DST, "act": "denied"}),
+    "repeated_whole_asa": (HEADER + f"message repeated 2 times: [ %ASA-4-106023: Deny tcp src outside:{SRC}/80 dst inside:{DST}/22 by access-group \"a\"]", {"vendor": "Cisco", "src": SRC, "spt": "80", "dst": DST, "dpt": "22", "act": "denied"}),
+    "repeated_whole_fortigate": (HEADER + f'message repeated 2 times: [ date=2026-12-24 time=10:11:12 devname="f" devid="FG1" logid="0000000013" type="traffic" subtype="forward" srcip={SRC} dstip={DST} action="deny"]', {"vendor": "Fortinet", "src": SRC, "dst": DST}),
+    "repeated_whole_sophos": (HEADER + f'message repeated 2 times: [ device="SFW" date=2026-12-24 time=10:11:12 device_name="XG1" device_id=C1 log_id=086304418010 log_type="ATP" src_ip={SRC} dst_ip={DST}]', {"vendor": "Sophos", "src": SRC, "dst": DST}),
     # sshd and PAM
     "pam_more": (HEADER + f"sshd[7]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost={SRC}  user=root", {"src": SRC, "duser": "root"}),
     "pam_preauth": (HEADER + f"sshd[7]: error: PAM: Authentication failure for root from {SRC} [preauth]", {"src": SRC, "duser": "root"}),

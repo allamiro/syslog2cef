@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Optional, Tuple
@@ -12,7 +12,7 @@ from . import custom
 from .parsers import ParsedEvent, ParserError, autodetect_and_parse
 from .linux import is_login_program
 from .normalizer import NormalizedEvent, device_code, normalize, opens_with_pair, opens_with_product
-from .utils import sanitize_message
+from .utils import sanitize_message, without_repeat
 from .mappings import BUNDLED, CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
 from .cef import HEADER_KEYS, CEFEvent, build_cef
 
@@ -463,6 +463,9 @@ def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
         return BUNDLED[event.vendor]
     if is_login_program(event.app):
         return LINUX
+    if event.msg.startswith("message repeated "):
+        # The device is recognized by the message inside, like its fields.
+        event = replace(event, msg=without_repeat(event.msg))
     msg_upper = event.msg.upper()
     app_upper = (event.app or "").upper()
     # Only a %FAC-SEV-MNEMONIC code in the message identifies Cisco; a plain

@@ -7,7 +7,7 @@
       "contains": [
         " connected from "
       ],
-      "regex": "^(?:(?:\\d{10}|\\d{4}-\\d\\d-\\d\\d[ T][\\d:]{8}(?:Z|[+-]\\d\\d:?\\d\\d)?): )?New (?:client|bridge) connected from (?P<src>\\d[\\d.]{6,14}|[0-9A-Fa-f:]{2,39}?(?=:\\d{5} | as ))(?::(?P<spt>\\d{1,5}))? as (?:\\S{1,128}) \\(",
+      "regex": "^(?:(?:\\d{10}|\\d{4}-\\d\\d-\\d\\d[ T][\\d:]{8}(?:Z|[+-]\\d\\d:?\\d\\d)?): )?New (?:client|bridge) connected from (?P<src>\\d[\\d.]{6,14}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|[0-9A-Fa-f:]{2,39}?(?=:\\d{4,5} | as ))(?::(?P<spt>\\d{1,5}))? as (?:\\S{1,128}) \\(",
       "vendor": "Eclipse",
       "product": "Mosquitto",
       "examples": [
@@ -27,7 +27,7 @@
       "contains": [
         " from "
       ],
-      "regex": "^(?:(?:\\d{10}|\\d{4}-\\d\\d-\\d\\d[ T][\\d:]{8}(?:Z|[+-]\\d\\d:?\\d\\d)?): )?(?:New connection|Empty subscription string|Invalid protocol(?: version \\d{1,3})? in CONNECT|Protocol error|Bad socket read/write on client) from (?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9A-Fa-f:]{2,39}?(?=:\\d{5}(?:[ .,]|$)|[ .,]|$))(?::(?P<spt>\\d{1,5}))?(?: on port (?P<dpt>\\d{1,5}))?(?:[.,:]|$)",
+      "regex": "^(?:(?:\\d{10}|\\d{4}-\\d\\d-\\d\\d[ T][\\d:]{8}(?:Z|[+-]\\d\\d:?\\d\\d)?): )?(?:New connection|Empty subscription string|Invalid protocol(?: version \\d{1,3})? in CONNECT|Protocol error|Bad socket read/write on client) from (?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|[0-9A-Fa-f:]{2,39}?(?=:\\d{4,5}(?:[ .,]|$)|[ .,]|$))(?::(?P<spt>\\d{1,5}))?(?: on port (?P<dpt>\\d{1,5}))?(?:[.,:]|$)",
       "vendor": "Eclipse",
       "product": "Mosquitto",
       "examples": [

@@ -225,7 +225,7 @@ class CustomPattern:
                 return None
             groups = translate({k: v for k, v in match.groupdict().items() if v is not None}, self.values)
         if self.format is not None:
-            if self.format.kind == "json" and self.regex is not None and text[:1] != "{":
+            if self.format.kind == "json" and self.regex is not None and text.lstrip()[:1] != "{":
                 # What the regex matched stands in front of the record.
                 text = text[match.end():]
             found = self.format.read(text)

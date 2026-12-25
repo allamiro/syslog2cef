@@ -41,6 +41,10 @@ def fields(line):
     ("<14>Dec 24 10:11:12 esa1 events: CEF:0|Cisco|ESA|14|LOG|Event|5|sourceAddress=192.0.2.1 destinationPort=25 act=DELIVERED", {"vendor": "Cisco", "src": "192.0.2.1", "dpt": "25", "act": "DELIVERED"}),
     ('{"ipSource":"192.0.2.1","ipDestination":"198.51.100.2","blocked":true}', {"src": "192.0.2.1", "dst": "198.51.100.2"}),
     ("1798107072: New client connected from 2001:db8::5:43985 as gw (p5, c1, k60).", {"vendor": "Eclipse", "c6a2": "2001:db8::5", "spt": "43985"}),
+    ("1798107072: New client connected from 2001:db8::5:1883 as gw (p5, c1, k60).", {"c6a2": "2001:db8::5", "spt": "1883"}),
+    ("1798107072: New client connected from 2001:db8:1:2:3:4:5:6:80 as gw (p5, c1, k60).", {"c6a2": "2001:db8:1:2:3:4:5:6", "spt": "80"}),
+    ("1798107072: New client connected from 2001:db8:1:2:3:4:5:1883 as gw (p5, c1, k60).", {"c6a2": "2001:db8:1:2:3:4:5:1883", "spt": None}),
+    ("1798107072: New connection from 2001:db8::5:1024 on port 1883.", {"c6a2": "2001:db8::5", "spt": "1024", "dpt": "1883"}),
     ("1798107072: New client connected from 2001:db8::5 as gw (p5, c1, k60).", {"vendor": "Eclipse", "c6a2": "2001:db8::5"}),
 ])
 def test_addresses(line, expected):
@@ -83,3 +87,13 @@ def test_regex_reads_what_stands_before_the_json(tmp_path):
         load_patterns(path)
         assert fields('<13>Dec 24 10:11:12 h1 acme event door: {"from": {"ip": "192.0.2.1"}}') == {"vendor": "Acme", "src": "192.0.2.1"}
         assert fields('<13>Dec 24 10:11:12 h1 acme event door: {"from": broken')["vendor"] == "Linux"
+
+
+@pytest.mark.parametrize("space", ["", " ", "\t "])
+def test_regex_that_reads_into_the_json(tmp_path, space):
+    path = tmp_path / "acme.json"
+    path.write_text(r"""{"patterns": [{"name": "acme", "match": "msg", "regex": "^\\s*\\{\"kind\":\"acme\"", "format": "json",
+        "fields": {"src": "source_ip"}, "vendor": "Acme", "product": "Door"}]}""")
+    with isolated_patterns():
+        load_patterns(path)
+        assert fields(space + '{"kind":"acme","source_ip":"192.0.2.1"}') == {"vendor": "Acme", "src": "192.0.2.1"}

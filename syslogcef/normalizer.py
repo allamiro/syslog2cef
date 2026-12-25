@@ -222,6 +222,10 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
 
 
 CISCO_CODE_RE = re.compile(r"%([A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*-\d-[A-Z0-9_]+)")
+# ASA in EMBLEM format adds the message class: %ASA-session-6-305011. It is
+# dropped from the code, so one event has one ID whatever the device's
+# logging format.
+CISCO_CLASS_CODE_RE = re.compile(r"%(ASA|FTD|PIX)-[a-z][a-z0-9_-]{0,31}-(\d-\d+)")
 
 
 def _extract_event_code(msg: str) -> Optional[str]:
@@ -230,6 +234,9 @@ def _extract_event_code(msg: str) -> Optional[str]:
     match = CISCO_CODE_RE.search(msg)
     if match:
         return match.group(1)
+    match = CISCO_CLASS_CODE_RE.search(msg)
+    if match:
+        return f"{match.group(1)}-{match.group(2)}"
     return None
 
 

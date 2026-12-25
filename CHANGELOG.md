@@ -13,6 +13,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is retired; its last release there was 0.4.0. Pull
   `ghcr.io/allamiro/syslog2cef`, the only name that receives releases.
 
+### Fixed
+
+- Cisco lines are recognized with every header IOS, NX-OS and ASA put in
+  front of the `%CODE`: a message counter, an origin-id and a sequence
+  number (`<189>123: rtr1: 000045: *Mar  1 18:46:11.123: %SYS-5-...`), the
+  year before the month (NX-OS), the time since boot (`1d02h`), a leading
+  colon (EMBLEM), or no timestamp at all. The origin-id is reported as
+  `dvchost`; it used to be lost. A clock zone such as `EST` is applied to
+  `rt` instead of being left at the start of the message. An ASA line
+  without a timestamp no longer reports the machine running syslogcef as
+  the device.
+- `%ASA-session-6-305011`, the EMBLEM form with a message class, gets the
+  event class ID `asa.ASA-6-305011`; it used to fall back to `syslog`.
+- ISO-timestamp lines with a detached colon after the host
+  (`2026-12-01T12:34:56Z fw1 : %FTD-6-...`) no longer keep the `: ` at the
+  start of the message.
+- journald JSON messages holding non-printable bytes, which `journalctl
+  -o json` prints as an array of byte values, are decoded to text instead
+  of being rendered as `[72, 101, ...]`.
+- A numeric `0` in JSON `PRIORITY` or `pri` is severity 0 (emergency), CEF
+  severity 10; it used to be read as missing, giving the default of 3.
+
 ## [0.6.1] - 2026-11-22
 
 ### Fixed

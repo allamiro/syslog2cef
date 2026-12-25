@@ -96,19 +96,31 @@ JOURNALCTL_ISO_RE = re.compile(
 
 KV_SPLIT_RE = re.compile(r"\s+|,|")
 
-# Native Cisco console/buffer format: optional sequence number, optional
-# clock-state marker (* = unsynced, . = drifting), timestamp with optional
-# year/milliseconds/timezone, then the %CODE message.
+# Native Cisco format. Everything before the %CODE is optional:
+#   <PRI>              absent on the console and in "show logging"
+#   :                  NX-OS, and ASA in EMBLEM format
+#   up to three "token: " prefixes, in the order IOS writes them: message
+#                      counter, origin-id (hostname or address), sequence
+#                      number; parse_cisco_seq tells them apart
+#   * or .             clock not synchronized / drifting
+#   timestamp          with the year after the day (IOS, ASA) or first
+#                      (NX-OS), or the time since boot ("1d02h"), then an
+#                      optional zone name
 CISCO_SEQ_RE = re.compile(
-    r"^(?:<(?P<pri>\d+)>)?"
-    r"(?:(?P<seq>\d+):\s+)?"
+    r"^(?:<(?P<pri>\d{1,3})>)?"
+    r"(?::\s*)?"
+    r"(?P<prefix>(?:[^\s%]{1,255}:\s+){0,3}?)"
+    r"(?:"
     r"[*.]?"
+    r"(?:(?P<year_first>\d{4})\s+)?"
     r"(?P<month>[A-Z][a-z]{2})\s+"
     r"(?P<day>\d{1,2})\s+"
     r"(?:(?P<year>\d{4})\s+)?"
     r"(?P<time>\d{2}:\d{2}:\d{2})(?P<frac>\.\d+)?"
     r"(?:\s+(?P<tz>[A-Z]{3,4}))?:\s+"
-    r"(?P<msg>%[A-Z].*)$"
+    r"|(?P<uptime>\d{2}:\d{2}:\d{2}|\d{1,4}[ywd]\d{1,2}[wdh]):\s+"
+    r")?"
+    r"(?P<msg>%[A-Z][A-Za-z0-9_]*-[A-Za-z0-9_-]*\d-.*)$"
 )
 
 # ISO timestamp syslog without RFC5424 framing: <PRI>ISO host [tag[pid]:] msg
@@ -116,6 +128,7 @@ ISO_SYSLOG_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
     r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)\s+"
     r"(?P<host>[^\s]+?):?\s+"
+    r"(?::\s+)?"
     r"(?:(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )
@@ -326,12 +339,45 @@ def parse_rfc5424(line: str) -> ParsedEvent | None:
     )
 
 
+def _first_value(data: Dict[str, Any], *keys: str) -> Any:
+    """Return the first of *keys* that holds a value, or ``None``.
+
+    Unlike ``data.get(a) or data.get(b)`` this keeps a numeric 0, which is
+    the emergency level for a priority; null and "" count as absent.
+    """
+    for key in keys:
+        value = data.get(key)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def _json_text(value: Any) -> str:
+    """Return a JSON field as text, decoding journald's array forms.
+
+    ``journalctl -o json`` prints a field with non-printable bytes as an
+    array of byte values, a repeated field as an array of its values, and a
+    field too large to print as null.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        if value and all(type(item) is int and 0 <= item <= 255 for item in value):
+            return bytes(value).decode("utf-8", "replace")
+        return " ".join(
+            _json_text(item) if isinstance(item, list) and all(type(i) is int for i in item) else str(item)
+            for item in value
+            if item is not None
+        )
+    return str(value)
+
+
 def parse_rsyslog_json(line: str) -> ParsedEvent | None:
     try:
         data = json.loads(line)
     except json.JSONDecodeError:
         return None
-    pri = data.get("pri") or data.get("syslogpriority")
+    pri = _first_value(data, "pri", "syslogpriority")
     pri = int(pri) if pri is not None else None
     facility, severity = convert_pri(pri)
     # Each alias is tried independently: an invalid value in an earlier
@@ -360,7 +406,7 @@ def parse_rsyslog_json(line: str) -> ParsedEvent | None:
         # "nginx:" or "app[123]:" -> "nginx" / "app"
         app = data["syslogtag"].rstrip(":").split("[")[0] or None
     pid = data.get("procid") or data.get("pid")
-    msg = str(data.get("msg") or data.get("message") or "")
+    msg = _json_text(_first_value(data, "msg", "message"))
     if "msg" in data and msg.startswith(" "):
         # rsyslog's msg property keeps the space that separates the tag from
         # the message in RFC 3164 ("nginx: GET /" -> " GET /"); the other
@@ -450,7 +496,7 @@ def parse_journalctl_json(line: str) -> ParsedEvent | None:
             return None
         if any(key in data for key in _RSYSLOG_MARKER_KEYS):
             return None
-    pri_raw = data.get("PRIORITY") or data.get("priority")
+    pri_raw = _first_value(data, "PRIORITY", "priority")
     pri = int(pri_raw) if pri_raw is not None else None
     facility, severity = convert_pri(pri)
     ts = None
@@ -481,7 +527,7 @@ def parse_journalctl_json(line: str) -> ParsedEvent | None:
     app = data.get("SYSLOG_IDENTIFIER") or data.get("app-name")
     app = str(app) if app is not None else None
     pid = data.get("_PID") or data.get("pid")
-    msg = str(data.get("MESSAGE") or data.get("msg") or "")
+    msg = _json_text(_first_value(data, "MESSAGE", "msg"))
     sd = JournalJSONMapping(data).to_structured_data()
     return ParsedEvent(
         pri=pri,
@@ -547,39 +593,71 @@ def parse_journalctl_iso(line: str) -> ParsedEvent | None:
     )
 
 
+def _split_cisco_prefix(prefix: str) -> tuple[Optional[str], Optional[str]] | None:
+    """Return ``(host, sequence)`` from the "token: " prefixes of a Cisco line.
+
+    Numeric tokens are counters; the last one wins, because IOS writes the
+    syslog message counter first and the sequence number, which is also
+    what "show logging" prints, last. At most one other token is allowed,
+    the origin-id. Returns ``None`` when the prefix is not a Cisco one.
+    """
+    from .adaptive import _valid_host
+
+    host = seq = None
+    for token in prefix.split():
+        token = token[:-1]
+        if token.isdigit():
+            seq = token
+        elif host is None and _valid_host(token):
+            host = token
+        else:
+            return None
+    return host, seq
+
+
 def parse_cisco_seq(line: str, *, now: Optional[datetime]) -> ParsedEvent | None:
     match = CISCO_SEQ_RE.match(line)
     if not match:
         return None
     gd = match.groupdict()
+    split = _split_cisco_prefix(gd["prefix"])
+    if split is None:
+        return None
+    host, seq = split
     pri = int(gd["pri"]) if gd.get("pri") else None
     facility, severity = convert_pri(pri)
-    month = month_abbr_to_int(gd["month"])
-    hour, minute, second = map(int, gd["time"].split(":"))
-    # Pad/truncate the digits to six places; going through float() loses a
-    # microsecond on values such as ".0157".
-    microsecond = int(gd["frac"][1:7].ljust(6, "0")) if gd.get("frac") else 0
-    if gd.get("year"):
-        ts = datetime(int(gd["year"]), month, int(gd["day"]), hour, minute, second, microsecond, tzinfo=timezone.utc)
-    else:
-        ts = _infer_timestamp(month, int(gd["day"]), gd["time"], now=now).replace(microsecond=microsecond)
-    # The clock zone shown by "service timestamps ... show-timezone". An
-    # unknown or ambiguous name keeps the previous reading as UTC.
-    zone = timezone_from_designator(gd.get("tz"))
-    if zone is not None:
-        ts = ts.replace(tzinfo=zone)
-    sd = {"cisco.sequence": gd["seq"]} if gd.get("seq") else {}
+    ts = None
+    ts_orig = gd.get("uptime") or ""
+    if gd.get("month"):
+        month = month_abbr_to_int(gd["month"])
+        hour, minute, second = map(int, gd["time"].split(":"))
+        # Pad/truncate the digits to six places; going through float() loses a
+        # microsecond on values such as ".0157".
+        microsecond = int(gd["frac"][1:7].ljust(6, "0")) if gd.get("frac") else 0
+        year = gd.get("year_first") or gd.get("year")
+        if year:
+            ts = datetime(int(year), month, int(gd["day"]), hour, minute, second, microsecond, tzinfo=timezone.utc)
+        else:
+            ts = _infer_timestamp(month, int(gd["day"]), gd["time"], now=now).replace(microsecond=microsecond)
+        # The clock zone shown by "service timestamps ... show-timezone". An
+        # unknown or ambiguous name keeps the previous reading as UTC.
+        zone = timezone_from_designator(gd.get("tz"))
+        if zone is not None:
+            ts = ts.replace(tzinfo=zone)
+        ts_orig = f"{gd['month']} {gd['day']} {gd['time']}"
+        if gd.get("year_first"):
+            ts_orig = f"{year} {ts_orig}{gd.get('frac') or ''}"
     return ParsedEvent(
         pri=pri,
         facility=facility,
         severity=severity,
         ts=ts,
-        ts_orig=f"{gd['month']} {gd['day']} {gd['time']}",
-        host=None,
+        ts_orig=ts_orig,
+        host=host,
         app=None,
         pid=None,
         msgid=None,
-        sd=sd,
+        sd={"cisco.sequence": seq} if seq else {},
         msg=gd.get("msg", ""),
         raw=line,
         source_hint="cisco",

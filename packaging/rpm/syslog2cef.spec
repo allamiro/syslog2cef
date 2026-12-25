@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.9.0
+Version:        0.9.1
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,11 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.1-1
+- A JSON message with a broken character no longer stops the program
+- A login name in brackets no longer poses as a device
+- Read more products and messages
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.0-1
 - Read Azure Firewall, Cortex XDR, CrowdStrike, CyberArk, Istio, Kubernetes,
   PingDirectory, Proofpoint, Trellix, Vectra and Veeam events

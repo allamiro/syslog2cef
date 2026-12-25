@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- One long line can no longer keep the program busy. In a line of unknown
+  format, separators after the word that follows the time (`host,,,,`) were
+  checked one after the other, which took ten seconds for 40,000 of them and
+  far longer for the longest line that TCP accepts. Anyone who could send a
+  message to a receiver could hold it up. Since 0.3.3.
 - The login name in a web access log can no longer choose the source address.
   Such a name needs no valid password: a failed login is logged too. A name
   like `a | 192.0.2.66 - b` was read as a column and a client of its own.

@@ -32,6 +32,9 @@ platforms that consume CEF.
 - Deterministic vendor/product mappings bundled for Cisco ASA, Cisco IOS,
   F5 BIG-IP, Fortinet FortiGate, Sophos XG Firewall, VMware ESXi, and
   generic Linux, with automatic mapping selection based on message content.
+- Addresses, ports, protocol, action, interfaces, NAT addresses and access
+  list taken from the text of Cisco ASA, FTD and IOS traffic messages
+  (see "Cisco message fields").
 - Custom mappings supplied as JSON files or Python dictionaries, and custom
   parsers supplied as regex pattern files.
 - Validation of CEF extension values against the ArcSight extension
@@ -247,6 +250,36 @@ are validated before rendering; malformed templates, severity maps, and CEF
 extension keys fail with a configuration error instead of corrupting a record.
 See [docs/cef_fields.md](docs/cef_fields.md) for the full CEF extension
 dictionary.
+
+## Cisco message fields
+
+ASA, FTD and IOS state who talked to whom in prose, not key=value pairs.
+For the common traffic messages syslogcef extracts it:
+
+```text
+%ASA-4-106023: Deny tcp src outside:198.51.100.7/5555 dst inside:10.2.2.2/443 by access-group "out_in"
+
+act=denied proto=TCP src=198.51.100.7 spt=5555 dst=10.2.2.2 dpt=443
+deviceInboundInterface=outside deviceOutboundInterface=inside
+cs2Label=accessList cs2=out_in
+```
+
+| Device | Messages |
+| ------ | -------- |
+| ASA, FTD | Connections (`302013`-`302016`, `302020`, `302021`), denied traffic (`106001`, `106006`, `106007`, `106014`, `106015`, `106021`, `106023`), access list log (`106100`), translations (`305011`), traffic to the device (`710002`, `710003`, `710005`), logins (`605004`, `605005`) |
+| FTD | Security events (`430001`-`430005`) |
+| IOS, IOS XE | Access list log (`SEC-6-IPACCESSLOG*`, `IPV6_ACL-6-ACCESSLOG*`), logins (`SEC_LOGIN`) |
+
+- `src` is the side that opened the connection. ASA lists the
+  lower-security side first even for an outbound connection, so the two
+  are swapped for `Built outbound`. A `Teardown` message does not say who
+  opened the connection; its endpoints are reported in the order listed.
+  Join it to the `Built` message on `externalId`, the connection number.
+- IPv6 addresses go to `c6a2` (source) and `c6a3` (destination).
+- NAT addresses appear in `sourceTranslatedAddress` and
+  `destinationTranslatedAddress` only when they differ from the real ones.
+- `key=value` pairs in the message and fields captured by a pattern file
+  win over the extracted ones.
 
 ## Timestamps without a year
 

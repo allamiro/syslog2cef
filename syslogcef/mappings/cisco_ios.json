@@ -7,8 +7,20 @@
   "extensions": {
     "dvchost": "%(device_host)s",
     "shost": "%(device_host_long)s",
+    "act": "%(act)s",
+    "proto": "%(proto)s",
     "src": "%(src)s",
+    "spt": "%(spt)s",
     "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "duser": "%(duser)s",
+    "deviceInboundInterface": "%(deviceInboundInterface)s",
+    "c6a2Label": "Source IPv6 Address",
+    "c6a2": "%(c6a2)s",
+    "c6a3Label": "Destination IPv6 Address",
+    "c6a3": "%(c6a3)s",
+    "cs2Label": "accessList",
+    "cs2": "%(accessList)s",
     "cs1Label": "rawEvent",
     "cs1": "%(raw)s"
   }

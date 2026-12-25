@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Cisco ASA, FTD and IOS traffic messages carry `act`, `proto`, `src`,
+  `spt`, `dst`, `dpt`, `duser`, the interfaces, the access list (`cs2`),
+  the NAT addresses and the connection number (`externalId`), taken from
+  the message text. They used to carry only the text itself, so a SIEM
+  could not search them by address. `src` is the side that opened the
+  connection, also for `Built outbound`. The README lists the messages
+  covered.
+
 ### Removed
 
 - The container image's name before 0.4.1, `ghcr.io/allamiro/syslogcef`,

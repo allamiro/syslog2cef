@@ -1,0 +1,1 @@
+<189>123: rtr1: 000045: *Mar  1 18:46:11.123 EST: %SEC-6-IPACCESSLOGP: list 100 denied tcp 198.51.100.7(1024) -> 10.2.2.2(80), 1 packet

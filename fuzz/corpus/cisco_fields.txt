@@ -1,0 +1,1 @@
+<166>Dec  1 12:34:56 fw1 %ASA-6-302013: Built outbound TCP connection 8 for outside:198.51.100.7/443 (198.51.100.7/443) to inside:10.0.0.5/50000 (203.0.113.1/50000)

@@ -200,6 +200,12 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     cisco_code = _extract_event_code(event.msg)
     if cisco_code and "event_code" not in event.kv:
         event.kv["event_code"] = cisco_code
+    if cisco_code:
+        # Pairs and pattern captures already present win over the prose.
+        from .cisco import extract_fields
+
+        for key, value in extract_fields(cisco_code, event.msg).items():
+            event.kv.setdefault(key, value)
 
     # Cisco codes embed the severity digit (%SEC-6-IPACCESSLOGRP -> 6);
     # use it when the line carried no PRI. Only a code in Cisco syntax

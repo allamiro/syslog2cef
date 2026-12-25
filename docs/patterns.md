@@ -27,15 +27,21 @@ The finished files from this guide are in
 ## Workflow: OpenSSH logins, step by step
 
 The goal: turn these two lines from `/var/log/secure` into CEF records that
-carry the source address, source port, user name and result.
+carry the source address, source port, user name, result and
+authentication method, under their own vendor, product and event class.
 
 ```text
 <38>Nov 21 10:15:02 bastion sshd[2211]: Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
 <38>Nov 21 10:15:09 bastion sshd[2214]: Accepted publickey for deploy from 198.51.100.4 port 40022 ssh2
 ```
 
-Every output in this guide was produced by running the command shown, on
-21 November 2026, from a source checkout: the files under
+syslogcef reads the address, port, user and result of sshd messages without a
+pattern (see "Linux message fields" in the README). The method, the product
+name and an event class per result are what this pattern adds; for a program
+syslogcef does not know, a pattern supplies all of it the same way.
+
+Every output in this guide was produced by running the command shown, from a
+source checkout: the files under
 [examples/patterns/](../examples/patterns/) stood in for
 `/etc/syslogcef/patterns/`, and
 [examples/patterns/secure.log](../examples/patterns/secure.log), which holds
@@ -73,8 +79,7 @@ Read it this way:
   left out when none matched, as above.
 
 Here every line has a known header (RFC3164), so the problem is not the
-header. The problem is that nothing reads the message text. That calls for a
-msg pattern.
+header. What is missing is in the message text. That calls for a msg pattern.
 
 `--stats` also works alongside normal output, `--output`, `--send` and
 `--explain`, so you can leave it on a running pipeline. It cannot be combined
@@ -96,13 +101,19 @@ pattern: -
 msg pattern: -
 mapping: auto linux
 fields:
+  act = denied
   app = sshd
   device_host = bastion
   device_host_long = 
   device_ip = 
+  duser = admin
   dvcpid = 2211
   facility = 4
   host = bastion
+  linux.act = denied
+  linux.duser = admin
+  linux.spt = 52144
+  linux.src = 203.0.113.7
   message_length = 71
   message_short = Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
   msg = Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
@@ -112,10 +123,12 @@ fields:
   rt = 1795256102000
   severity = 6
   source_hint = rfc3164
+  spt = 52144
+  src = 203.0.113.7
   timestamp = 2026-11-21T10:15:02+00:00
   ts = 2026-11-21T10:15:02+00:00
   ts_orig = Nov 21 10:15:02
-cef:     CEF:0|Linux|Syslog|auto|linux.syslog|Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2|2|msg=Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2 shost=bastion rt=1795256102000 sproc=sshd dvcpid=2211 cs1Label=rawEvent cs1=<38>Nov 21 10:15:02 bastion sshd[2211]: Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
+cef:     CEF:0|Linux|Syslog|auto|linux.syslog|Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2|2|msg=Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2 shost=bastion rt=1795256102000 sproc=sshd dvcpid=2211 act=denied src=203.0.113.7 spt=52144 duser=admin cs1Label=rawEvent cs1=<38>Nov 21 10:15:02 bastion sshd[2211]: Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
 ```
 
 Each block shows:
@@ -258,8 +271,8 @@ live in a repository.
 
 A captured field only reaches the CEF record if a mapping template refers to
 it. Without a mapping of your own, the bundled mapping syslogcef picks
-(`linux` here) knows nothing about `src` or `suser`, so they would be left
-out.
+(`linux` here) reports `src`, `spt` and `suser`, but knows nothing about
+`auth_method` or `outcome`, so they would be left out.
 
 Create `/etc/syslogcef/patterns/sshd-mapping.json`, in the same format as
 the bundled mappings (see [Mapping Files](../README.md#mapping-files) in the
@@ -324,14 +337,21 @@ pattern: -
 msg pattern: sshd_auth
 mapping: pattern sshd_auth
 fields:
+  act = denied
   app = sshd
   auth_method = password
   device_host = bastion
   device_host_long = 
   device_ip = 
+  duser = admin
   dvcpid = 2211
   facility = 4
   host = bastion
+  linux.act = denied
+  linux.duser = admin
+  linux.spt = 52144
+  linux.src = 203.0.113.7
+  linux.suser = admin
   message_length = 71
   message_short = Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
   msg = Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2

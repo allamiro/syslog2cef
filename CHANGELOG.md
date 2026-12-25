@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Linux records carry the addresses, ports, users, verdict and command
+  stated by sshd, sudo, su, PAM and iptables/nftables/ufw messages, and the
+  valid `src`, `dst`, `suser`, `act` and similar `key=value` pairs of any
+  other program or unrecognized device. They used to carry only the text,
+  so a SIEM could not search failed logins by address. A login name made
+  to look like an address or a pair does not end up in those fields. See
+  "Linux message fields" in the README.
 - FortiGate and Sophos records carry what the device logged besides the
   addresses: `proto`, `suser`, `in`, `out`, the interfaces, the NAT
   addresses, the session (`externalId`), `request`, `reason` and the

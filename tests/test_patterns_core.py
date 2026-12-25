@@ -872,26 +872,27 @@ OLD_STYLE = [
     },
 ]
 
-# Output produced by the converter before pattern captures existed.
+# Output produced by the converter before pattern captures existed, plus the
+# network and user fields the Linux mapping has reported since.
 OLD_STYLE_GOLDEN = [
     (
         "ACME 2026-08-11 07:00:00 fw01 nat[42]: allowed tcp srcip=10.0.0.1 dstip=10.0.0.2",
         "CEF:0|Linux|Syslog|auto|linux.syslog|allowed tcp srcip=10.0.0.1 dstip=10.0.0.2|3|"
         "msg=allowed tcp srcip\\=10.0.0.1 dstip\\=10.0.0.2 shost=fw01 rt=1786431600000 sproc=nat "
-        "dvcpid=42 cs1Label=rawEvent cs1=ACME 2026-08-11 07:00:00 fw01 nat[42]: allowed tcp "
+        "dvcpid=42 src=10.0.0.1 dst=10.0.0.2 cs1Label=rawEvent cs1=ACME 2026-08-11 07:00:00 fw01 nat[42]: allowed tcp "
         "srcip\\=10.0.0.1 dstip\\=10.0.0.2",
     ),
     (
         "<13>GRAB 1786431600 box1 user=alice action=login",
         "CEF:0|Linux|Syslog|auto|linux.syslog|user=alice action=login|3|msg=user\\=alice "
-        "action\\=login shost=box1 rt=1786431600000 cs1Label=rawEvent cs1=<13>GRAB 1786431600 "
+        "action\\=login shost=box1 rt=1786431600000 act=login suser=alice cs1Label=rawEvent cs1=<13>GRAB 1786431600 "
         "box1 user\\=alice action\\=login",
     ),
     (
         SSHD_LINE,
         "CEF:0|Linux|Syslog|auto|linux.syslog|Failed password for root from 10.0.0.1 port 2222 ssh2|2|"
         "msg=Failed password for root from 10.0.0.1 port 2222 ssh2 shost=web01 rt=1767323045000 "
-        "sproc=sshd dvcpid=123 cs1Label=rawEvent cs1=" + SSHD_LINE,
+        "sproc=sshd dvcpid=123 act=denied src=10.0.0.1 spt=2222 duser=root cs1Label=rawEvent cs1=" + SSHD_LINE,
     ),
     (
         "<134>Aug 11 07:00:00 fw %ASA-6-302013: Built outbound TCP connection",

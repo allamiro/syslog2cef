@@ -4,10 +4,23 @@
   "deviceVersion": "auto",
   "eventClassId": "linux.syslog",
   "name": "%(message_short)s",
+  "split_addresses": true,
   "extensions": {
     "shost": "%(host)s",
     "sproc": "%(app)s",
     "dvcpid": "%(dvcpid)s",
+    "act": "%(linux.act)s",
+    "proto": "%(linux.proto)s",
+    "src": "%(linux.src)s",
+    "spt": "%(linux.spt)s",
+    "dst": "%(linux.dst)s",
+    "dpt": "%(linux.dpt)s",
+    "suser": "%(linux.suser)s",
+    "duser": "%(linux.duser)s",
+    "deviceInboundInterface": "%(linux.deviceInboundInterface)s",
+    "deviceOutboundInterface": "%(linux.deviceOutboundInterface)s",
+    "cs2Label": "command",
+    "cs2": "%(linux.command).4000s",
     "cs1Label": "rawEvent",
     "cs1": "%(raw)s"
   }

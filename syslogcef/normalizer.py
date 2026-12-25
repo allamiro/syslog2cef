@@ -6,10 +6,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
+from .linux import FIELD_NAMES, extract_fields, fields_from_pairs
 from .parsers import ParsedEvent
 from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
 
 logger = logging.getLogger(__name__)
+
+_LINUX_NAMES = tuple(f"linux.{name}" for name in FIELD_NAMES)
 
 # IANA numbers of the protocols firewalls log, by the name CEF's proto uses.
 _PROTOCOL_NAMES = {
@@ -136,8 +139,43 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
     if proto:
-        extras["proto_name"] = _PROTOCOL_NAMES.get(proto, proto.upper())
+        extras["proto_name"] = _protocol_name(proto)
+    _derive_linux_fields(normalized)
     return normalized
+
+
+def _protocol_name(proto: str) -> str:
+    return _PROTOCOL_NAMES.get(proto, proto.upper())
+
+
+def _derive_linux_fields(event: NormalizedEvent) -> None:
+    """Provide the ``linux.*`` fields the Linux mapping reports.
+
+    They are kept apart from the message's own pairs because that mapping
+    also serves every unrecognized device: ``src=`` may hold anything there,
+    and a login name may be written to look like a pair. Only values that
+    were checked get in, so names already used by the log are cleared.
+    """
+    from .dictionary import field_aliases
+    for store in (event.sd, event.kv):
+        for name in _LINUX_NAMES:
+            if name in store:
+                del store[name]
+    if "event_code" in event.kv and _extract_event_code(event.msg):
+        return
+    found = extract_fields(event.app, event.msg)
+    for key, value in found.items():
+        event.kv.setdefault(key, value)
+    fields = found or fields_from_pairs(event.app, event.msg, event.kv)
+    if event.fields:
+        # What a pattern file captured wins over the built-in reading.
+        aliases = field_aliases()
+        for key in event.fields:
+            name = aliases.get(key.lower(), key)
+            if name in FIELD_NAMES and event.kv.get(name):
+                fields[name] = event.kv[name]
+    for name, value in fields.items():
+        event.extras[f"linux.{name}"] = _protocol_name(value) if name == "proto" else value
 
 
 def _effective_host(event: NormalizedEvent) -> str:

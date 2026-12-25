@@ -439,10 +439,12 @@ configuration.
 
 Products that need no code of their own are described by pattern files in
 [syslogcef/patterns/](syslogcef/patterns/), one per product: AWS load
-balancers and CloudFront, Barracuda WAF, Blue Coat ProxySG, Cisco
-Stealthwatch and Umbrella, CoreDNS, Keycloak, Microsoft DHCP and IIS,
-Mosquitto, QNAP, Snort and Suricata, Sophos Web Appliance, Squid, Unbound,
-VMware vCenter and Zscaler. They are used when the message fits and no
+balancers, CloudFront and Route 53, Azure Firewall, Barracuda WAF, Blue Coat
+ProxySG, Cisco Stealthwatch and Umbrella, CoreDNS, Cortex XDR, CrowdStrike
+Falcon, CyberArk Vault, Istio and Envoy, Keycloak, Kubernetes audit events,
+Microsoft DHCP and IIS, Mosquitto, PingDirectory, Proofpoint on Demand, QNAP,
+Snort and Suricata, Sophos Web Appliance, Squid, Trellix ePO, Unbound, Vectra,
+Veeam, VMware vCenter and Zscaler. They are used when the message fits and no
 other rule knows the device.
 
 Any other JSON message reports the addresses, ports, user, request and

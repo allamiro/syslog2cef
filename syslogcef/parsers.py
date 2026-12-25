@@ -108,6 +108,12 @@ RFC5424_RE = re.compile(
 )
 
 _RECORD_AFTER_HOST_RE = re.compile(r"<\d+>\d\s\S+\s(?:(?P<host>(?!(?:CEF|LEEF):)\S+)\s)?(?=(?:CEF|LEEF):\s?\d)")
+# A JSON record in place of the header fields after the host, or after the
+# program. No program is called '{"'.
+_JSON_AFTER_HOST_RE = re.compile(
+    r"<(?P<pri>\d+)>(?P<version>\d)\s(?P<timestamp>[^\s{]\S*)\s"
+    r'(?:(?P<host>[^\s{]\S*)\s(?:(?P<app>[^\s{]\S*)\s(?:(?P<procid>[^\s{]\S*)\s)?)?)?(?=\{\s?")'
+)
 _APP_WITH_PID_RE = re.compile(r"([^\s\[\]]+)\[(\d{1,10})\]:?")
 # The same record with no header, whose own fields may hold a timestamp.
 # Also PAN-OS logs exported as CSV, and NetScaler without its own header.
@@ -397,10 +403,13 @@ def parse_rfc3164(line: str, *, now: Optional[datetime]) -> ParsedEvent | None:
 
 
 def parse_rfc5424(line: str) -> ParsedEvent | None:
-    match = RFC5424_RE.match(line)
+    json_record = _JSON_AFTER_HOST_RE.match(line)
+    match = json_record or RFC5424_RE.match(line)
     if not match:
         return None
     gd = match.groupdict()
+    if json_record:
+        gd = {"msgid": "-", "rest": line[json_record.end():], **{key: value or "-" for key, value in gd.items()}}
     pri = int(gd["pri"]) if gd.get("pri") else None
     facility, severity = convert_pri(pri)
     # NILVALUE ("-") is a valid RFC 5424 timestamp meaning "unknown". A

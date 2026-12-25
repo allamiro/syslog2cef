@@ -19,6 +19,8 @@ from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_messag
 
 logger = logging.getLogger(__name__)
 
+_FORTINET_FROM_RE = re.compile(r"[\w-]{1,32}\(([0-9A-Fa-f:.]{2,45})\)")
+
 _LINUX_NAMES = tuple(f"linux.{name}" for name in FIELD_NAMES)
 
 # A device that boots without a battery-backed clock counts from 1970 until
@@ -303,6 +305,20 @@ def _derive_device_host(event: NormalizedEvent) -> None:
     event.extras["device_ip"] = host if "." in host and ":" not in host and is_ip(host) else ""
 
 
+def _name_fortinet_ends(kv: Dict[str, str]) -> None:
+    """Give the ends of VPN and administrator events the names of traffic logs."""
+    if "srcip" in kv:
+        return
+    for name, other in (("srcip", "remip"), ("srcport", "remport"), ("dstip", "locip"), ("dstport", "locport")):
+        if kv.get(other):
+            kv.setdefault(name, kv[other])
+    for name in ("ui", "userfrom"):
+        # 'ui="ssh(192.0.2.12)"': how and from where an administrator came.
+        address = _FORTINET_FROM_RE.fullmatch(kv.get(name, ""))
+        if address and is_ip(address.group(1)):
+            kv.setdefault("srcip", address.group(1))
+
+
 def _derive_common_fields(event: NormalizedEvent) -> None:
     # Canonicalize field names via the shared dictionary (srcip -> src,
     # dstport -> dpt, user -> suser, ...). This runs for every event —
@@ -330,6 +346,14 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
             # an explicit deviceexternalid= beats DEVICEEXTERNALID=
             # regardless of which appeared first in the message.
             event.kv[canonical] = event.kv.get(lower, event.kv[key])
+
+    # Sophos threat events write "sourceip" where the others write "src_ip".
+    for name, other in (("src_ip", "sourceip"), ("dst_ip", "destinationip")):
+        if "log_id" in event.kv and other in event.kv:
+            event.kv.setdefault(name, event.kv[other])
+
+    if ("logid" in event.kv or "log_id" in event.kv) and opens_with_pair(event):
+        _name_fortinet_ends(event.kv)
 
     for alias, canonical in field_aliases().items():
         if canonical not in event.kv and alias in event.kv:

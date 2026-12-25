@@ -225,6 +225,9 @@ class CustomPattern:
                 return None
             groups = translate({k: v for k, v in match.groupdict().items() if v is not None}, self.values)
         if self.format is not None:
+            if self.format.kind == "json" and self.regex is not None and text.lstrip()[:1] != "{":
+                # What the regex matched stands in front of the record.
+                text = text[match.end():]
             found = self.format.read(text)
             if not found:
                 return None
@@ -447,6 +450,12 @@ def loaded_patterns() -> List[CustomPattern]:
     return list(_loaded)
 
 
+def _reads_json(pattern: CustomPattern) -> bool:
+    if pattern.regex is None:
+        return pattern.format is not None and pattern.format.kind == "json"
+    return pattern.regex.pattern.startswith(r"^\{")
+
+
 @lru_cache(maxsize=None)
 def _bundled(for_json: bool) -> Tuple[Tuple[str, CustomPattern, Mapping[str, Any]], ...]:
     """The pattern files that ship with syslogcef: those for JSON, or the others."""
@@ -456,7 +465,7 @@ def _bundled(for_json: bool) -> Tuple[Tuple[str, CustomPattern, Mapping[str, Any
         found += [
             (max(pattern.contains, key=len, default=""), pattern, mappings[pattern.name])
             for pattern in patterns
-            if (pattern.format is not None and pattern.format.kind == "json") == for_json
+            if _reads_json(pattern) == for_json
         ]
     return tuple(found)
 

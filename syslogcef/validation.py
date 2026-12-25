@@ -173,9 +173,13 @@ def cef_time(value: str) -> Optional[datetime]:
         return _cef_datetime(value)
     if len(value) > 19:
         return None
-    seconds = int(value) / {10: 1, 16: 10**6, 19: 10**9}.get(len(value), 1000)
+    # Whole numbers: a float would round 23:59:59.999999999 up to the next day.
+    per_second = {10: 1, 16: 10**6, 19: 10**9}.get(len(value), 1000)
+    seconds, rest = divmod(int(value), per_second)
     try:
-        return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=seconds)
+        return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            seconds=seconds, microseconds=rest * 10**6 // per_second
+        )
     except OverflowError:
         return None
 

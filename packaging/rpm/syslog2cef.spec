@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.7.0
+Version:        0.8.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,13 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.8.0-1
+- Recognize Palo Alto, Juniper SRX, pfSense, Check Point, SonicWall,
+  WatchGuard, Meraki, Cisco ISE, NetScaler, MikroTik, Symantec and Windows
+- Pattern files read JSON, CSV and key=value messages without a regex
+- Linux, FortiGate and Sophos messages report addresses, users and verdicts
+- Read headers whose host, program or time was lost
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.7.0-1
 - Security: a long unbroken token no longer takes quadratic time to scan
 - Cisco ASA, FTD and IOS messages report addresses, ports and verdict

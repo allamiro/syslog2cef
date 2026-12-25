@@ -11,7 +11,7 @@ from typing import Any, Mapping, Optional, Tuple
 from .parsers import ParsedEvent, ParserError, autodetect_and_parse
 from .normalizer import NormalizedEvent, _extract_event_code, normalize
 from .utils import sanitize_message
-from .mappings import CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
+from .mappings import BUNDLED, CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
 from .cef import HEADER_KEYS, CEFEvent, build_cef
 
 logger = logging.getLogger(__name__)
@@ -442,6 +442,8 @@ class StreamConverter:
 
 
 def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
+    if event.vendor is not None:
+        return BUNDLED[event.vendor]
     msg_upper = event.msg.upper()
     app_upper = (event.app or "").upper()
     # Only a %FAC-SEV-MNEMONIC code in the message identifies Cisco; a plain

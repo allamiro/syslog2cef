@@ -108,6 +108,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
 
+from .mappings import BUNDLED
 from .parsers import PARSERS, ParsedEvent
 from .shorthands import expand as _expand_shorthands
 from .utils import convert_pri, latest_past_occurrence, parse_iso8601
@@ -137,7 +138,7 @@ _LINE_ONLY_KEYS = ("timestamp_format", "priority")
 _EXAMPLE_KEYS = frozenset({"line", "expect", "matches"})
 
 logger = logging.getLogger(__name__)
-_BUNDLED_MAPPINGS = ("cisco_asa", "cisco_ios", "f5", "fortinet", "linux", "sophos", "vmware")
+_BUNDLED_MAPPINGS = tuple(BUNDLED)
 
 
 class PatternFileError(ValueError):

@@ -25,7 +25,7 @@ from .api import StreamConverter, _guess_mapping, _load_mapping
 from .cef import MappingResolver
 from .dictionary import cef_keys, consumer_keys, field_aliases
 from .explain import UNMATCHED_HINTS, mapping_label, truncate
-from .mappings import load_mapping
+from .mappings import BUNDLED, load_mapping
 from .parsers import PARSERS, ParserError
 from .validation import validate_extensions
 
@@ -42,7 +42,7 @@ INVALID_PARAMS = -32602
 UNSUPPORTED_VERSION = -32022
 
 MAX_LINES = 1000
-BUNDLED_MAPPINGS = ("cisco_asa", "cisco_ios", "f5", "fortinet", "linux", "sophos", "vmware")
+BUNDLED_MAPPINGS = tuple(BUNDLED)
 
 _META_VERSION = "io.modelcontextprotocol/protocolVersion"
 _META_SERVER = "io.modelcontextprotocol/serverInfo"

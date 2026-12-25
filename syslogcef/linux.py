@@ -16,8 +16,7 @@ from __future__ import annotations
 import re
 from typing import Dict, Mapping, Optional
 
-from .utils import is_ip
-from .validation import CEF_KEYS, value_problem
+from .validation import valid_fields
 
 _NAME = r".{0,1000}"
 _ADDR = r"(?P<src>[0-9A-Fa-f:.]{2,64}(?:%[\w.-]{1,32})?)"
@@ -83,21 +82,6 @@ FIELD_NAMES = (
 _PAIR_KEYS = ("src", "spt", "dst", "dpt", "proto", "act", "suser", "duser")
 
 
-def _valid(fields: Mapping[str, Optional[str]]) -> Dict[str, str]:
-    """Keep the values that fit their CEF key; src and dst may be IPv6."""
-    kept: Dict[str, str] = {}
-    for key, value in fields.items():
-        if not value:
-            continue
-        if key in ("src", "dst"):
-            if not is_ip(value):
-                continue
-        elif key in CEF_KEYS and value_problem(key, value) is not None:
-            continue
-        kept[key] = value
-    return kept
-
-
 def _from_program(program: str, msg: str) -> Dict[str, Optional[str]]:
     if program.startswith("sshd"):
         for pattern in _SSHD:
@@ -157,11 +141,11 @@ def _from_netfilter(msg: str) -> Dict[str, Optional[str]]:
 def extract_fields(app: Optional[str], msg: str) -> Dict[str, str]:
     """Return the CEF fields stated in *msg*, logged by the program *app*."""
     if msg.startswith("pam_"):
-        return _valid(_from_pam(msg))
+        return valid_fields(_from_pam(msg))
     if app in _AUTH_PROGRAMS:
-        return _valid(_from_program(app, msg))
+        return valid_fields(_from_program(app, msg))
     if "SRC=" in msg:
-        return _valid(_from_netfilter(msg))
+        return valid_fields(_from_netfilter(msg))
     return {}
 
 
@@ -173,7 +157,7 @@ def fields_from_pairs(app: Optional[str], msg: str, kv: Mapping[str, str]) -> Di
     """
     if app in _AUTH_PROGRAMS or msg.startswith("pam_"):
         return {}
-    return _valid({key: kv.get(key) for key in _PAIR_KEYS})
+    return valid_fields({key: kv.get(key) for key in _PAIR_KEYS})
 
 
 __all__ = ["FIELD_NAMES", "extract_fields", "fields_from_pairs"]

@@ -4,8 +4,10 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, FrozenSet, Optional
 
+from .firewalls import EXTRA_NAMES, read as read_firewall
+from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
 from .linux import FIELD_NAMES, extract_fields, fields_from_pairs
 from .parsers import ParsedEvent
 from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
@@ -31,6 +33,8 @@ _PROTOCOL_NAMES = {
 class NormalizedEvent(ParsedEvent):
     kv: Dict[str, str] = None
     extras: Dict[str, Any] = None
+    # Bundled mapping of a device recognized by the structure of its message.
+    vendor: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.kv is None:
@@ -143,16 +147,48 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     )
 
     _derive_common_fields(normalized)
+    _derive_firewall_fields(normalized)
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
-    if proto:
-        extras["proto_name"] = _protocol_name(proto)
-    _derive_linux_fields(normalized)
+    # Set even when empty, so that "proto_name=" in the message never shows.
+    extras["proto_name"] = _protocol_name(proto) if proto else ""
+    if normalized.vendor is None:
+        _derive_linux_fields(normalized)
     return normalized
 
 
 def _protocol_name(proto: str) -> str:
     return _PROTOCOL_NAMES.get(proto, proto.upper())
+
+
+def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
+    """CEF names of the fields a pattern file captured; these always win."""
+    from .dictionary import cef_keys_by_lower, field_aliases
+
+    if not event.fields:
+        return frozenset()
+    aliases, canonical = field_aliases(), cef_keys_by_lower()
+    names = set(event.fields)
+    # A capture may be spelled SRC, externalid or srcip; resolve each the
+    # way _derive_common_fields does.
+    for lower in {name.lower() for name in event.fields}:
+        names |= {lower, canonical.get(lower, lower), aliases.get(lower, lower)}
+    return frozenset(names)
+
+
+def _derive_firewall_fields(event: NormalizedEvent) -> None:
+    found = read_firewall(event.app, event.msgid, event.sd, event.msg)
+    if found is None:
+        return
+    event.vendor, fields = found
+    captured = _captured_names(event)
+    # Text such as a logged URL may hold "src=192.0.2.1". This message was
+    # read by its own syntax, so what looked like a pair in it is not one.
+    for name in _FIREWALL_NAMES + EXTRA_NAMES:
+        if name not in captured:
+            event.kv.pop(name, None)
+            if name in fields:
+                event.kv[name] = fields[name]
 
 
 def _derive_linux_fields(event: NormalizedEvent) -> None:
@@ -163,7 +199,6 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
     and a login name may be written to look like a pair. Only values that
     were checked get in, so names already used by the log are cleared.
     """
-    from .dictionary import field_aliases
     for store in (event.sd, event.kv):
         for name in _LINUX_NAMES:
             if name in store:
@@ -174,13 +209,10 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
     for key, value in found.items():
         event.kv.setdefault(key, value)
     fields = found or fields_from_pairs(event.app, event.msg, event.kv)
-    if event.fields:
-        # What a pattern file captured wins over the built-in reading.
-        aliases = field_aliases()
-        for key in event.fields:
-            name = aliases.get(key.lower(), key)
-            if name in FIELD_NAMES and event.kv.get(name):
-                fields[name] = event.kv[name]
+    # What a pattern file captured wins over the built-in reading.
+    for name in _captured_names(event):
+        if name in FIELD_NAMES and event.kv.get(name):
+            fields[name] = event.kv[name]
     for name, value in fields.items():
         event.extras[f"linux.{name}"] = _protocol_name(value) if name == "proto" else value
 

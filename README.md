@@ -30,8 +30,9 @@ platforms that consume CEF.
   Cisco console/buffer lines, ISO-timestamp syslog, and key=value streams
   (Fortinet, Sophos). Unknown layouts are learned adaptively.
 - Deterministic vendor/product mappings bundled for Cisco ASA, Cisco IOS,
-  F5 BIG-IP, Fortinet FortiGate, Sophos XG Firewall, VMware ESXi, and
-  generic Linux, with automatic mapping selection based on message content.
+  Palo Alto PAN-OS, Fortinet FortiGate, Check Point, Juniper SRX, Sophos XG
+  Firewall, pfSense/OPNsense, F5 BIG-IP, VMware ESXi, and generic Linux,
+  with automatic mapping selection based on message content.
 - Addresses, ports, protocol, action, interfaces, NAT addresses and access
   list taken from the text of Cisco ASA, FTD and IOS traffic messages
   (see "Cisco message fields"), and addresses, users, commands and verdicts
@@ -191,9 +192,9 @@ normalized = normalize_event(parsed) # adds key/value pairs, event codes, derive
 cef = to_cef(normalized, mapping="my_mapping.json")
 ```
 
-Bundled mappings are importable from `syslogcef.mappings` (`CISCO_ASA`,
-`CISCO_IOS`, `F5`, `FORTINET`, `LINUX`, `SOPHOS`, `VMWARE`, or
-`load_mapping(name)`).
+Bundled mappings are importable from `syslogcef.mappings` (`CHECKPOINT`,
+`CISCO_ASA`, `CISCO_IOS`, `F5`, `FORTINET`, `JUNIPER_SRX`, `LINUX`,
+`PALO_ALTO`, `PFSENSE`, `SOPHOS`, `VMWARE`, or `load_mapping(name)`).
 
 ## Mapping Files
 
@@ -249,7 +250,8 @@ normalized event's fields:
 - Every mapping inherits the default extensions `msg`, `shost` (the
   syslog host), `rt` and `cs1Label`/`cs1` (the raw line). Override one to
   change it, or set it to `""` to omit it.
-- In the bundled Cisco ASA, Cisco IOS and F5 BIG-IP mappings the syslog
+- In the bundled Cisco ASA, Cisco IOS, F5 BIG-IP, Palo Alto, Juniper SRX,
+  pfSense and Check Point mappings the syslog
   host is the reporting appliance, so they emit it as `dvchost` (via the
   pair above) instead of `shost`. A host longer than 100 characters is
   emitted as `shost` instead. FortiGate and Sophos set `dvchost` from the
@@ -319,6 +321,32 @@ cs2Label=accessList cs2=out_in
   `destinationTranslatedAddress` only when they differ from the real ones.
 - `key=value` pairs in the message and fields captured by a pattern file
   win over the extracted ones.
+
+## Firewall message fields
+
+These devices are recognized by the structure of the message, whatever
+syslog header they use:
+
+| Device | Format | Event class ID |
+| ------ | ------ | -------------- |
+| Palo Alto PAN-OS | Default CSV. Fields from `TRAFFIC` and `THREAT` logs; other log types are identified only | `panos.TRAFFIC.end` |
+| Juniper SRX | Structured syslog (`set security log format sd-syslog`) from `RT_FLOW`, `RT_IDP`, `RT_UTM` and other `RT_` programs | `srx.RT_FLOW_SESSION_CREATE` |
+| pfSense, OPNsense | `filterlog` | `filterlog.block` |
+| Check Point | Log Exporter, `syslog` format | `checkpoint.Drop` |
+
+- All report the addresses, ports, protocol and `act`; where the device
+  logs them, also the user, application, interfaces, byte counts, session
+  (`externalId`), URL (`request`) or file (`fname`), and category (`cat`).
+- `cs2` is the rule, `cs3` and `cs4` the source and destination zones,
+  `cs5` the threat or attack name.
+- `act` is the device's own word when it logs one (`allow`, `Drop`), and
+  `permitted` or `denied` when only the kind of message says so.
+- NAT addresses appear only when they differ from the real ones. IPv6
+  addresses go to `c6a2` and `c6a3`.
+- pfSense and OPNsense write the same `filterlog` format, so both are
+  reported as `pfSense`. `cs2` holds the tracking ID on pfSense and the
+  rule label on OPNsense.
+- `msg` is cut to its 1023-character limit. The whole line is in `cs1`.
 
 ## Linux message fields
 

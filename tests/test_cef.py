@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from syslogcef.api import convert_line, normalize_event, parse_syslog, to_cef
-from syslogcef.mappings import CISCO_ASA, load_mapping
+from syslogcef.mappings import BUNDLED, CISCO_ASA, load_mapping
 
 
 ASA_LINE = "<166>Jan  1 12:34:56 fw1 asa[1]: %ASA-6-302013: Built inbound TCP connection src=10.0.0.1 dst=10.0.0.2"
@@ -200,7 +200,7 @@ def test_asa_line_without_kv_keeps_raw_event_value():
     assert "cs1=<166>Jan  1 12:34:56 fw1 %ASA-6-302013: Built inbound TCP connection" in ext
 
 
-@pytest.mark.parametrize("name", ["cisco_asa", "cisco_ios", "f5", "fortinet", "linux", "sophos", "vmware"])
+@pytest.mark.parametrize("name", sorted(BUNDLED))
 def test_bundled_mappings_carry_the_raw_line_in_cs1(name):
     assert load_mapping(name)["extensions"]["cs1"] == "%(raw)s"
 

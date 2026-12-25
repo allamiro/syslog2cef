@@ -239,6 +239,13 @@ def test_pattern_captures_win(tmp_path):
     assert event.kv["dst"] == "198.51.100.7"
 
 
+@pytest.mark.parametrize("text", ["proto_name=UDP", "proto_name=" + "x" * 40])
+def test_message_cannot_name_the_protocol(text):
+    line = f'<134>1 2026-01-15T10:20:30Z cp1 CheckPoint 1 - [action:"Log In"; proto:"4294967295"; user:"bob {text} "]'
+    assert "proto" not in convert(line)[1]
+    assert " proto=" not in convert_line(line, strict=True)
+
+
 @pytest.mark.parametrize("name, field", [("SRC", "src"), ("srcip", "src"), ("SRC_IP", "src"), ("externalid", "externalId")])
 def test_pattern_captures_win_in_any_spelling(tmp_path, name, field):
     file = tmp_path / "p.json"

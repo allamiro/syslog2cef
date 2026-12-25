@@ -150,8 +150,8 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     _derive_firewall_fields(normalized)
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
-    if proto:
-        extras["proto_name"] = _protocol_name(proto)
+    # Set even when empty, so that "proto_name=" in the message never shows.
+    extras["proto_name"] = _protocol_name(proto) if proto else ""
     if normalized.vendor is None:
         _derive_linux_fields(normalized)
     return normalized

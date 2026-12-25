@@ -14,6 +14,7 @@
     "6": "2",
     "7": "1"
   },
+  "split_addresses": true,
   "extensions": {
     "dvchost": "%(device_host)s",
     "shost": "%(device_host_long)s",

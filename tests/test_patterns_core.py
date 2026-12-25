@@ -691,6 +691,7 @@ def test_shorthand_reserved_capture_name_is_rejected(tmp_path: Path):
         ({"name": "x", "regex": r"(?P<dvcpid>\d+)"}, "reserved for derived fields"),
         ({"name": "x", "regex": r"(?P<device_host>\S+)"}, "reserved for derived fields"),
         ({"name": "x", "match": "msg", "regex": r"(?P<device_host_long>\S+)"}, "reserved for derived fields"),
+        ({"name": "x", "match": "msg", "regex": r"(?P<proto_name>\S+)"}, "reserved for derived fields"),
         ({"name": "x", "match": "msg", "regex": r"(?P<raw_kv>.*)"}, "reserved for derived fields"),
         ({"name": "x", "match": "msg", "regex": r"(?P<message_short>.*)"}, "reserved for derived fields"),
         ({"name": "x", "match": "msg", "regex": r"(?P<timestamp>.*)"}, "reserved for derived fields"),

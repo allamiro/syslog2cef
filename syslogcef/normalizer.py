@@ -7,9 +7,16 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from .parsers import ParsedEvent
-from .utils import ensure_tzaware, parse_key_value_pairs, sanitize_message, severity_from_word
+from .utils import ensure_tzaware, is_ip, parse_key_value_pairs, sanitize_message, severity_from_word
 
 logger = logging.getLogger(__name__)
+
+# IANA numbers of the protocols firewalls log, by the name CEF's proto uses.
+_PROTOCOL_NAMES = {
+    "1": "ICMP", "2": "IGMP", "6": "TCP", "17": "UDP", "41": "IPV6",
+    "47": "GRE", "50": "ESP", "51": "AH", "58": "IPV6-ICMP", "89": "OSPF",
+    "103": "PIM", "112": "VRRP", "132": "SCTP",
+}
 
 
 @dataclass
@@ -127,6 +134,9 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
 
     _derive_common_fields(normalized)
     _derive_device_host(normalized)
+    proto = normalized.kv.get("proto")
+    if proto:
+        extras["proto_name"] = _PROTOCOL_NAMES.get(proto, proto.upper())
     return normalized
 
 
@@ -161,6 +171,8 @@ def _derive_device_host(event: NormalizedEvent) -> None:
     fits = len(host) <= max_len
     event.extras["device_host"] = host if fits else ""
     event.extras["device_host_long"] = "" if fits else host
+    # dvc takes an IPv4 address only, never a hostname.
+    event.extras["device_ip"] = host if "." in host and ":" not in host and is_ip(host) else ""
 
 
 def _derive_common_fields(event: NormalizedEvent) -> None:

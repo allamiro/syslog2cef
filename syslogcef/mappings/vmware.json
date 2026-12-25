@@ -4,8 +4,9 @@
   "deviceVersion": "auto",
   "eventClassId": "vmware.%(event_code)s",
   "name": "%(message_short)s",
+  "split_addresses": true,
   "extensions": {
-    "dvc": "%(host)s",
+    "dvc": "%(device_ip)s",
     "cs1Label": "rawEvent",
     "cs1": "%(raw)s"
   }

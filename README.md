@@ -235,6 +235,15 @@ normalized event's fields:
   `"dvchost": "%(device_host)s"` plus `"shost": "%(device_host_long)s"`
   to report the sending device as `dvchost` while a valid long FQDN
   stays in `shost` (no truncation, no `--strict` failure).
+- `device_ip` is the host when it is an IPv4 address and empty otherwise,
+  for `dvc`. `proto_name` is the protocol by name (`TCP`) also when the
+  device logs its number (`6`).
+- `"split_addresses": true` moves an IPv6 address found in `src`, `dst`,
+  `sourceTranslatedAddress` or `destinationTranslatedAddress` to `c6a2`,
+  `c6a3`, `c6a4` or `c6a1`, with a label, because the CEF dictionary types
+  the former as IPv4. It also drops a translated port that has no
+  translated address. Any other invalid value is left for `--validate`
+  and `--strict` to report.
 - Every mapping inherits the default extensions `msg`, `shost` (the
   syslog host), `rt` and `cs1Label`/`cs1` (the raw line). Override one to
   change it, or set it to `""` to omit it.

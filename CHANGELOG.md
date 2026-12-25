@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- FortiGate and Sophos records carry what the device logged besides the
+  addresses: `proto`, `suser`, `in`, `out`, the interfaces, the NAT
+  addresses, the session (`externalId`), `request`, `reason` and the
+  policy or rule number (`cs2`). FortiGate also reports `duser`, `dhost`
+  and the attack name (`cs3`), Sophos `act` and `app`.
+- Mapping files accept `"split_addresses": true`: an IPv6 address in
+  `src`, `dst` or a translated address moves to the matching `c6a` key,
+  since the dictionary types those keys as IPv4. All bundled mappings with
+  addresses use it.
+- Template fields `proto_name` (`6` becomes `TCP`) and `device_ip` (the
+  host when it is an IPv4 address). Both are reserved names in pattern
+  files.
+
+### Fixed
+
+- `--strict` no longer stops at ordinary lines from ESXi hosts, or at IPv6
+  traffic from FortiGate and Sophos. ESXi records put the hostname in
+  `dvc`, which takes an IPv4 address only; it is now set only when the
+  host is one. The hostname is in `shost`, as before. IPv6 addresses are
+  reported in `c6a2` (source) and `c6a3` (destination) instead of `src`
+  and `dst`.
+
 ## [0.7.0] - 2026-12-25
 
 ### Upgrade notes
@@ -50,10 +74,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Converting a line with a very long unbroken token (an encoded blob, for
-  example) takes time proportional to its length; it used to grow with the
-  square of the length, so a single such line could occupy the converter
-  for many seconds.
 - Cisco lines are recognized with every header IOS, NX-OS and ASA put in
   front of the `%CODE`: a message counter, an origin-id and a sequence
   number (`<189>123: rtr1: 000045: *Mar  1 18:46:11.123: %SYS-5-...`), the

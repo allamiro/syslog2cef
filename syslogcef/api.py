@@ -257,6 +257,8 @@ def _load_mapping(mapping: Mapping[str, Any] | Path | str | None) -> Mapping[str
     for key in ("extensions", "severity_map"):
         if key in data and not isinstance(data[key], Mapping):
             raise ValueError(f"{where}: '{key}' must be an object")
+    if not isinstance(data.get("split_addresses", False), bool):
+        raise ValueError(f"{where}: 'split_addresses' must be true or false")
     for key in HEADER_KEYS:
         if key in data:
             if not isinstance(data[key], str):

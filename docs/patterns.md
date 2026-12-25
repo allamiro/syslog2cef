@@ -99,6 +99,7 @@ fields:
   app = sshd
   device_host = bastion
   device_host_long = 
+  device_ip = 
   dvcpid = 2211
   facility = 4
   host = bastion
@@ -327,6 +328,7 @@ fields:
   auth_method = password
   device_host = bastion
   device_host_long = 
+  device_ip = 
   dvcpid = 2211
   facility = 4
   host = bastion
@@ -544,13 +546,13 @@ capture them:
 
 `facility`, `severity`, `timestamp`, `ts_orig`, `source_hint`, `raw`,
 `raw_kv`, `rt`, `message_length`, `message_short`, `dvcpid`, `device_host`,
-`device_host_long`
+`device_host_long`, `device_ip`, `proto_name`
 
 They are all available to mapping templates. `facility` and `severity` come
 from the `pri` value (`severity` can also come from the message when there
 is no PRI), `timestamp`, `ts_orig` and `rt` from `ts`, `dvcpid`
-from `pid`, `message_short` and `message_length` from `msg`, `device_host`
-and `device_host_long` from `host`.
+from `pid`, `message_short` and `message_length` from `msg`, `device_host`,
+`device_host_long` and `device_ip` from `host`, and `proto_name` from `proto`.
 
 ### How captured fields reach the CEF record
 

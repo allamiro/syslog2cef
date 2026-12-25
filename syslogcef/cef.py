@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import Any, Dict, Mapping
 
 from .normalizer import NormalizedEvent
-from .utils import cef_escape, cef_escape_header
+from .utils import cef_escape, cef_escape_header, is_ip
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +75,46 @@ def _label_pairs() -> Dict[str, str]:
         for key in keys
         if key.endswith(_LABEL_SUFFIX) and key[: -len(_LABEL_SUFFIX)] in keys
     }
+
+
+# The dictionary types the first key of each entry as IPv4; an IPv6 address
+# goes to the second, whose label says what it is.
+_IPV6_KEYS = {
+    "src": ("c6a2", "Source IPv6 Address"),
+    "dst": ("c6a3", "Destination IPv6 Address"),
+    "sourceTranslatedAddress": ("c6a4", "Source Translated IPv6 Address"),
+    "destinationTranslatedAddress": ("c6a1", "Destination Translated IPv6 Address"),
+}
+_TRANSLATED_PORTS = {
+    "sourceTranslatedPort": "sourceTranslatedAddress",
+    "destinationTranslatedPort": "destinationTranslatedAddress",
+}
+
+
+def split_addresses(raw: Mapping[str, str]) -> Dict[str, str]:
+    """Apply a mapping's ``"split_addresses": true`` to its extensions.
+
+    A device logs IPv4 and IPv6 addresses in the same field, but the CEF
+    dictionary has a key for each. Move an IPv6 address to its ``c6a`` key
+    unless the mapping fills that key itself. Any other value stays where
+    it is, so ``--validate`` and ``--strict`` still report a bad address.
+    A translated port without a translated address (devices log port 0 when
+    there was no NAT) is left out.
+    """
+    out: Dict[str, str] = {}
+    for key, value in raw.items():
+        if key in _TRANSLATED_PORTS:
+            address = _TRANSLATED_PORTS[key]
+            if address not in raw and _IPV6_KEYS[address][0] not in raw:
+                continue
+        if ":" in value and key in _IPV6_KEYS:
+            key6, label = _IPV6_KEYS[key]
+            if key6 not in raw and is_ip(value):
+                out[f"{key6}Label"] = label
+                out[key6] = value
+                continue
+        out[key] = value
+    return out
 
 
 @dataclass
@@ -164,6 +204,8 @@ class MappingResolver:
         for key in [k for k in raw if k in labels]:
             if labels[key] not in raw:
                 del raw[key]
+        if self.mapping.get("split_addresses"):
+            return split_addresses(raw)
         return raw
 
     def resolve_extensions(self, fields: Mapping[str, Any]) -> Dict[str, str]:

@@ -615,6 +615,10 @@ Give every instance its own `INPUT_FILE` and `OUTPUT_FILE` — two
 instances sharing them would process the same events twice and append
 to the same file concurrently.
 
+[docs/capacity.md](docs/capacity.md) says how many lines per second to expect,
+what happens when more arrive or a destination is down, and which limits
+apply.
+
 See [packaging/rpm/](packaging/rpm/) for the spec file and build
 instructions, including GPG signing of the RPM.
 

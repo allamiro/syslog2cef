@@ -785,10 +785,11 @@ def _main(argv: Optional[list[str]] = None) -> int:
         from .net import create_sender
 
         try:
-            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header)
+            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header, keep_trying=bool(args.tail or args.listen))
         except (ValueError, RuntimeError) as exc:
             parser.error(str(exc))
 
+    from .net import SendError
     from .validation import CEFValidationError
 
     try:
@@ -809,6 +810,9 @@ def _main(argv: Optional[list[str]] = None) -> int:
                 print(cef, flush=stream_flush)
     except CEFValidationError as exc:
         print(f"syslogcef: strict validation failed: {exc}", file=sys.stderr)
+        return 1
+    except SendError as exc:
+        print(f"syslogcef: {exc}", file=sys.stderr)
         return 1
     finally:
         if sender:

@@ -193,6 +193,14 @@ Combinable with
 to archive locally while forwarding, and with
 .B \-\-listen
 for a complete receive\-convert\-forward daemon.
+.IP
+If the destination is down,
+.B \-\-tail
+and
+.B \-\-listen
+wait for it and read no input meanwhile; any other run ends with an error
+after four attempts. A record too large for a UDP datagram is sent with its
+long values cut.
 .TP
 .B \-\-syslog\-header
 Put a syslog header in front of each record sent with

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import re
 import socket
 import threading
@@ -373,3 +374,155 @@ def test_udp_sender_adds_the_syslog_header():
         finally:
             sender.close()
     assert received == f"<134>{_utc(1767697673000)} fw1 CEF:0|V|P|1|id|name|3|rt=1767697673000 dvchost=fw1"
+
+
+# --- trouble with the network or the system must not stop the program ---------
+
+RECORD = "CEF:0|V|P|1|id|na\\|me|3|msg={} rt=1767697673000 cs1Label=rawEvent cs1={} src=192.0.2.1"
+
+
+def test_shorten_record_keeps_every_key_and_whole_characters():
+    from syslogcef.net import shorten_record
+
+    record = RECORD.format("a b=".replace("=", "\\=") * 100, "é" * 500)
+    short = shorten_record(record, 63)
+    assert short.startswith("CEF:0|V|P|1|id|na\\|me|3|msg=a b\\=")
+    assert short.endswith(" rt=1767697673000 cs1Label=rawEvent cs1=" + "é" * 31 + " src=192.0.2.1")
+    assert shorten_record(record, 10**6) == record
+    # Never half of an escape, which would swallow the space after it.
+    for limit in range(1, 12):
+        value = shorten_record(RECORD.format("\\\\" * 9, "x"), limit).split("msg=")[1].split(" rt=")[0]
+        assert len(value) % 2 == 0
+
+
+class _SmallDatagrams:
+    """A UDP socket of a system that sends at most ``limit`` bytes."""
+
+    def __init__(self, limit):
+        self.limit, self.sent = limit, []
+
+    def sendto(self, payload, address):
+        if len(payload) > self.limit:
+            raise OSError(errno.EMSGSIZE, "Message too long")
+        self.sent.append(payload.decode())
+
+    def close(self):
+        pass
+
+
+def test_record_too_large_for_a_datagram_is_cut(caplog):
+    from syslogcef.net import SyslogSender
+
+    sender = SyslogSender("udp", "192.0.2.9", 514)
+    sender.close()
+    sender._sock = _SmallDatagrams(9000)
+    sender.send(RECORD.format("m" * 50000, "r" * 50000))
+    sender.send(RECORD.format("small", "small"))
+    first, second = sender._sock.sent
+    assert first == RECORD.format("m" * 4000, "r" * 4000)
+    assert second == RECORD.format("small", "small")
+    assert "too large" in caplog.text
+
+    sender._sock = _SmallDatagrams(100)  # not even the shortest form fits
+    sender.send(RECORD.format("m" * 500, "r" * 500))
+    sender.send("CEF:0|V|P|1|id|n|3|msg=x")
+    assert sender._sock.sent == ["CEF:0|V|P|1|id|n|3|msg=x"]
+
+
+def test_sender_without_destination_raises_one_clear_error(monkeypatch):
+    from syslogcef.net import SendError, SyslogSender, create_sender
+
+    monkeypatch.setattr(SyslogSender, "RETRY_DELAYS", (0.0, 0.0))
+    with pytest.raises(SendError, match="could not deliver"):
+        create_sender(f"tcp://127.0.0.1:{_free_port()}").send("CEF:0|V|P|1|id|n|3|")
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _receive(server, count, into):
+    conn, _addr = server.accept()
+    conn.settimeout(10)
+    data = b""
+    while data.count(b"\n") < count:
+        data += conn.recv(65536)
+    into.extend(data.decode().splitlines())
+    conn.close()
+
+
+def test_sender_waits_for_a_destination_that_is_down(monkeypatch, caplog):
+    from syslogcef.net import SyslogSender, create_sender
+
+    monkeypatch.setattr(SyslogSender, "RETRY_DELAYS", (0.0, 0.0))
+    monkeypatch.setattr(SyslogSender, "WAIT_DELAY", 0.02)
+    port = _free_port()
+    sender = create_sender(f"tcp://127.0.0.1:{port}", keep_trying=True)
+    sending = threading.Thread(target=sender.send, args=("one",), daemon=True)
+    sending.start()
+    sending.join(0.3)
+    assert sending.is_alive()  # still trying, long after the last retry
+
+    received: list = []
+    with socket.create_server(("127.0.0.1", port)) as server:
+        _receive(server, 1, received)
+    sending.join(10)
+    sender.close()
+    assert received == ["one"]
+    assert "waiting for the destination" in caplog.text and "works again" in caplog.text
+    assert len(caplog.records) == 4  # not one for every attempt
+
+
+def test_no_record_is_lost_when_the_destination_restarts():
+    from syslogcef.net import create_sender
+
+    received: list = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        sender = create_sender(f"tcp://127.0.0.1:{server.getsockname()[1]}")
+        for record in ("one", "two"):  # the server closes after each
+            reading = threading.Thread(target=_receive, args=(server, 1, received), daemon=True)
+            reading.start()
+            sender.send(record)
+            reading.join(10)
+        sender.close()
+    assert received == ["one", "two"]
+
+
+def test_receiver_survives_running_out_of_descriptors(monkeypatch, caplog):
+    from syslogcef import net
+
+    accept, failures = socket.socket.accept, [errno.EMFILE, errno.ECONNABORTED]
+
+    def failing_accept(self):
+        if failures:
+            code = failures.pop(0)
+            raise OSError(code, "no")
+        return accept(self)
+
+    monkeypatch.setattr(socket.socket, "accept", failing_accept)
+    monkeypatch.setattr(net, "ACCEPT_PAUSE", 0.01)
+
+    def send(port):
+        with socket.create_connection(("127.0.0.1", port)) as client:
+            client.sendall(b"<13>hello\n")
+
+    clients = []
+
+    def ready(port):
+        clients.append(threading.Thread(target=send, args=(port,), daemon=True))
+        clients[0].start()
+
+    assert list(listen_lines("tcp", "127.0.0.1", 0, max_messages=1, ready_callback=ready)) == ["<13>hello"]
+    clients[0].join(10)
+    assert failures == [] and "Cannot accept connections for now" in caplog.text
+
+
+def test_connections_leave_descriptors_for_files(monkeypatch):
+    resource = pytest.importorskip("resource")
+    from syslogcef import net
+
+    for allowed, expected in ((256, 232), (65536, 512), (10, 1), (resource.RLIM_INFINITY, 512)):
+        monkeypatch.setattr(resource, "getrlimit", lambda _kind, allowed=allowed: (allowed, allowed))
+        assert net._max_connections() == expected

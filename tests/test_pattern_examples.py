@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-EXAMPLE_FILES = ("examples/patterns/sshd.json", "examples/patterns/acme-line.json")
+EXAMPLE_FILES = ("examples/patterns/sshd.json", "examples/patterns/acme-line.json", "examples/patterns/acme-formats.json")
 
 
 def test_shipped_example_pattern_files_pass_check_patterns():

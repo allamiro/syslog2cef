@@ -1,0 +1,61 @@
+{
+  "patterns": [
+    {
+      "name": "acme_waf",
+      "description": "JSON. Names are keys or paths; the first one present is used.",
+      "match": "msg",
+      "app": "acmewaf",
+      "format": "json",
+      "fields": {
+        "src": ["client.ip", "clientIp"],
+        "spt": "client.port",
+        "dst": "origin",
+        "act": "verdict",
+        "request": "uri",
+        "event_code": "rule.id",
+        "event_name": "rule.title"
+      },
+      "values": {"act": {"Deny": "denied", "Pass": "permitted"}},
+      "vendor": "Acme",
+      "product": "WAF",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 waf1 acmewaf: {\"client\":{\"ip\":\"192.0.2.7\",\"port\":5123},\"origin\":\"10.0.0.8\",\"verdict\":\"Deny\",\"uri\":\"/login\",\"rule\":{\"id\":942100,\"title\":\"SQL injection\"}}",
+          "expect": {"src": "192.0.2.7", "spt": 5123, "act": "denied", "event_code": 942100}
+        }
+      ]
+    },
+    {
+      "name": "acme_vpn",
+      "description": "Pairs with their own separators.",
+      "match": "msg",
+      "app": "acmevpn",
+      "format": {"type": "kv", "pair_separator": "; ", "value_separator": ": "},
+      "fields": {"src": "Peer", "duser": "User", "act": "State"},
+      "vendor": "Acme",
+      "product": "VPN",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 vpn1 acmevpn: User: bob smith; Peer: 192.0.2.4; State: up",
+          "expect": {"src": "192.0.2.4", "duser": "bob smith", "act": "up"}
+        }
+      ]
+    },
+    {
+      "name": "acme_door",
+      "description": "CSV without a syslog header. \"columns\" names each column, \"\" skips one.",
+      "match": "line",
+      "regex": "^%{TIMESTAMP_ISO8601};door",
+      "format": {"type": "csv", "delimiter": ";", "columns": ["ts", "host", "", "suser", "act", "src"]},
+      "timestamp_format": "iso8601",
+      "vendor": "Acme",
+      "product": "Door",
+      "examples": [
+        {
+          "line": "2026-12-24T10:11:12Z;door7;17;bob;open;192.0.2.9",
+          "expect": {"host": "door7", "suser": "bob", "act": "open", "src": "192.0.2.9"}
+        }
+      ]
+    }
+  ]
+}

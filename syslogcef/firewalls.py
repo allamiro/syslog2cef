@@ -14,6 +14,7 @@ import csv
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from .fields import load_fields
 from .validation import valid_fields
 
 Fields = Dict[str, Optional[str]]
@@ -23,13 +24,29 @@ FIELD_NAMES = (
     "src", "spt", "dst", "dpt", "proto", "act", "suser", "duser", "in", "out", "cat", "reason", "request",
     "fname", "dvc", "externalId", "deviceDirection", "deviceInboundInterface", "deviceOutboundInterface",
     "sourceTranslatedAddress", "sourceTranslatedPort", "destinationTranslatedAddress", "destinationTranslatedPort",
+    "smac", "dmac", "shost", "dhost", "requestMethod", "deviceExternalId",
+    "dvchost", "sproc", "dproc", "outcome",
 )
 # Further values, for the header and the custom strings of the mappings. The
 # logged application is "app_name" since "app" is the syslog program name.
-EXTRA_NAMES = ("app_name", "event_code", "event_name", "rule", "source_zone", "destination_zone", "threat")
+EXTRA_NAMES = ("app_name", "event_code", "event_name", "rule", "source_zone", "destination_zone", "threat", "command")
 
 # Placeholders for "no value", per vendor syntax below.
 _NOTHING = frozenset({"", "N/A", "None", "UNKNOWN", "unknown-user", "unset", "-"})
+
+_DEVICES = load_fields("devices")
+
+
+def pick(pairs: Mapping[str, Any], names: Mapping[str, Any]) -> Fields:
+    """Fill each field from the first of its names that has a value."""
+    fields: Fields = {}
+    for field, sources in names.items():
+        for source in sources if isinstance(sources, list) else (sources,):
+            value = pairs.get(source)
+            if value is not None and value not in _NOTHING:
+                fields[field] = str(value)
+                break
+    return fields
 
 
 def _drop_untranslated(fields: Fields) -> None:
@@ -46,31 +63,23 @@ def _drop_untranslated(fields: Fields) -> None:
 
 # -- Palo Alto PAN-OS: CSV, positions from "Syslog Field Descriptions" --------
 
-_PAN_RE = re.compile(r"[^,]{0,32},\d{4}/\d\d/\d\d \d\d:\d\d:\d\d,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
-# Position (counted from 0) -> field, for TRAFFIC and THREAT.
-_PAN_COMMON = {
-    7: "src", 8: "dst", 9: "sourceTranslatedAddress", 10: "destinationTranslatedAddress", 11: "rule",
-    12: "suser", 13: "duser", 14: "app_name", 16: "source_zone", 17: "destination_zone",
-    18: "deviceInboundInterface", 19: "deviceOutboundInterface", 22: "externalId", 24: "spt", 25: "dpt",
-    26: "sourceTranslatedPort", 27: "destinationTranslatedPort", 29: "proto", 30: "act",
-}
-_PAN_TRAFFIC = {**_PAN_COMMON, 32: "out", 33: "in", 37: "cat", 46: "reason"}
-_PAN_THREAT = {**_PAN_COMMON, 32: "threat", 33: "cat"}
+_PAN_RE = re.compile(r"[^,]{0,32},\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?,[^,]{0,32},(?P<type>[A-Z][A-Z0-9-]{2,31}),(?P<subtype>[^,]{0,64}),")
+_PAN_LAYOUTS: Mapping[str, Mapping[str, int]] = _DEVICES["palo_alto"]
 
 
 def _read_pan(msg: str, match: "re.Match[str]") -> Fields:
     kind, subtype = match.group("type"), match.group("subtype")
     fields: Fields = {"event_code": f"{kind}.{subtype}" if subtype else kind, "event_name": f"{kind} {subtype}".rstrip()}
-    layout = {"TRAFFIC": _PAN_TRAFFIC, "THREAT": _PAN_THREAT}.get(kind)
+    layout = _PAN_LAYOUTS.get(kind)
     if layout is None:
         return fields
     try:
         values = next(csv.reader([msg]))
     except (csv.Error, StopIteration):
         return fields
-    for position, name in layout.items():
-        if position < len(values):
-            fields[name] = values[position]
+    for name, column in layout.items():
+        if column <= len(values):
+            fields[name] = values[column - 1]
     if kind == "THREAT" and len(values) > 31:
         fields["request" if subtype == "url" else "fname"] = values[31]
     _drop_untranslated(fields)
@@ -79,32 +88,74 @@ def _read_pan(msg: str, match: "re.Match[str]") -> Fields:
 
 # -- Juniper SRX: RFC 5424 structured data --------------------------------------
 
-_SRX_KEYS = {
-    "source-address": "src", "source-port": "spt", "destination-address": "dst", "destination-port": "dpt",
-    "nat-source-address": "sourceTranslatedAddress", "nat-source-port": "sourceTranslatedPort",
-    "nat-destination-address": "destinationTranslatedAddress", "nat-destination-port": "destinationTranslatedPort",
-    "protocol-id": "proto", "protocol-name": "proto", "action": "act", "username": "suser", "application": "app_name",
-    "bytes-from-client": "out", "bytes-from-server": "in", "session-id-32": "externalId", "session-id": "externalId",
-    "packet-incoming-interface": "deviceInboundInterface", "source-interface-name": "deviceInboundInterface",
-    "destination-interface-name": "deviceOutboundInterface", "policy-name": "rule",
-    "source-zone-name": "source_zone", "source-zone": "source_zone",
-    "destination-zone-name": "destination_zone", "destination-zone": "destination_zone",
-    "attack-name": "threat", "url": "request", "category": "cat", "reason": "reason",
-}
-_SRX_ACTIONS = (("_SESSION_CREATE", "permitted"), ("_SESSION_DENY", "denied"), ("_PERMITTED", "permitted"), ("_BLOCKED", "denied"))
+_SRX_KEYS: Mapping[str, Any] = _DEVICES["juniper_srx"]["fields"]
+_SRX_ACTIONS: List[List[str]] = _DEVICES["juniper_srx"]["actions"]
+
+
+_SRX_BARE_RE = re.compile(r'[\[ ]([a-z][a-z0-9-]{1,63})="([^"]*)"')
 
 
 def _read_srx(msgid: str, sd: Mapping[str, Any]) -> Fields:
-    fields: Fields = {"event_code": msgid, "event_name": msgid}
-    for key, value in sd.items():
-        # Flattened as "junos@2636.1.1.1.2.40.source-address".
-        name = _SRX_KEYS.get(key.rpartition(".")[2]) if key.startswith("junos@") else None
-        if name and not fields.get(name) and value not in _NOTHING:
-            fields[name] = str(value)
+    # Flattened as "junos@2636.1.1.1.2.40.source-address".
+    fields = pick({key.rpartition(".")[2]: value for key, value in sd.items() if key.startswith("junos@")}, _SRX_KEYS)
+    fields.update(event_code=msgid, event_name=msgid)
     if "act" not in fields:
         fields["act"] = next((act for part, act in _SRX_ACTIONS if part in msgid), None)
     _drop_untranslated(fields)
     return fields
+
+
+# The same events in the older text format: "session created
+# 192.0.2.1/1024->198.51.100.1/80 ...". What follows the translated pair
+# differs between releases, except that the protocol is the first number
+# after the NAT rule names.
+_SRX_ENDPOINTS = r"(?P<{0}>[0-9A-Fa-f:.]{{2,45}})/(?P<{1}>\d{{1,5}})->(?P<{2}>[0-9A-Fa-f:.]{{2,45}})/(?P<{3}>\d{{1,5}})"
+_SRX_FLOW_RE = re.compile(
+    r"(?:RT_FLOW:? )?(?:RT_FLOW_SESSION_\w{1,32}: )?session (?P<event>created|closed|denied)(?: (?P<reason>[^:]{1,64}):)? "
+    + _SRX_ENDPOINTS.format("src", "spt", "dst", "dpt")
+    + r"(?: 0x[0-9a-f]{1,8})? (?P<app_name>\S{1,64})(?P<rest>.*)$",
+    re.DOTALL,
+)
+_SRX_NAT_RE = re.compile(
+    r" " + _SRX_ENDPOINTS.format("sourceTranslatedAddress", "sourceTranslatedPort", "destinationTranslatedAddress", "destinationTranslatedPort")
+    + r"(?: 0x[0-9a-f]{1,8})?(?: [^\s\d]\S{0,63}){0,6}? (?P<proto>\d{1,3}) (?P<rule>\S{1,128}) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64})(?:\s|$)"
+)
+_SRX_DENIED_RE = re.compile(r" (?P<proto>\d{1,3})\(\d{1,3}\) (?P<rule>\S{1,128}) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64})(?:\s|$)")
+_SRX_SCREEN_RE = re.compile(
+    r"(?:RT_IDS:? )?(?:(?P<code>RT_SCREEN_\w{1,32}): )?(?P<threat>[A-Za-z][^:!]{1,64})! source: (?P<source>[0-9A-Fa-f:.]{2,51}), "
+    r"destination: (?P<destination>[0-9A-Fa-f:.]{2,51}), (?:protocol-id: (?P<proto>\d{1,3}), )?"
+    r"zone name: (?P<source_zone>[^,]{1,64}), interface name: (?P<deviceInboundInterface>[^,]{1,64}), action: (?P<act>[\w-]{1,32})"
+)
+
+
+def _read_srx_text(msg: str) -> Optional[Fields]:
+    match = _SRX_FLOW_RE.match(msg)
+    if match:
+        fields: Fields = match.groupdict()
+        event, rest = fields.pop("event") or "", fields.pop("rest") or ""
+        fields["event_code"] = "RT_FLOW_SESSION_" + {"created": "CREATE", "closed": "CLOSE", "denied": "DENY"}[event]
+        fields["event_name"] = f"session {event}"
+        fields["act"] = {"created": "permitted", "denied": "denied"}.get(event)
+        detail = (_SRX_DENIED_RE if event == "denied" else _SRX_NAT_RE).match(rest)
+        if detail:
+            fields.update(detail.groupdict())
+        if fields.get("app_name") in _NOTHING:
+            del fields["app_name"]
+        _drop_untranslated(fields)
+        return fields
+    match = _SRX_SCREEN_RE.match(msg)
+    if match:
+        fields = match.groupdict()
+        fields["event_code"] = fields.pop("code") or "RT_SCREEN"
+        fields["event_name"] = fields["threat"]
+        for name, port in (("source", "spt"), ("destination", "dpt")):
+            address = fields.pop(name) or ""
+            head, colon, tail = address.rpartition(":")
+            if colon and "." in head and tail.isdigit():
+                address, fields[port] = head, tail
+            fields["src" if name == "source" else "dst"] = address
+        return fields
+    return None
 
 
 # -- pfSense and OPNsense: filterlog CSV ----------------------------------------
@@ -140,14 +191,8 @@ def _read_filterlog(msg: str, match: "re.Match[str]") -> Fields:
 # -- Check Point Log Exporter: [key:"value"; key:"value"] -----------------------
 
 _CP_PAIR_RE = re.compile(r'\s*(?P<key>[^\s:";]{1,128})::?"(?P<value>(?:\\.|[^"\\])*)"\s*;?', re.DOTALL)
-_CP_KEYS = {
-    "src": "src", "s_port": "spt", "dst": "dst", "service": "dpt", "proto": "proto", "action": "act",
-    "service_id": "app_name", "user": "suser", "src_user_name": "suser", "dst_user_name": "duser", "reason": "reason",
-    "resource": "request", "origin": "dvc", "rule_name": "rule", "attack": "threat", "product": "cat",
-    "inzone": "source_zone", "outzone": "destination_zone",
-    "xlatesrc": "sourceTranslatedAddress", "xlatesport": "sourceTranslatedPort",
-    "xlatedst": "destinationTranslatedAddress", "xlatedport": "destinationTranslatedPort",
-}
+_CP_PIPES_RE = re.compile(r"time=\d{10}\|hostname=")
+_CP_KEYS: Mapping[str, Any] = _DEVICES["checkpoint"]
 
 
 def _read_checkpoint(msg: str) -> Optional[Fields]:
@@ -160,12 +205,23 @@ def _read_checkpoint(msg: str) -> Optional[Fields]:
         # Layered rules repeat keys; the first layer is the one that counts.
         pairs.setdefault(match.group("key"), re.sub(r"\\(.)", r"\1", match.group("value"), flags=re.DOTALL).strip())
         position = match.end()
-    if not pairs:
+    return _checkpoint_fields(pairs) if pairs else None
+
+
+def _read_checkpoint_pipes(msg: str) -> Optional[Fields]:
+    """The "splunk" format of Log Exporter: ``time=...|hostname=...|product=...``."""
+    pairs: Dict[str, str] = {}
+    for part in msg.split("|"):
+        key, equals, value = part.partition("=")
+        if equals:
+            pairs.setdefault(key.strip(), value.strip())
+    if not {"product", "action", "origin"} & pairs.keys():
         return None
-    fields: Fields = {}
-    for key, name in _CP_KEYS.items():
-        if pairs.get(key) and not fields.get(name):
-            fields[name] = pairs[key]
+    return {**_checkpoint_fields(pairs), "host": pairs.get("hostname")}
+
+
+def _checkpoint_fields(pairs: Mapping[str, str]) -> Fields:
+    fields = pick(pairs, _CP_KEYS)
     if fields.get("proto") in ("0", "4294967295"):
         del fields["proto"]
     if fields.get("proto") not in ("6", "17", "132", "TCP", "UDP", "SCTP"):
@@ -191,20 +247,33 @@ def read(app: Optional[str], msgid: Optional[str], sd: Mapping[str, Any], msg: s
         vendor, fields = "pfsense", _read_filterlog(msg, match) if match else None
     elif app == "CheckPoint" and msg.startswith("["):
         vendor, fields = "checkpoint", _read_checkpoint(msg)
+    elif sd and any("@2620." in key if app == "CheckPoint" else key.startswith("Fields@1.3.6.1.4.1.2620.") for key in sd):
+        vendor, fields = "checkpoint", _checkpoint_fields({key.rpartition(".")[2]: str(value) for key, value in sd.items()})
+    elif msg.startswith("time=") and _CP_PIPES_RE.match(msg):
+        vendor, fields = "checkpoint", _read_checkpoint_pipes(msg)
     elif msgid and app and app.startswith("RT_") and any(key.startswith("junos@") for key in sd):
         vendor, fields = "juniper_srx", _read_srx(msgid, sd)
+    elif msgid and app and app.startswith("RT_") and msg.startswith('[source-address="'):
+        # Some releases leave the ID of the structured data out.
+        found = dict(_SRX_BARE_RE.findall(msg))
+        vendor, fields = "juniper_srx", _read_srx(msgid, {f"junos@.{key}": value for key, value in found.items()})
+    elif (app or "").startswith(("RT_FLOW", "RT_IDS")) or msg.startswith(("RT_FLOW", "RT_IDS")):
+        vendor, fields = "juniper_srx", _read_srx_text(msg)
     else:
         match = _PAN_RE.match(msg)
         vendor, fields = "palo_alto", _read_pan(msg, match) if match else None
-    if fields is None:
-        return None
+    return None if fields is None else (vendor, tidy(fields))
+
+
+def tidy(fields: Fields) -> Dict[str, str]:
+    """Drop what does not fit its CEF key, and ports that are not ports."""
     if (fields.get("proto") or "").lower() in ("1", "58", "icmp", "ipv6-icmp", "icmp6"):
         # What stands in the port fields is an ICMP type, code or identifier.
         for name in ("spt", "dpt", "sourceTranslatedPort", "destinationTranslatedPort"):
             fields.pop(name, None)
     if fields.get("externalId") == "0":
         del fields["externalId"]
-    return vendor, valid_fields(fields)
+    return valid_fields(fields)
 
 
-__all__: List[str] = ["EXTRA_NAMES", "FIELD_NAMES", "read"]
+__all__: List[str] = ["EXTRA_NAMES", "FIELD_NAMES", "pick", "read", "tidy"]

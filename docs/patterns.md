@@ -16,6 +16,8 @@ OpenSSH as the worked example, and ends with a reference.
 
 - [Workflow: OpenSSH logins, step by step](#workflow-openssh-logins-step-by-step)
 - [Line patterns and msg patterns](#line-patterns-and-msg-patterns)
+- [JSON, CSV and key=value messages](#json-csv-and-keyvalue-messages): no regex
+  needed
 - [Reference](#reference): pattern keys, shorthands, reserved names, examples,
   mappings, error messages
 - [Keeping regexes fast (ReDoS)](#keeping-regexes-fast-redos)
@@ -142,6 +144,9 @@ Each block shows:
 | `mapping` | Where the CEF mapping came from: `--mapping` (you forced one), `pattern <name>` (a pattern's `mapping` key), or `auto <name>` (a bundled mapping picked from the message content). |
 | `fields` | Every field a mapping template can use, sorted by name. `raw` is left out because it is already shown. Values over 200 characters are cut and end in `...`. |
 | `cef` | The CEF record that normal output would have written. |
+
+`(bundled)` after a pattern name marks one of the files that ship with
+syslogcef, in `syslogcef/patterns/`. Your own patterns are tried first.
 
 Blocks are separated by a blank line. `--explain` writes to stdout, so it
 cannot be combined with `--output`, `--send`, or `--multiprocess`.
@@ -508,6 +513,73 @@ Points to notice:
   reads `key=value` pairs from the message text, as it does for every event.
 - Without a `msg` group, the message is the whole line.
 
+## JSON, CSV and key=value messages
+
+A message that is already structured needs no regex. Say what it is with
+`format`, and which name in the log fills which field with `fields`:
+
+```json
+{
+  "name": "acme_waf",
+  "match": "msg",
+  "app": "acmewaf",
+  "format": "json",
+  "fields": {
+    "src": ["client.ip", "clientIp"],
+    "act": "verdict",
+    "event_code": "rule.id",
+    "event_name": "rule.title"
+  },
+  "values": {"act": {"Deny": "denied", "Pass": "permitted"}},
+  "vendor": "Acme",
+  "product": "WAF"
+}
+```
+
+With this entry the message `{"client":{"ip":"192.0.2.7"},"verdict":"Deny",
+"rule":{"id":942100,"title":"SQL injection"}}` becomes
+
+```text
+CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
+```
+
+| `format` | What `fields` holds | Options, in the object form |
+|---|---|---|
+| `"json"` | a key, or a path: `client.ip`, `peers.0.ip` | |
+| `"kv"` | a key of the `key=value` pairs | `pair_separator` (default: white space), `value_separator` (default `=`) |
+| `"csv"` | a column number, counted from 1, or a name from `columns` | `delimiter` (default `,`), `columns` |
+
+- The object form carries the options:
+  `"format": {"type": "kv", "pair_separator": "; ", "value_separator": ": "}`.
+- A list of names means "the first one that has a value".
+- Without `fields`, every top-level JSON key or pair becomes a field under its
+  own name, and so does every CSV column named in `columns`.
+- `values` replaces what a device writes, ignoring case. Values it does not
+  list stay as they are. It works with a regex too.
+- `vendor` and `product` fill the CEF header, so you need no mapping file.
+  The event class ID is the field `event_code`, or the pattern name without
+  one; the event name is `event_name`, or the start of the message. The
+  bundled mapping `generic` writes every common field that you fill. With a
+  `mapping` as well, that mapping is used and only the two names are
+  replaced.
+- `contains` is a text, or a list of texts, that the message must hold. It is
+  tested before anything else, which keeps a file with many patterns fast.
+- `regex` is optional here. When present it must match too, and its groups
+  win over `fields`. Use it to tell a format apart from others: a pattern
+  with neither `app`, `contains` nor `regex` reads every JSON message.
+- Placeholders such as `-` and `N/A` are left out, and so is a value that
+  does not fit its CEF key, such as a name in `src`. A pair that occurs twice
+  with different values is left out as well: whoever writes the text inside
+  a message could have added the second one.
+- In a line pattern, `fields` and `columns` may fill `ts`, `host`, `app`,
+  `pid`, `msgid` and `msg`. A `<PRI>` in front is read for you.
+
+[examples/patterns/acme-formats.json](../examples/patterns/acme-formats.json)
+has one of each. The pattern files that ship with syslogcef, in
+[syslogcef/patterns/](../syslogcef/patterns/), are written the same way: copy
+the one closest to your device and change it. Your pattern is tried before
+them, also when it keeps the name.
+
 ## Reference
 
 ### Pattern file layout
@@ -531,13 +603,18 @@ given on the command line. Put specific patterns before general ones.
 
 | Key | Type | Kind | Required | Meaning |
 |---|---|---|---|---|
-| `name` | string | both | yes | Unique name, used in `--explain`, `--stats`, `--check-patterns` output and as a `--mode` value. Must not be a built-in parser name (`rfc3164`, `rfc5424`, `rsyslog_json`, `rsyslog_file`, `journald_json`, `journald_short`, `journald_iso`, `cisco_seq`, `iso_syslog`, `kv`) or a name already loaded. |
-| `regex` | string | both | yes | Python regular expression. May contain [shorthands](#shorthands). Named groups become fields. |
-| `match` | `"line"` or `"msg"` | both | no, default `"line"` | Whether the regex is applied to the whole raw line or to the parsed message. |
+| `name` | string | both | yes | Unique name, used in `--explain`, `--stats`, `--check-patterns` output and as a `--mode` value. Must not be a built-in parser name (`rfc3164`, `rfc5424`, `rsyslog_json`, `rsyslog_file`, `journald_json`, `journald_short`, `journald_iso`, `cisco_seq`, `iso_syslog`, `kv`, `meraki`, `netscaler`, `record`) or a name already loaded. |
+| `regex` | string | both | unless `format` is given | Python regular expression. May contain [shorthands](#shorthands). Named groups become fields. |
+| `match` | `"line"` or `"msg"` | both | no, default `"line"` | Whether the pattern is applied to the whole raw line or to the parsed message. |
+| `format` | string or object | both | no | `"json"`, `"kv"` or `"csv"`, for a structured message. See [above](#json-csv-and-keyvalue-messages). |
+| `fields` | object | both | no; for `csv`, `fields` or `columns` | Field name to the name, path or column number in the log, or a list of them. Needs `format`. |
+| `values` | object | both | no | Field name to an object of value to replacement, such as `{"act": {"Deny": "denied"}}`. |
+| `contains` | string or list of strings | both | no | Texts that must all occur, tested first. |
+| `vendor`, `product` | string | both | no | CEF device vendor and product. |
 | `timestamp_format` | string | line only | only with a `ts` group | How to read the `ts` group: a strptime format such as `"%Y-%m-%d %H:%M:%S"`, `"iso8601"`, or `"epoch"` (seconds since 1970). Required when the regex has a `ts` group, and not allowed without one. Formats without a year get the same year inference as the built-in parsers. A timestamp that fails to parse never drops the line. |
 | `priority` | `"before"` or `"after"` | line only | no, default `"after"` | `"before"`: tried ahead of the built-in parsers, so it overrides them. `"after"`: tried after the built-in parsers, ahead of the adaptive fallback. |
 | `app` | string or list of strings | msg only | no | Only apply the pattern when the event's program name (the `app` field) equals one of these values, ignoring case. Without it, the pattern is tried on every event. |
-| `mapping` | string | both | no | CEF mapping for events this pattern matches. Either a bundled mapping name (`checkpoint`, `cisco_asa`, `cisco_ios`, `f5`, `fortinet`, `juniper_srx`, `linux`, `palo_alto`, `pfsense`, `sophos`, `vmware`) or a path to a mapping JSON file. A relative path is resolved against the pattern file's directory. Loaded and checked when the pattern file loads. |
+| `mapping` | string | both | no | CEF mapping for events this pattern matches. Either a bundled mapping name (`checkpoint`, `cisco_asa`, `cisco_ios`, `cisco_ise`, `f5`, `fortinet`, `generic`, `juniper_srx`, `linux`, `meraki`, `mikrotik`, `netscaler`, `palo_alto`, `pfsense`, `sonicwall`, `sophos`, `symantec_ep`, `vmware`, `watchguard`, `windows`) or a path to a mapping JSON file. A relative path is resolved against the pattern file's directory. Loaded and checked when the pattern file loads. |
 | `examples` | list of objects | both | no | Sample lines checked by `--check-patterns`. See [Examples](#examples). |
 | `description` | string | both | no | Free text for people reading the file, such as where the lines come from. syslogcef does not use it. |
 
@@ -784,11 +861,15 @@ The message text contains one of these phrases:
 | `cannot read pattern file` | The path is wrong or not readable by the service user. |
 | `invalid JSON in pattern file` | A JSON syntax error; the message gives the line and column. A common cause is a single backslash: in the file, write `\\d`, not `\d`. |
 | `expected an object with a non-empty 'patterns' list` | The top level must be `{"patterns": [ ... ]}` with at least one pattern. |
-| `missing 'name'`, `missing 'regex'` | Every pattern needs both. |
+| `missing 'name'` | Every pattern needs one. |
 | `shadows a built-in parser name` | Pick a name that is not `rfc3164`, `kv`, or another built-in parser name. |
 | `duplicate name` | Two patterns, in the same or different files, have the same name. |
 | `invalid regex` | Python could not compile the regex (after shorthand expansion); the message says why. |
 | `unknown shorthand %{NAME}; known: ...` | The shorthand name is misspelled or not in the [table](#shorthands). Names are upper case. |
+| `missing 'regex' (or 'format')` | Give the pattern a `regex`, or a `format` for a JSON, CSV or key=value message. |
+| `'format' must be one of json, kv, csv, ...` | Use one of these names, or an object with such a `type`. |
+| `'fields' needs a 'format' key ...` | Add `format`, or use named groups in the `regex`. |
+| `'fields' entry ...: ... is neither a column number from 1 nor one of 'columns'` | Count CSV columns from 1. |
 | `a 'ts' group requires 'timestamp_format'` | Add `timestamp_format`: a strptime format, `iso8601`, or `epoch`. |
 | `'timestamp_format' given but the regex has no 'ts' group` | Remove `timestamp_format`, or add the `ts` group. |
 | `'timestamp_format' must be a strptime format, 'iso8601', or 'epoch'` | The format has an unsupported `%` code. |

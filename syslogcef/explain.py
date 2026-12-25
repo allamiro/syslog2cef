@@ -48,6 +48,10 @@ def mapping_label(event: Any, explicit_mapping: Optional[Mapping[str, Any]] = No
         found = mapping_for(event)
         if found is not None:
             return f"pattern {found[0]}"
+    if getattr(event, "bundled_pattern", None):
+        return f"pattern {event.bundled_pattern} (bundled)"
+    if getattr(event, "record_mapping", None) is not None:
+        return "auto, from the CEF or LEEF record in the message"
     from .api import _guess_mapping
 
     guessed = _guess_mapping(event)
@@ -56,12 +60,14 @@ def mapping_label(event: Any, explicit_mapping: Optional[Mapping[str, Any]] = No
 
 def format_explain(index: int, event: Any, cef: str, label: str) -> str:
     """Render the ``--explain`` block for one converted line (no trailing newline)."""
+    bundled = getattr(event, "bundled_pattern", None)
+    msg_pattern = getattr(event, "msg_pattern", None) or (f"{bundled} (bundled)" if bundled else "-")
     lines = [
         f"--- line {index}",
         f"raw:     {event.raw}",
         f"parser:  {event.source_hint}",
         f"pattern: {getattr(event, 'pattern', None) or '-'}",
-        f"msg pattern: {getattr(event, 'msg_pattern', None) or '-'}",
+        f"msg pattern: {msg_pattern}",
         f"mapping: {label}",
         "fields:",
     ]
@@ -88,10 +94,11 @@ class Stats:
         self.total += 1
         hint = event.source_hint or "unknown"
         self.by_parser[hint] = self.by_parser.get(hint, 0) + 1
-        msg_pattern = getattr(event, "msg_pattern", None)
+        bundled = getattr(event, "bundled_pattern", None)
+        msg_pattern = getattr(event, "msg_pattern", None) or (f"{bundled} (bundled)" if bundled else None)
         if msg_pattern:
             self.by_msg_pattern[msg_pattern] = self.by_msg_pattern.get(msg_pattern, 0) + 1
-        if hint in UNMATCHED_HINTS:
+        if hint in UNMATCHED_HINTS and not bundled:
             self.unmatched += 1
             if len(self.samples) < MAX_SAMPLES:
                 self.samples.append(truncate(event.raw))

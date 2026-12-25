@@ -1,0 +1,31 @@
+{
+  "deviceVendor": "Symantec",
+  "deviceProduct": "Endpoint Protection",
+  "deviceVersion": "auto",
+  "eventClassId": "%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(device_host)s",
+    "shost": "%(shost)s",
+    "act": "%(act)s",
+    "proto": "%(proto_name)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "smac": "%(smac)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "dmac": "%(dmac)s",
+    "suser": "%(suser)s",
+    "deviceDirection": "%(deviceDirection)s",
+    "cs2Label": "rule",
+    "cs2": "%(rule)s",
+    "dhost": "%(dhost)s",
+    "fname": "%(fname)s",
+    "cs3Label": "threat",
+    "cs3": "%(threat)s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

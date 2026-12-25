@@ -33,10 +33,21 @@ Two ways to teach syslogcef a format it does not know (issue #67):
    ``name`` (required)
        Unique name; may not shadow a built-in parser. Line pattern names
        are also accepted by ``--mode``.
-   ``regex`` (required)
+   ``regex`` (required unless ``format`` is given)
        The regular expression. ``%{NAME}`` and ``%{NAME:field}`` tokens
        expand to the shorthands in :mod:`syslogcef.shorthands` (e.g.
        ``%{IP:src}``); an unknown NAME is a load error.
+   ``format`` / ``fields``
+       Read the text as ``json``, ``csv`` or ``kv`` instead of by regex;
+       ``fields`` says which name, path or column fills which field. See
+       :mod:`syslogcef.formats`. A ``regex`` next to it must match too.
+   ``values``
+       Replacements per field, e.g. ``{"act": {"Deny": "denied"}}``.
+   ``contains``
+       Text that must occur in the message; a cheap test made first.
+   ``vendor`` / ``product``
+       The CEF device vendor and product, for an entry without its own
+       mapping file. The bundled mapping ``generic`` is used then.
    ``match``
        ``"line"`` (default) applies the regex to the whole raw line with
        ``re.match``: it is a full parser. ``"msg"`` applies it with
@@ -105,13 +116,17 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, Callable, Collection, Dict, Iterator, List, Mapping, Optional, Set, Tuple, Union
 
+from .formats import FormatError, MessageFormat, check_values, translate, without_priority
 from .mappings import BUNDLED
 from .parsers import PARSERS, ParsedEvent
+from .patterns import bundled_files
 from .shorthands import expand as _expand_shorthands
 from .utils import convert_pri, latest_past_occurrence, parse_iso8601
+from .validation import valid_fields
 
 # Groups that fill the ParsedEvent envelope of a line pattern.
 _EVENT_GROUPS = {"pri", "host", "app", "pid", "msgid", "msg"}
@@ -131,7 +146,7 @@ _MATCH_KINDS = ("line", "msg")
 _ENTRY_KEYS = frozenset(
     {
         "name", "regex", "match", "timestamp_format", "priority", "app", "mapping",
-        "examples", "description",
+        "examples", "description", "format", "fields", "values", "contains", "vendor", "product",
     }
 )
 _LINE_ONLY_KEYS = ("timestamp_format", "priority")
@@ -145,10 +160,35 @@ class PatternFileError(ValueError):
     """A pattern file failed validation; the message names the pattern."""
 
 
+def _is_anchored(regex: str) -> bool:
+    """Whether *regex* starts with ``^`` and has no alternative to it."""
+    if not regex.startswith("^") or "(?m" in regex or "(?x" in regex:
+        return False
+    depth, in_class, i = 0, False, 1
+    while i < len(regex):
+        char = regex[i]
+        if char == "\\":
+            i += 1
+        elif in_class:
+            in_class = char != "]"
+        elif char == "[":
+            in_class = True
+            # "[]" and "[^]" open a class that holds a bracket.
+            i += 1 if regex.startswith("]", i + 1) else 2 if regex.startswith("^]", i + 1) else 0
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "|" and depth == 0:
+            return False
+        i += 1
+    return True
+
+
 @dataclass
 class CustomPattern:
     name: str
-    regex: "re.Pattern[str]"
+    regex: "Optional[re.Pattern[str]]"
     timestamp_format: Optional[str]
     priority: str
     match: str = "line"
@@ -164,16 +204,52 @@ class CustomPattern:
     # Load-time problems that did not fail loading, e.g. "unknown key
     # 'exmaples'"; --check-patterns reports each one as a failure.
     warnings: List[str] = field(default_factory=list)
+    format: Optional[MessageFormat] = None
+    values: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    contains: Tuple[str, ...] = ()
+    # The regex can only match at the start; searching would try everywhere.
+    anchored: bool = False
+
+    def __post_init__(self) -> None:
+        self.anchored = self.regex is not None and _is_anchored(self.regex.pattern)
+
+    def _read(self, text: str, search: bool) -> Optional[Dict[str, str]]:
+        """What the regex captures and the format finds in *text*."""
+        for part in self.contains:
+            if part not in text:
+                return None
+        groups: Dict[str, str] = {}
+        if self.regex is not None:
+            match = self.regex.search(text) if search and not self.anchored else self.regex.match(text)
+            if match is None:
+                return None
+            groups = {k: v for k, v in match.groupdict().items() if v is not None}
+        if self.format is not None:
+            found = self.format.read(text)
+            if not found:
+                return None
+            if self.format.fields is None and not self.format.columns:
+                # These names come from the log, so they set no header field.
+                found = {k: v for k, v in found.items() if k not in _RESERVED_GROUPS | _ENVELOPE_GROUPS}
+            found = translate(found, self.values)
+            envelope = {k: v for k, v in found.items() if k in _ENVELOPE_GROUPS}
+            groups = {**valid_fields({k: v for k, v in found.items() if k not in envelope}), **envelope, **groups}
+        return translate(groups, self.values) if self.values else groups
 
     def parse(self, line: str, *, now: Optional[datetime] = None) -> Optional[ParsedEvent]:
         if self.match != "line":
             return None
-        match = self.regex.match(line)
-        if match is None:
+        if self.format is None:
+            groups = self._read(line, search=False)
+        else:
+            text = without_priority(line)
+            groups = self._read(text, search=False)
+            if groups is not None and text is not line:
+                groups.setdefault("pri", line[1:line.index(">")])
+        if groups is None:
             return None
-        groups = {k: v for k, v in match.groupdict().items() if v is not None}
 
-        pri = int(groups["pri"]) if groups.get("pri", "").isdigit() else None
+        pri = int(groups["pri"]) if groups.get("pri", "").isdigit() and len(groups["pri"]) < 4 else None
         facility, severity = convert_pri(pri)
 
         ts = None
@@ -212,10 +288,11 @@ class CustomPattern:
         msg = event.msg
         if not isinstance(msg, str):
             return None
-        found = self.regex.search(msg)
-        if found is None:
-            return None
-        return {k: v for k, v in found.groupdict().items() if v is not None}
+        found = self._read(msg, search=True)
+        if found is None and not event.app and event.raw[:1] != "<" and event.raw != msg:
+            # No syslog header: what was taken for one is part of the message.
+            found = self._read(event.raw, search=True)
+        return found
 
 
 # Directives datetime.strptime accepts on every platform. Validated at
@@ -370,6 +447,37 @@ def loaded_patterns() -> List[CustomPattern]:
     return list(_loaded)
 
 
+@lru_cache(maxsize=None)
+def _bundled(for_json: bool) -> Tuple[Tuple[str, CustomPattern, Mapping[str, Any]], ...]:
+    """The pattern files that ship with syslogcef: those for JSON, or the others."""
+    found = []
+    for name, data in bundled_files():
+        patterns, mappings = parse_entries(data, Path("syslogcef/patterns") / name)
+        found += [
+            (max(pattern.contains, key=len, default=""), pattern, mappings[pattern.name])
+            for pattern in patterns
+            if (pattern.format is not None and pattern.format.kind == "json") == for_json
+        ]
+    return tuple(found)
+
+
+def read_bundled(app: Optional[str], msg: str, raw: str) -> Optional[Tuple[str, Mapping[str, Any], Dict[str, str]]]:
+    """``(pattern name, mapping, fields)`` when a bundled pattern reads the message.
+
+    A line that arrived without a syslog header is the record itself, so
+    *raw* is tried as well.
+    """
+    for text in (msg, raw) if raw[:1] != "<" and raw != msg else (msg,):
+        for marker, pattern, mapping in _bundled(text.startswith("{")):
+            # Nearly every message ends here, for every pattern.
+            if marker not in text or (pattern.apps and str(app or "").lower() not in pattern.apps):
+                continue
+            fields = pattern._read(text, search=True)
+            if fields:
+                return pattern.name, mapping, valid_fields(fields)
+    return None
+
+
 def mapping_for(event: Any) -> Optional[Tuple[str, Mapping[str, Any]]]:
     """Return ``(pattern_name, mapping)`` for the event's pattern mapping.
 
@@ -474,6 +582,44 @@ def _validate_examples(raw: Any, where: str, warnings: List[str]) -> List[dict]:
     return examples
 
 
+def _parse_format(entry: Mapping[str, Any], where: str) -> Tuple[Optional[MessageFormat], Dict[str, Dict[str, str]], Tuple[str, ...]]:
+    if "fields" in entry and "format" not in entry:
+        raise PatternFileError(f"{where}: 'fields' needs a 'format' key (json, kv or csv)")
+    try:
+        fmt = MessageFormat(entry["format"], entry.get("fields")) if "format" in entry else None
+        values = check_values(entry["values"]) if "values" in entry else {}
+    except FormatError as exc:
+        raise PatternFileError(f"{where}: {exc}") from exc
+    contains = entry.get("contains", [])
+    contains = [contains] if isinstance(contains, str) else contains
+    if not isinstance(contains, list) or any(not isinstance(part, str) or not part for part in contains):
+        raise PatternFileError(f"{where}: 'contains' must be a non-empty string or a list of them")
+    return fmt, values, tuple(contains)
+
+
+def _parse_device(entry: Mapping[str, Any], where: str) -> Dict[str, str]:
+    headers = {}
+    for key, header in (("vendor", "deviceVendor"), ("product", "deviceProduct")):
+        if key in entry:
+            if not isinstance(entry[key], str) or not entry[key].strip():
+                raise PatternFileError(f"{where}: '{key}' must be a non-empty string")
+            # A header is a template; the name stands for itself.
+            headers[header] = entry[key].strip().replace("%", "%%")
+    return headers
+
+
+def _device_mapping(base: Optional[Mapping[str, Any]], headers: Mapping[str, str], name: str, groups: Set[str]) -> Mapping[str, Any]:
+    """The mapping of an entry that names its device instead of a file."""
+    if base is not None:
+        return {**base, **headers}
+    generic = dict(BUNDLED["generic"])
+    if "event_code" not in groups:
+        generic["eventClassId"] = name.replace("%", "%%")
+    if "event_name" not in groups:
+        generic["name"] = "%(message_short)s"
+    return {**generic, **headers}
+
+
 def _parse_apps(raw: Any, where: str) -> Tuple[str, ...]:
     items = [raw] if isinstance(raw, str) else raw
     if (
@@ -487,22 +633,13 @@ def _parse_apps(raw: Any, where: str) -> Tuple[str, ...]:
     return tuple(dict.fromkeys(item.lower() for item in items))
 
 
-def load_patterns(path: Union[str, Path]) -> int:
-    """Load and validate a pattern file; returns the number of patterns.
+def _taken_names() -> Set[str]:
+    """Names in use by loaded patterns; a bundled one may be reused."""
+    return {name for name in _registered if name not in _overridden} | {pattern.name for pattern in _msg_patterns}
 
-    Raises :class:`PatternFileError` naming the offending pattern on any
-    validation problem, so services fail at startup rather than
-    mid-stream. Nothing from the file is registered unless every entry
-    validates.
-    """
-    path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        raise PatternFileError(f"cannot read pattern file {path}: {exc}") from exc
-    except json.JSONDecodeError as exc:
-        raise PatternFileError(f"invalid JSON in pattern file {path}: {exc}") from exc
 
+def parse_entries(data: Any, path: Path, taken: Collection[str] = ()) -> Tuple[List[CustomPattern], Dict[str, Mapping[str, Any]]]:
+    """Validate the content of a pattern file; nothing is registered."""
     entries = data.get("patterns") if isinstance(data, dict) else None
     if not isinstance(entries, list) or not entries:
         raise PatternFileError(
@@ -527,30 +664,29 @@ def load_patterns(path: Union[str, Path]) -> int:
             raise PatternFileError(f"{where}: 'description' must be a string")
         if name in PARSERS:
             raise PatternFileError(f"{where}: shadows a built-in parser name")
-        if (
-            (name in _registered and name not in _overridden)
-            or any(p.name == name for p in _msg_patterns)
-            or any(p.name == name for p in loaded)
-        ):
+        if name in taken or any(p.name == name for p in loaded):
             raise PatternFileError(f"{where}: duplicate name")
 
         kind = entry.get("match", "line")
         if not isinstance(kind, str) or kind not in _MATCH_KINDS:
             raise PatternFileError(f"{where}: 'match' must be 'line' or 'msg' (got {kind!r})")
 
+        fmt, values, contains = _parse_format(entry, where)
         regex_src = entry.get("regex")
-        if not regex_src or not isinstance(regex_src, str):
-            raise PatternFileError(f"{where}: missing 'regex'")
-        try:
-            regex_src = _expand_shorthands(regex_src)
-        except ValueError as exc:
-            raise PatternFileError(f"{where}: {exc}") from exc
-        try:
-            regex = re.compile(regex_src)
-        except re.error as exc:
-            raise PatternFileError(f"{where}: invalid regex: {exc}") from exc
+        regex: Optional["re.Pattern[str]"] = None
+        if regex_src is not None or fmt is None:
+            if not regex_src or not isinstance(regex_src, str):
+                raise PatternFileError(f"{where}: missing 'regex' (or 'format')")
+            try:
+                regex_src = _expand_shorthands(regex_src)
+            except ValueError as exc:
+                raise PatternFileError(f"{where}: {exc}") from exc
+            try:
+                regex = re.compile(regex_src)
+            except re.error as exc:
+                raise PatternFileError(f"{where}: invalid regex: {exc}") from exc
 
-        groups = set(regex.groupindex)
+        groups = set(regex.groupindex if regex is not None else ()) | set(fmt.field_names() if fmt else ())
         reserved = sorted(groups & _RESERVED_GROUPS)
         if reserved:
             raise PatternFileError(
@@ -612,6 +748,9 @@ def load_patterns(path: Union[str, Path]) -> int:
         if "mapping" in entry:
             mapping_ref = entry["mapping"]
             mappings[name] = _resolve_mapping(mapping_ref, path.parent, where)
+        headers = _parse_device(entry, where)
+        if headers:
+            mappings[name] = _device_mapping(mappings.get(name), headers, name, groups)
 
         examples: List[dict] = []
         if "examples" in entry:
@@ -630,9 +769,32 @@ def load_patterns(path: Union[str, Path]) -> int:
                 source=str(path),
                 description=description,
                 warnings=warnings,
+                format=fmt,
+                values=values,
+                contains=contains,
             )
         )
 
+    return loaded, mappings
+
+
+def load_patterns(path: Union[str, Path]) -> int:
+    """Load and validate a pattern file; returns the number of patterns.
+
+    Raises :class:`PatternFileError` naming the offending pattern on any
+    validation problem, so services fail at startup rather than
+    mid-stream. Nothing from the file is registered unless every entry
+    validates.
+    """
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise PatternFileError(f"cannot read pattern file {path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise PatternFileError(f"invalid JSON in pattern file {path}: {exc}") from exc
+
+    loaded, mappings = parse_entries(data, path, _taken_names())
     for pattern in loaded:
         if pattern.name in _overridden:
             # A register_parser() override owns this name; the file's

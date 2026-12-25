@@ -1,0 +1,24 @@
+{
+  "patterns": [
+    {
+      "name": "vmware_vcenter_session",
+      "description": "Sessions of vCenter users.",
+      "match": "msg",
+      "contains": [
+        " logged "
+      ],
+      "regex": "^(?:Event \\[\\d{1,12}\\](?: \\[[^\\[\\]]{0,256}\\]){4,8} \\[|Event \\d{1,12} : )?User (?P<duser>[^\\s@\\]]{1,256})@(?P<src>[0-9A-Fa-f:.]{2,45}) logged (?:in as|out)\\b",
+      "vendor": "VMware",
+      "product": "vCenter",
+      "examples": [
+        {
+          "line": "<14>1 2026-12-24T10:11:12Z vcenter vpxd 58650 - - Event [575792] [1-1] [2026-12-24T10:11:12Z] [vim.event.UserLoginSessionEvent] [info] [VSPHERE.LOCAL\\Administrator] [] [575792] [User VSPHERE.LOCAL\\Administrator@192.0.2.190 logged in as VMware-client/6.5.0]",
+          "expect": {
+            "src": "192.0.2.190",
+            "duser": "VSPHERE.LOCAL\\Administrator"
+          }
+        }
+      ]
+    }
+  ]
+}

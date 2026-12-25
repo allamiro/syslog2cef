@@ -1,0 +1,363 @@
+{
+  "description": "What the supported devices call their fields: CEF or message field -> the name(s) in the log, best first, or the CSV column counted from 1.",
+  "palo_alto": {
+    "TRAFFIC": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31,
+      "out": 33,
+      "in": 34,
+      "cat": 38,
+      "reason": 47
+    },
+    "THREAT": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31,
+      "threat": 33,
+      "cat": 34
+    },
+    "DECRYPTION": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31
+    },
+    "GTP": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31
+    },
+    "SCTP": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31
+    },
+    "TUNNEL": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31
+    },
+    "START": {
+      "src": 8,
+      "dst": 9,
+      "sourceTranslatedAddress": 10,
+      "destinationTranslatedAddress": 11,
+      "rule": 12,
+      "suser": 13,
+      "duser": 14,
+      "app_name": 15,
+      "source_zone": 17,
+      "destination_zone": 18,
+      "deviceInboundInterface": 19,
+      "deviceOutboundInterface": 20,
+      "externalId": 23,
+      "spt": 25,
+      "dpt": 26,
+      "sourceTranslatedPort": 27,
+      "destinationTranslatedPort": 28,
+      "proto": 30,
+      "act": 31
+    },
+    "GLOBALPROTECT": {
+      "suser": 13,
+      "shost": 15,
+      "src": 16,
+      "outcome": 29
+    },
+    "USERID": {
+      "src": 9,
+      "suser": 10
+    },
+    "AUTH": {
+      "src": 9,
+      "suser": 10
+    },
+    "AUTHENTICATION": {
+      "src": 9,
+      "suser": 10
+    },
+    "IPTAG": {
+      "src": 9
+    },
+    "HIPMATCH": {
+      "suser": 8,
+      "shost": 10,
+      "src": 12
+    },
+    "CORRELATION": {
+      "src": 8,
+      "suser": 9
+    },
+    "CONFIG": {
+      "src": 8,
+      "command": 10,
+      "suser": 11,
+      "outcome": 13
+    }
+  },
+  "juniper_srx": {
+    "fields": {
+      "src": [
+        "source-address",
+        "client-ip"
+      ],
+      "spt": "source-port",
+      "dst": "destination-address",
+      "dpt": "destination-port",
+      "sourceTranslatedAddress": "nat-source-address",
+      "sourceTranslatedPort": "nat-source-port",
+      "destinationTranslatedAddress": "nat-destination-address",
+      "destinationTranslatedPort": "nat-destination-port",
+      "proto": [
+        "protocol-id",
+        "protocol-name"
+      ],
+      "act": "action",
+      "suser": "username",
+      "app_name": "application",
+      "out": "bytes-from-client",
+      "in": "bytes-from-server",
+      "externalId": [
+        "session-id-32",
+        "session-id"
+      ],
+      "deviceInboundInterface": [
+        "packet-incoming-interface",
+        "source-interface-name"
+      ],
+      "deviceOutboundInterface": "destination-interface-name",
+      "rule": "policy-name",
+      "source_zone": [
+        "source-zone-name",
+        "source-zone"
+      ],
+      "destination_zone": [
+        "destination-zone-name",
+        "destination-zone"
+      ],
+      "threat": [
+        "attack-name",
+        "malware-info"
+      ],
+      "request": "url",
+      "cat": "category",
+      "reason": "reason"
+    },
+    "actions": [
+      [
+        "_SESSION_CREATE",
+        "permitted"
+      ],
+      [
+        "_SESSION_DENY",
+        "denied"
+      ],
+      [
+        "_PERMITTED",
+        "permitted"
+      ],
+      [
+        "_BLOCKED",
+        "denied"
+      ]
+    ]
+  },
+  "checkpoint": {
+    "src": [
+      "src",
+      "client_ip"
+    ],
+    "spt": "s_port",
+    "dst": "dst",
+    "dpt": "service",
+    "proto": "proto",
+    "act": "action",
+    "app_name": "service_id",
+    "suser": [
+      "user",
+      "src_user_name",
+      "administrator"
+    ],
+    "duser": "dst_user_name",
+    "reason": "reason",
+    "request": "resource",
+    "dvc": "origin",
+    "rule": "rule_name",
+    "threat": "attack",
+    "cat": "product",
+    "source_zone": "inzone",
+    "destination_zone": "outzone",
+    "sourceTranslatedAddress": "xlatesrc",
+    "sourceTranslatedPort": "xlatesport",
+    "destinationTranslatedAddress": "xlatedst",
+    "destinationTranslatedPort": "xlatedport"
+  },
+  "symantec_ep": {
+    "local": [
+      "Local Host IP"
+    ],
+    "local_port": [
+      "Local Port"
+    ],
+    "local_mac": [
+      "Local Host MAC"
+    ],
+    "local_name": [
+      "Local Host Name",
+      "Computer name"
+    ],
+    "remote": [
+      "Remote Host IP"
+    ],
+    "remote_port": [
+      "Remote Port"
+    ],
+    "remote_mac": [
+      "Remote Host MAC"
+    ],
+    "remote_name": [
+      "Remote Host Name"
+    ],
+    "address": [
+      "IP Address",
+      "Source IP"
+    ],
+    "user": [
+      "User Name",
+      "User"
+    ],
+    "rule": [
+      "Rule"
+    ],
+    "action": [
+      "Action",
+      "Actual action"
+    ],
+    "application": [
+      "Application",
+      "File path"
+    ],
+    "description": [
+      "Event Description"
+    ],
+    "threat": [
+      "Risk name"
+    ]
+  },
+  "cisco_ise": {
+    "src": [
+      "Remote-Address",
+      "Framed-IP-Address",
+      "Calling-Station-ID",
+      "IpAddress",
+      "AdminIPAddress",
+      "Device IP Address"
+    ],
+    "dst": "DestinationIPAddress",
+    "dpt": "DestinationPort",
+    "suser": [
+      "UserName",
+      "User-Name",
+      "AdminName"
+    ],
+    "reason": "FailureReason",
+    "app_name": "Protocol",
+    "rule": "AuthorizationPolicyMatchedRule"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "patterns": [
+    {
+      "name": "keycloak",
+      "description": "Login and administration events in the Keycloak server log.",
+      "match": "msg",
+      "contains": [
+        "org.keycloak.events",
+        "type="
+      ],
+      "regex": "\\[org\\.keycloak\\.events\\] \\([^()]{0,128}\\) type=\\\"?(?P<event_code>[A-Z][A-Z_]{2,64})\\\"?, ",
+      "format": {
+        "type": "kv",
+        "pair_separator": ", "
+      },
+      "fields": {
+        "src": "ipAddress",
+        "duser": "username",
+        "reason": "error"
+      },
+      "vendor": "Keycloak",
+      "product": "Keycloak",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12,120 WARN  [org.keycloak.events] (default task-2) type=LOGIN_ERROR, realmId=test, clientId=test, userId=null, ipAddress=192.0.2.1, error=invalid_user_credentials, username=admin",
+          "expect": {
+            "src": "192.0.2.1",
+            "duser": "admin",
+            "event_code": "LOGIN_ERROR",
+            "reason": "invalid_user_credentials"
+          }
+        }
+      ]
+    }
+  ]
+}

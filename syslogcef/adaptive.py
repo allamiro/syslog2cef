@@ -25,7 +25,9 @@ def _iso(match: "re.Match[str]", now: Optional[datetime]) -> datetime:
 
 
 def _epoch(match: "re.Match[str]", now: Optional[datetime]) -> datetime:
-    return parse_iso8601(match.group(0))
+    seconds, _, fraction = match.group(0).partition(".")
+    # "1798107072.899", as Squid and other programs write it.
+    return parse_iso8601(seconds + fraction.ljust(9, "0") if fraction else seconds)
 
 
 def _mon_day(match: "re.Match[str]", now: Optional[datetime]) -> datetime:
@@ -64,9 +66,13 @@ TIMESTAMP_LIB: Tuple[Tuple[str, str, Callable], ...] = (
     # 10/13/16/19 digits = seconds/ms/us/ns, matching parse_iso8601's
     # precision dispatch (a bare 10-digit run only, then the optional
     # ms/us/ns extensions), so adaptively-parsed epochs get the same
-    # correct scaling as the built-in parsers.
-    ("epoch", r"\b1\d{9}(?:\d{3}|\d{6}|\d{9})?\b", _epoch),
+    # correct scaling as the built-in parsers. Seconds may have a fraction.
+    ("epoch", r"\b1\d{9}(?:\.\d{1,9}|\d{3}|\d{6}|\d{9})?\b", _epoch),
 )
+
+# Not a hostname: the "Z" left of "...+00:00Z" and the one-letter levels of
+# MongoDB, a fraction after a comma ("34,820Z"), and an Exim message ID.
+_NOT_HOST_RE = re.compile(r"[ZIWEFD]|\d{3,9}Z|[0-9A-Za-z]{6}-[0-9A-Za-z]{6,11}-[0-9A-Za-z]{2,4}")
 
 HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _SKIP_HOST_TOKENS = {
@@ -91,7 +97,7 @@ _TAG_SRC = r"(?:(?P<adaptive_app>[\w\-/\.]+)(?:\[(?P<adaptive_pid>[^\]]+)\])?:\s
 
 
 def _valid_host(candidate: Optional[str]) -> bool:
-    if not candidate or "=" in candidate or candidate.lower() in _SKIP_HOST_TOKENS:
+    if not candidate or "=" in candidate or _NOT_HOST_RE.fullmatch(candidate) or candidate.lower() in _SKIP_HOST_TOKENS:
         return False
     # Adaptive layouts sometimes use a literal IP in the hostname slot.
     # Check it before rejecting all-numeric tokens.

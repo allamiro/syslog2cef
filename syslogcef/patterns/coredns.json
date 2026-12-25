@@ -1,0 +1,25 @@
+{
+  "patterns": [
+    {
+      "name": "coredns",
+      "description": "Queries logged by the log plugin of CoreDNS.",
+      "match": "msg",
+      "contains": [
+        "[INFO] "
+      ],
+      "regex": "^\\[INFO\\] \\[?(?P<src>[0-9A-Fa-f:.]{2,45})\\]?:(?P<spt>\\d{1,5}) - \\d{1,10} \\\"[A-Z0-9]{1,10} IN (?P<destinationDnsDomain>\\S{1,255}) (?P<proto>tcp|udp) ",
+      "vendor": "CoreDNS",
+      "product": "CoreDNS",
+      "examples": [
+        {
+          "line": "[INFO] 192.0.2.4:36413 - 21583 \"A IN www.example.com. udp 43 false 512\" NXDOMAIN qr,rd,ra 136 0.000102078s",
+          "expect": {
+            "src": "192.0.2.4",
+            "spt": 36413,
+            "destinationDnsDomain": "www.example.com."
+          }
+        }
+      ]
+    }
+  ]
+}

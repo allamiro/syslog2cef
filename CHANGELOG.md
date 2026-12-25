@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Linux|Syslog|...|linux.syslog`. SIEM rules that find them that way must
   use the new names, listed under "Firewall message fields" in the README.
   The device is in `dvchost` instead of `shost`.
+- **More devices are recognized, and change vendor, product and event class
+  ID the same way**: SonicWall, WatchGuard, Cisco Meraki, Cisco ISE, Citrix
+  NetScaler, MikroTik, Symantec Endpoint Protection, Windows events, and the
+  products under "Other products" in the README. PIX and FWSM messages are
+  reported as `Cisco|ASA`. A CEF or LEEF record inside a syslog message
+  keeps the vendor, product and event ID it came with.
+- **The host changes for some headers** where another word was taken for it:
+  a log level or time zone after an ISO timestamp, the address in brackets
+  (`[2001:db8::1]` is now `2001:db8::1`), or a header added by a relay.
 - **Linux, FortiGate and Sophos events carry new fields**, listed under
   Added. Rules that treat them as absent need a review.
 - **IPv6 addresses from FortiGate and Sophos move** from `src` and `dst` to
@@ -39,6 +48,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   addresses, the session (`externalId`), `request`, `reason` and the
   policy or rule number (`cs2`). FortiGate also reports `duser`, `dhost`
   and the attack name (`cs3`), Sophos `act` and `app`.
+- Pattern files read JSON, CSV and `key=value` messages without a regex:
+  `format` names the kind and `fields` the JSON key or path, pair or column
+  for each field. `values` translates what a device writes (`Deny` to
+  `denied`), `vendor` and `product` name it without a mapping file, and
+  `contains` skips other messages cheaply. Existing files work unchanged.
+  See "JSON, CSV and key=value messages" in
+  [docs/patterns.md](docs/patterns.md).
+- Pattern files for further products ship in `syslogcef/patterns/`, in the
+  same format: AWS load balancers and CloudFront, Barracuda WAF, Blue Coat
+  ProxySG, Cisco Stealthwatch and Umbrella, CoreDNS, Keycloak, Microsoft
+  DHCP and IIS, Mosquitto, QNAP, Snort and Suricata, Sophos Web Appliance,
+  Squid, Unbound, VMware vCenter and Zscaler. Copy one as a start for your
+  own device. CONTRIBUTING.md shows where a new format goes.
+  `--explain` and `--stats` name the one that matched.
+- Bundled mappings for SonicWall (`sonicwall`), WatchGuard (`watchguard`),
+  Cisco Meraki (`meraki`), Cisco ISE (`cisco_ise`), Citrix NetScaler
+  (`netscaler`), MikroTik (`mikrotik`), Symantec Endpoint Protection
+  (`symantec_ep`) and Windows events in JSON or XML (`windows`), chosen
+  automatically, and `generic` for your own patterns.
+- Parsers for the headers of Cisco Meraki (`meraki`) and Citrix NetScaler
+  (`netscaler`), and for CEF, LEEF and PAN-OS CSV without a syslog header
+  (`record`).
+- A CEF or LEEF record inside a syslog message is passed on with its own
+  header and extensions instead of being wrapped as text. Unescaped
+  characters in it are escaped.
+- Any JSON message reports the addresses, ports, protocol, user, request
+  and status it states under a usual name, and so do messages of web
+  servers, mail servers, name servers, FTP and VPN servers and the Linux
+  audit log.
+- Palo Alto decryption, tunnel, GlobalProtect, authentication, User-ID, HIP
+  match, correlation and configuration logs, Check Point administrator logs
+  and many further Cisco ASA and FTD messages report addresses and users.
+- Over 1,300 log lines collected by other open source projects are part of the
+  tests, and `tests/samples/fetch.py` checks a checkout against 62,000 more.
 - Mapping files accept `"split_addresses": true`: an IPv6 address in
   `src`, `dst` or a translated address moves to the matching `c6a` key,
   since the dictionary types those keys as IPv4. All bundled mappings with
@@ -47,8 +90,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   host when it is an IPv4 address). Both are reserved names in pattern
   files.
 
+### Changed
+
+- Conversion takes about a third longer per line than in 0.7.0, since far
+  more is read from each message.
+
 ### Fixed
 
+- JSON input with extremely long numbers or extremely deep nesting converts
+  in normal time and without a traceback in the log.
+- Syslog headers that lost their host, program or time are read: an ISO
+  timestamp with the zone apart (`10:11:12 +0100`), a priority followed by a
+  space, the year after the time, a second header added by a relay, and
+  RFC 5424 without a version or with `app[pid]`.
+- Cisco FTD access control messages no longer add the prefilter policy to the
+  name of the rule.
+- A time in epoch seconds with a fraction (`1798107072.899`) keeps the
+  fraction, which used to end up at the start of the message.
+- A translated address of `0.0.0.0` or `::` is left out, since devices write
+  it when there was no translation.
 - A line dated 1970 or earlier, from a device whose clock was not set yet,
   is reported with the time it was converted, like a line without a
   timestamp. It used to give an `rt` that `--strict` rejects and that files

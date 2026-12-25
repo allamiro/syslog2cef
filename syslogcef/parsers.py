@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from .utils import (
     KEY_VALUE_RE,
@@ -13,10 +12,12 @@ from .utils import (
     convert_pri,
     guess_hostname,
     latest_past_occurrence,
+    load_json,
     month_abbr_to_int,
     parse_iso8601,
     parse_key_value_pairs,
     sanitize_message,
+    severity_from_word,
     timezone_from_designator,
 )
 
@@ -49,16 +50,44 @@ class ParsedEvent:
 # What follows a timestamp when the sender leaves the hostname out: the
 # program with its pid ("sshd[7]: "; no hostname looks like that), or the
 # start of a PAN-OS record ("1,2024/01/15 ").
-_NO_HOST = r"(?:[\w./-]{1,128}\[\d{1,10}\]:\s|[^\s,]{0,32},\d{4}/\d\d/\d\d\s)"
+_NO_HOST = r"(?:[\w./-]{1,128}\[\d{1,10}\]:\s|(?:filterlog|RT_FLOW|RT_IDS):\s|[^\s,]{0,32},\d{4}[/-]\d\d[/-]\d\d[\sT])"
+
+# A hostname. Not one: "key=value", "%CODE", "[tag]" or "name[pid]", which
+# open the message of a sender that leaves the hostname out.
+_HOST = r"(?:\[[0-9A-Fa-f]*[:.][0-9A-Fa-f:.]*\]|[^\s=%\[][^\s=\[]*?)"
+
+# Some devices write the year after the time ("Dec 24 10:11:12 2026 fw1").
+# What applications write after an ISO timestamp where syslog has the host:
+# a level, a zone, a number, an Exim message ID or the client's address.
+_NOT_ISO_HOST = (
+    r"(?:(?:(?i:trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|fatal|emerg|utc|gmt|ces?t)|[ZIWEFD]):?"
+    r"|[+-]\d\d:?\d\d|\d{1,16}(?:\.\d{1,6})?%?|[|(*-]\S{0,255}|[0-9A-Za-z]{6}-[0-9A-Za-z]{6,11}-[0-9A-Za-z]{2,4}"
+    r"|\d{1,3}(?:\.\d{1,3}){3}:\d{1,5})\s|(?:CEF|LEEF):"
+)
+_LATE_YEAR = r"(?:\s+(?P<late_year>20\d\d)(?=\s))?"
+
+# A program name in the journal, which may hold spaces ("Oracle Audit").
+# Not one: text with a "=", or a date or address that starts the message.
+_NO_TAG = r"(?!\d{1,4}[-/.]\d|\d,\d|1 \d{4}-|[\s%{])"
+_TAG = rf"{_NO_TAG}[^:\[=]+"
+
+_LEVELS = "emerg|panic|alert|crit|err|error|warning|warn|notice|info|debug"
+_FACILITIES = "kern|user|mail|daemon|auth|syslog|lpr|news|uucp|cron|authpriv|ftp|local[0-7]"
+# BusyBox and some appliances repeat the priority as a word, before the
+# hostname ("user.info host") or before the program ("host notice tmsh[7]:").
+_PRIORITY_WORD = rf"(?:(?:{_FACILITIES})\.(?:{_LEVELS}))"
+_LEVEL_WORD = rf"(?:(?:{_FACILITIES})\.)?(?:{_LEVELS})"
+_LEVEL_PREFIX_RE = re.compile(rf"(?:(?P<facility>{_FACILITIES})\.)?(?P<level>{_LEVELS})\s+(?=\S)")
 
 RFC3164_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
     r"(?P<month>[A-Z][a-z]{2})\s+"
     r"(?P<day>\d{1,2})\s+"
     r"(?:(?P<year>\d{4})\s+)?"
-    r"(?P<time>\d{2}:\d{2}:\d{2})\s"
-    rf"(?:(?={_NO_HOST})|(?P<host>[^\s]+?):?\s+(?::\s+)?)"
-    r"(?:(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
+    rf"(?P<time>\d{{2}}:\d{{2}}:\d{{2}}){_LATE_YEAR}\s"
+    rf"(?:(?P<priority_word>{_PRIORITY_WORD})\s+)?"
+    rf"(?:(?={_NO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
+    rf"(?:(?:(?P<level_word>{_LEVEL_WORD})\s+)?(?P<tag>{_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )
 
@@ -75,26 +104,46 @@ RFC5424_RE = re.compile(
     r"(?P<rest>.*)$"
 )
 
+_RECORD_AFTER_HOST_RE = re.compile(r"<\d+>\d\s\S+\s(?:(?P<host>(?!(?:CEF|LEEF):)\S+)\s)?(?=(?:CEF|LEEF):\s?\d)")
+_APP_WITH_PID_RE = re.compile(r"([^\s\[\]]+)\[(\d{1,10})\]:?")
+# The same record with no header, whose own fields may hold a timestamp.
+# Also PAN-OS logs exported as CSV, and NetScaler without its own header.
+_BARE_RECORD_RE = re.compile(
+    r"(?:<(?P<pri>\d{1,3})>)?\s*(?=(?:CEF|LEEF):\s?\d|default [A-Z][A-Z_]{2,31} \d{1,20} \d{1,10} :\s"
+    r"|\d?,(?P<ts>\d{4}[/-]\d\d[/-]\d\d[ T]\d\d:\d\d:\d\d(?:\.\d{1,9})?Z?),[^,]{0,32},[A-Z][A-Z0-9-]{2,31},)"
+)
+# A relay put its own header before an RFC 5424 message and dropped the priority.
+_INNER_RFC5424_RE = re.compile(r"1 \d{4}-\d\d-\d\dT\S{8,24} \S{1,255} \S{1,48} \S{1,128} \S{1,32} ")
+# Juniper releases that leave the version of RFC 5424 out.
+_NO_VERSION_RE = re.compile(r"(<\d{1,3}>)(?=\d{4}-\d\d-\d\dT\S{8,24} \S{1,255} RT_\w{1,32} \S{1,128} [A-Z][A-Z0-9_]{2,63} \[)")
+
+# Citrix NetScaler: "<134> 12/24/2026:10:11:12 GMT ns1 0-PPE-0 : ...", where
+# older releases leave the date out. The date is month first by default.
+NETSCALER_RE = re.compile(
+    r"^(?:<(?P<pri>\d{1,3})>)?\s*(?:[A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} (?:<\w{1,16}\.\w{1,16}> )?\S{1,255} (?=\d{2}/))?(?:(?P<month>\d{2})/(?P<day>\d{2})/(?P<year>\d{4}):)?(?P<time>\d{2}:\d{2}:\d{2})\s+(?:GMT|UTC)?\s*"
+    r"(?P<host>[^\s=:]{1,255})\s+(?P<msg>[\w-]{1,32} : .*)$"
+)
+
 RSYSLOG_FILE_RE = re.compile(
     r"^(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?))\s"
-    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
-    r"(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
+    rf"(?!{_NO_HOST}|{_NOT_ISO_HOST})(?P<host>{_HOST})\s"
+    rf"(?P<tag>{_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
 
 JOURNALCTL_SHORT_RE = re.compile(
     r"^(?P<month>[A-Z][a-z]{2})\s+"
     r"(?P<day>\d{1,2})\s"
-    r"(?P<time>\d{2}:\d{2}:\d{2})\s"
-    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
-    r"(?P<tag>[^:\[]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
+    rf"(?P<time>\d{{2}}:\d{{2}}:\d{{2}}){_LATE_YEAR}\s"
+    rf"(?!{_NO_HOST}|{_PRIORITY_WORD}\s)(?P<host>{_HOST})\s"
+    rf"(?P<tag>{_TAG})(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
 
 JOURNALCTL_ISO_RE = re.compile(
     r"^(?P<timestamp>\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?)(?:Z|[+-]\d{2}(?::?\d{2})?)?)\s"
-    rf"(?!{_NO_HOST})(?P<host>[^\s]+)\s"
-    r"(?P<tag>[^:\[]+)(?:\[(?P<pid>[^\]]+)\])?:\s?"
+    rf"(?!{_NO_HOST}|{_NOT_ISO_HOST})(?P<host>{_HOST})\s"
+    rf"(?P<tag>{_TAG})(?:\[(?P<pid>[^\]]+)\])?:\s?"
     r"(?P<msg>.*)$"
 )
 
@@ -127,14 +176,32 @@ CISCO_SEQ_RE = re.compile(
     r"(?P<msg>%[A-Z][A-Za-z0-9_]*-[A-Za-z0-9_-]*\d-.*)$"
 )
 
+# Cisco Meraki: [<PRI>][1 ]epoch host type message, sometimes behind the
+# header a relay added. The "1" makes it look like RFC 5424, which it is not.
+MERAKI_RE = re.compile(
+    r"^(?:<(?P<pri>\d{1,3})>\s?)?"
+    r"(?:[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+[^\s=]{1,255}\s+)?"
+    r"(?:1\s+)?(?P<epoch>1?\d{9}(?:\.\d{1,9}|\d{3})?)\s+(?P<host>[^\s=]{1,255})\s+"
+    r"(?P<type>flows|firewall|urls|events|ids-alerts|security_event|airmarshal_events"
+    r"|(?:l3|l7|cellular|vpn|bridge_anyconnect_client_vpn)_firewall|ip_flow_start|ip_flow_end)\s+"
+    r"(?P<msg>.*)$"
+)
+
+# What relays and capture files put in front of the original line: Kiwi
+# Syslog's sender note, and the byte count of RFC 6587 framing.
+_RELAY_RE = re.compile(r"(?P<pri><\d{1,3}>)?Original Address=(?P<sender>[0-9A-Fa-f:.]{2,45})\s+|\d{1,6} (?=<\d{1,3}>\s?[\dA-Z])")
+_SPACED_PRI_RE = re.compile(r"(?P<pri><\d{1,3}>)\s+(?=\d{4}-|\d \d{4}-|[A-Z][a-z]{2}\s+\d{1,2}\s)")
+
 # ISO timestamp syslog without RFC5424 framing: <PRI>ISO host [tag[pid]:] msg
 ISO_SYSLOG_RE = re.compile(
     r"^(?:<(?P<pri>\d+)>)?"
-    r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)\s+"
-    rf"(?:(?={_NO_HOST})|(?P<host>[^\s]+?):?\s+(?::\s+)?)"
-    r"(?:(?P<tag>[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
+    r"(?P<timestamp>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?|\s[+-]\d{2}:?\d{2}(?=\s))?)\s+"
+    rf"(?:(?={_NO_HOST}|{_NOT_ISO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
+    rf"(?:(?P<tag>(?!{_LEVEL_WORD}:){_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"
 )
+
+_ZONE_APART_RE = re.compile(r"\s([+-]\d{2}:?\d{2})$")
 
 # Key=value stream format (Fortinet FortiGate, Sophos XG, ...): the whole
 # line is key=value pairs, optionally preceded by a PRI. Detection is done
@@ -202,7 +269,8 @@ def _scan_structured_data(text: str) -> tuple[Dict[str, Any], int]:
         while j < n and text[j] not in " ]":
             j += 1
         sd_id = text[id_start:j]
-        if not sd_id:
+        if not sd_id or "=" in sd_id:
+            # Not an SD-ID; some senders leave it out.
             break
         # Accumulate this element's params locally and only merge them
         # into the result once its closing ']' is confirmed, so a
@@ -265,6 +333,26 @@ def parse_structured_data(sd_raw: str) -> Dict[str, Any]:
     return data
 
 
+def _priority_from_words(word: Optional[str]) -> tuple[Optional[int], Optional[int]]:
+    """Return ``(facility, severity)`` for "authpriv.notice" or "notice"."""
+    if not word:
+        return None, None
+    name, _, level = word.rpartition(".")
+    names = _FACILITIES.replace("|local[0-7]", "").split("|")
+    if name.startswith("local"):
+        return 16 + int(name[5:]), severity_from_word(level)
+    return (names.index(name) if name else None), severity_from_word(level)
+
+
+def _split_level(tag: Optional[str]) -> tuple[Optional[str], Optional[int], Optional[int]]:
+    """Take a priority word off a program name: "authpriv.notice sudo"."""
+    match = _LEVEL_PREFIX_RE.match(tag or "")
+    if match is None:
+        return tag, None, None
+    facility, severity = _priority_from_words(match.group(0).strip())
+    return tag[match.end():], facility, severity
+
+
 def parse_rfc3164(line: str, *, now: Optional[datetime]) -> ParsedEvent | None:
     match = RFC3164_RE.match(line)
     if not match:
@@ -274,14 +362,20 @@ def parse_rfc3164(line: str, *, now: Optional[datetime]) -> ParsedEvent | None:
     facility, severity = convert_pri(pri)
     month = month_abbr_to_int(gd["month"])
     hour, minute, second = map(int, gd["time"].split(":"))
-    if gd.get("year"):
-        ts = datetime(int(gd["year"]), month, int(gd["day"]), hour, minute, second, tzinfo=timezone.utc)
-        ts_orig = f"{gd['month']} {gd['day']} {gd['year']} {gd['time']}"
+    year = gd.get("year") or gd.get("late_year")
+    if year:
+        ts = datetime(int(year), month, int(gd["day"]), hour, minute, second, tzinfo=timezone.utc)
+        ts_orig = f"{gd['month']} {gd['day']} {year} {gd['time']}"
     else:
         ts = _infer_timestamp(month, int(gd["day"]), gd["time"], now=now)
         ts_orig = f"{gd['month']} {gd['day']} {gd['time']}"
     app = gd.get("tag")
     msg = gd.get("msg", "")
+    inner = parse_rfc5424(f"<0>{msg}") if app is None and _INNER_RFC5424_RE.match(msg) else None
+    if inner is not None:
+        return replace(inner, pri=pri, facility=facility, severity=severity, raw=line)
+    if pri is None:
+        facility, severity = _priority_from_words(gd.get("priority_word") or gd.get("level_word"))
     return ParsedEvent(
         pri=pri,
         facility=facility,
@@ -316,12 +410,24 @@ def parse_rfc5424(line: str) -> ParsedEvent | None:
         except (ValueError, OverflowError, OSError):
             ts = None
     rest = gd.get("rest") or ""
-    if rest.startswith("["):
+    with_pid = _APP_WITH_PID_RE.fullmatch(gd["app"])
+    if with_pid:
+        # The program of the older format, "sshd[7]:".
+        gd["app"] = with_pid.group(1)
+        if gd["procid"] == "-":
+            gd["procid"] = with_pid.group(2)
+    record = _RECORD_AFTER_HOST_RE.match(line)
+    if record:
+        # A CEF or LEEF record in place of the remaining header fields.
+        gd["app"] = gd["procid"] = gd["msgid"] = "-"
+        gd["host"] = record.group("host") or "-"
+        rest = line[record.end():]
+    if rest.startswith("[") and not record:
         sd, end = _scan_structured_data(rest)
         msg = rest[end:]
         if msg.startswith(" "):
             msg = msg[1:]
-    elif rest == "-" or rest.startswith("- "):
+    elif (rest == "-" or rest.startswith("- ")) and not record:
         sd, msg = {}, rest[2:]
     else:
         sd, msg = {}, rest
@@ -332,7 +438,7 @@ def parse_rfc5424(line: str) -> ParsedEvent | None:
         ts=ts,
         ts_orig=gd["timestamp"],
         host=None if gd["host"] == "-" else gd["host"],
-        app=None if gd["app"] == "-" else gd["app"],
+        app=None if gd["app"] == "-" else gd["app"].rstrip(":") or None,
         pid=None if gd["procid"] == "-" else gd["procid"],
         msgid=None if gd["msgid"] == "-" else gd["msgid"],
         sd=sd,
@@ -377,8 +483,8 @@ def _json_text(value: Any) -> str:
 
 def parse_rsyslog_json(line: str) -> ParsedEvent | None:
     try:
-        data = json.loads(line)
-    except json.JSONDecodeError:
+        data = load_json(line)
+    except ValueError:
         return None
     pri = _first_value(data, "pri", "syslogpriority")
     pri = int(pri) if pri is not None else None
@@ -402,7 +508,10 @@ def parse_rsyslog_json(line: str) -> ParsedEvent | None:
     # JSON values may be any scalar (e.g. "message": 123); coerce to str
     # so downstream sanitization/slicing never sees a non-string.
     host = data.get("hostname") or data.get("host")
-    host = str(host) if host is not None else None
+    if isinstance(host, dict):
+        # Elastic Beats describe the host in an object.
+        host = host.get("name") or host.get("hostname")
+    host = str(host) if isinstance(host, (str, int)) else None
     app = data.get("app-name") or data.get("programname")
     app = str(app) if app is not None else None
     if app is None and isinstance(data.get("syslogtag"), str):
@@ -489,8 +598,8 @@ _RSYSLOG_MARKER_KEYS = (
 
 def parse_journalctl_json(line: str) -> ParsedEvent | None:
     try:
-        data = json.loads(line)
-    except json.JSONDecodeError:
+        data = load_json(line)
+    except ValueError:
         return None
     if not isinstance(data, dict):
         return None
@@ -555,15 +664,23 @@ def parse_journalctl_short(line: str, *, now: Optional[datetime]) -> ParsedEvent
         return None
     gd = match.groupdict()
     month = month_abbr_to_int(gd["month"])
-    ts = _infer_timestamp(month, int(gd["day"]), gd["time"], now=now)
+    year = gd.get("late_year")
+    if year:
+        hour, minute, second = map(int, gd["time"].split(":"))
+        ts = datetime(int(year), month, int(gd["day"]), hour, minute, second, tzinfo=timezone.utc)
+        ts_orig = f"{gd['month']} {gd['day']} {year} {gd['time']}"
+    else:
+        ts = _infer_timestamp(month, int(gd["day"]), gd["time"], now=now)
+        ts_orig = f"{gd['month']} {gd['day']} {gd['time']}"
+    app, facility, severity = _split_level(gd.get("tag"))
     return ParsedEvent(
         pri=None,
-        facility=None,
-        severity=None,
+        facility=facility,
+        severity=severity,
         ts=ts,
-        ts_orig=f"{gd['month']} {gd['day']} {gd['time']}",
+        ts_orig=ts_orig,
         host=gd.get("host"),
-        app=gd.get("tag"),
+        app=app,
         pid=gd.get("pid"),
         msgid=None,
         sd={},
@@ -579,14 +696,15 @@ def parse_journalctl_iso(line: str) -> ParsedEvent | None:
         return None
     gd = match.groupdict()
     ts = parse_iso8601(gd["timestamp"])
+    app, facility, severity = _split_level(gd.get("tag"))
     return ParsedEvent(
         pri=None,
-        facility=None,
-        severity=None,
+        facility=facility,
+        severity=severity,
         ts=ts,
         ts_orig=gd["timestamp"],
         host=gd.get("host"),
-        app=gd.get("tag"),
+        app=app,
         pid=gd.get("pid"),
         msgid=None,
         sd={},
@@ -611,6 +729,9 @@ def _split_cisco_prefix(prefix: str) -> tuple[Optional[str], Optional[str]] | No
         token = token[:-1]
         if token.isdigit():
             seq = token
+        elif token.startswith("*"):
+            # The task that logged it, on a wireless controller.
+            continue
         elif host is None and _valid_host(token):
             host = token
         else:
@@ -667,6 +788,71 @@ def parse_cisco_seq(line: str, *, now: Optional[datetime]) -> ParsedEvent | None
     )
 
 
+def parse_bare_record(line: str) -> ParsedEvent | None:
+    match = _BARE_RECORD_RE.match(line)
+    if not match:
+        return None
+    pri = int(match.group("pri")) if match.group("pri") else None
+    facility, severity = convert_pri(pri)
+    ts_orig = match.group("ts") or ""
+    try:
+        ts = parse_iso8601(ts_orig.replace("/", "-")) if ts_orig else None
+    except ValueError:
+        ts = None
+    return ParsedEvent(
+        pri=pri, facility=facility, severity=severity, ts=ts, ts_orig=ts_orig, host=None, app=None, pid=None, msgid=None,
+        sd={}, msg=line[match.end():], raw=line, source_hint="record",
+    )
+
+
+def parse_netscaler(line: str) -> ParsedEvent | None:
+    match = NETSCALER_RE.match(line)
+    if not match:
+        return None
+    gd = match.groupdict()
+    pri = int(gd["pri"]) if gd.get("pri") else None
+    facility, severity = convert_pri(pri)
+    ts = None
+    if gd.get("year"):
+        hour, minute, second = map(int, gd["time"].split(":"))
+        first, other = int(gd["month"]), int(gd["day"])
+        # "set audit syslogParams -dateFormat DDMMYYYY" swaps the two, which
+        # shows only when the day is above 12.
+        month, day = (other, first) if first > 12 else (first, other)
+        ts = datetime(int(gd["year"]), month, day, hour, minute, second, tzinfo=timezone.utc)
+    return ParsedEvent(
+        pri=pri, facility=facility, severity=severity, ts=ts,
+        ts_orig=f"{gd['month']}/{gd['day']}/{gd['year']}:{gd['time']}" if ts else gd["time"],
+        host=gd["host"], app=None, pid=None, msgid=None, sd={}, msg=gd["msg"], raw=line, source_hint="netscaler",
+    )
+
+
+def parse_meraki(line: str) -> ParsedEvent | None:
+    match = MERAKI_RE.match(line)
+    if not match:
+        return None
+    gd = match.groupdict()
+    pri = int(gd["pri"]) if gd.get("pri") else None
+    facility, severity = convert_pri(pri)
+    seconds, fraction = gd["epoch"][:10], gd["epoch"][10:].lstrip(".")
+    ts = datetime.fromtimestamp(int(seconds), tz=timezone.utc).replace(microsecond=int(fraction[:6].ljust(6, "0")))
+    return ParsedEvent(
+        pri=pri,
+        facility=facility,
+        severity=severity,
+        ts=ts,
+        ts_orig=gd["epoch"],
+        host=gd["host"],
+        app=gd["type"],
+        pid=None,
+        msgid=None,
+        sd={},
+        msg=gd["msg"],
+        raw=line,
+        source_hint="meraki",
+    )
+
+
 def parse_iso_syslog(line: str) -> ParsedEvent | None:
     match = ISO_SYSLOG_RE.match(line)
     if not match:
@@ -675,7 +861,7 @@ def parse_iso_syslog(line: str) -> ParsedEvent | None:
     pri = int(gd["pri"]) if gd.get("pri") else None
     facility, severity = convert_pri(pri)
     try:
-        ts = parse_iso8601(gd["timestamp"])
+        ts = parse_iso8601(_ZONE_APART_RE.sub(r"\1", gd["timestamp"]))
     except ValueError:
         return None
     return ParsedEvent(
@@ -805,6 +991,9 @@ PARSERS = {
     "cisco_seq": parse_cisco_seq,
     "iso_syslog": parse_iso_syslog,
     "kv": parse_kv_stream,
+    "meraki": parse_meraki,
+    "netscaler": parse_netscaler,
+    "record": parse_bare_record,
 }
 
 
@@ -820,26 +1009,31 @@ def _call_parser(parser, line: str, *, now: Optional[datetime] = None):
     return parser(line, now=now) if takes_now else parser(line)
 
 
-def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional[datetime] = None) -> ParsedEvent:
-    detectors = [
-        ("journald_json", lambda s: s.lstrip().startswith("{")),
-        ("rsyslog_json", lambda s: s.lstrip().startswith("{")),
-        ("rfc5424", lambda s: s.startswith("<") and ">" in s[:10]),
-        ("rsyslog_file", lambda s: bool(RSYSLOG_FILE_RE.match(s))),
-        ("journald_iso", lambda s: bool(JOURNALCTL_ISO_RE.match(s))),
-        ("iso_syslog", lambda s: bool(ISO_SYSLOG_RE.match(s))),
-        # Header-based parsers run BEFORE kv: a normal RFC3164/journald
-        # line whose *message* carries key=value pairs (containerd,
-        # dockerd, NetworkManager, ...) must be claimed by its syslog
-        # parser, not the kv format. Genuine kv streams (Fortinet, Sophos)
-        # start with date=/device= and match none of these headers, so
-        # they still fall through to kv.
-        ("cisco_seq", lambda s: bool(CISCO_SEQ_RE.match(s))),
-        ("journald_short", lambda s: bool(JOURNALCTL_SHORT_RE.match(s))),
-        ("rfc3164", lambda s: bool(RFC3164_RE.match(s))),
-        ("kv", lambda s: "=" in s[:80]),
-    ]
+# In this order. The test is a cheap one, if any: a parser returns ``None`` for
+# a line that is not in its format.
+_DETECTORS: Tuple[Tuple[str, Optional[Callable[[str], bool]]], ...] = (
+    ("record", lambda s: "EF:" in s[:16] or s[:8].lstrip("<0123456789> ")[:1] in (",", "d")),
+    ("meraki", None),
+    ("netscaler", lambda s: " : " in s[:320]),
+    ("journald_json", lambda s: s.lstrip().startswith("{")),
+    ("rsyslog_json", lambda s: s.lstrip().startswith("{")),
+    ("rfc5424", lambda s: s.startswith("<") and ">" in s[:10]),
+    ("rsyslog_file", None),
+    ("journald_iso", None),
+    ("iso_syslog", None),
+    # Header-based parsers run BEFORE kv: a normal RFC3164/journald line
+    # whose *message* carries key=value pairs (containerd, dockerd,
+    # NetworkManager, ...) must be claimed by its syslog parser, not the kv
+    # format. Genuine kv streams (Fortinet, Sophos) start with date=/device=
+    # and match none of these headers, so they still fall through to kv.
+    ("cisco_seq", None),
+    ("journald_short", None),
+    ("rfc3164", None),
+    ("kv", lambda s: "=" in s[:80]),
+)
 
+
+def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional[datetime] = None) -> ParsedEvent:
     from . import custom
 
     if mode:
@@ -863,13 +1057,31 @@ def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional
     if result is not None:
         return result
 
-    for key, detector in detectors:
+    # The parsers see the line as its sender wrote it; ``raw`` stays as received.
+    original, sender = line, None
+    relay = _RELAY_RE.match(line) if line[:1].isdigit() or "Original Address=" in line[:40] else None
+    if relay:
+        sender = relay.group("sender")
+        line = (relay.group("pri") or "") + line[relay.end():]
+    spaced = _SPACED_PRI_RE.match(line) if "> " in line[:6] else None
+    if spaced:
+        line = _NO_VERSION_RE.sub(r"\g<1>1 ", spaced.group("pri") + line[spaced.end():], count=1)
+
+    def as_received(event: ParsedEvent) -> ParsedEvent:
+        event.raw = original
+        if sender is not None and event.host is None:
+            event.host = sender
+        if event.host and event.host[0] == "[" and event.host[-1] == "]":
+            event.host = event.host[1:-1]
+        return event
+
+    for key, detector in _DETECTORS:
         try:
-            if detector(line):
+            if detector is None or detector(line):
                 parser = PARSERS[key]
                 result = parser(line, now=now) if "now" in parser.__code__.co_varnames else parser(line)
                 if result is not None:
-                    return result
+                    return as_received(result)
         except (ValueError, OverflowError) as exc:
             # The line looks like this format but carries an impossible
             # value, such as a timestamp offset of -30:00. That is untrusted
@@ -881,7 +1093,7 @@ def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional
             logger.exception("Parser %s failed for line", key)
             continue
 
-    result = custom.custom_parse(line, "after", now=now)
+    result = custom.custom_parse(original, "after", now=now)
     if result is not None:
         return result
 
@@ -895,7 +1107,7 @@ def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional
         logger.exception("Adaptive parser failed for line")
         adaptive_event = None
     if adaptive_event is not None:
-        return adaptive_event
+        return as_received(adaptive_event)
 
     # Fallback to raw message if nothing matches. A leading <PRI> is still
     # honored so facility/severity survive for non-standard formats.
@@ -913,13 +1125,13 @@ def autodetect_and_parse(line: str, *, mode: Optional[str] = None, now: Optional
         severity=severity,
         ts=None,
         ts_orig="",
-        host=guess_hostname(),
+        host=sender or guess_hostname(),
         app=None,
         pid=None,
         msgid=None,
         sd={},
         msg=sanitize_message(body),
-        raw=line,
+        raw=original,
         source_hint="unknown",
     )
 

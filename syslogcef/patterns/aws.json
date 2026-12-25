@@ -1,0 +1,62 @@
+{
+  "patterns": [
+    {
+      "name": "aws_load_balancer",
+      "description": "Access logs of classic and application load balancers.",
+      "match": "msg",
+      "contains": [
+        "Z ",
+        " \""
+      ],
+      "regex": "^(?:\\w{2,5} )?\\d{4}-\\d\\d-\\d\\dT[\\d:.]{8,16}Z (?:\\S{1,255}) (?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5}) (?:-|(?P<dst>[0-9A-Fa-f:.]{2,45}):(?P<dpt>\\d{1,5}))(?: -?[\\d.]{1,16}){3} (?P<outcome>\\d{3}|-) (?:\\d{3}|-) (?:\\d{1,20}) (?:\\d{1,20}) \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\\s\"]{1,8192})[^\"]{0,16}\"",
+      "vendor": "AWS",
+      "product": "Elastic Load Balancing",
+      "examples": [
+        {
+          "line": "2026-12-24T10:11:12.945958Z my-elb 192.0.2.39:2817 10.0.0.1:80 0.000073 0.001048 0.000057 200 200 0 29 \"GET http://www.example.com:80/ HTTP/1.1\"",
+          "expect": {
+            "src": "192.0.2.39",
+            "spt": 2817,
+            "dst": "10.0.0.1",
+            "dpt": 80,
+            "outcome": 200
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_cloudfront",
+      "description": "CloudFront standard access logs, between tabs.",
+      "match": "msg",
+      "contains": [
+        "\t"
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d\\t\\d\\d:\\d\\d:\\d\\d\\t[A-Z0-9-]{2,16}\\t\\d{1,20}\\t",
+      "format": {
+        "type": "csv",
+        "delimiter": "\t"
+      },
+      "fields": {
+        "src": 5,
+        "requestMethod": 6,
+        "dhost": 7,
+        "request": 8,
+        "outcome": 9,
+        "spt": 25
+      },
+      "vendor": "AWS",
+      "product": "CloudFront",
+      "examples": [
+        {
+          "line": "2026-12-24\t10:11:12\tLAX1\t392\t192.0.2.112\tGET\td111111abcdef8.cloudfront.net\t/index.html\t200\t-\tcurl/8\t-\t-\tHit\tid\td111111abcdef8.cloudfront.net\thttps\t23\t0.001\t-\tTLSv1.2\tECDHE\tHit\tHTTP/2.0\t11040",
+          "expect": {
+            "src": "192.0.2.112",
+            "spt": 11040,
+            "outcome": 200,
+            "request": "/index.html"
+          }
+        }
+      ]
+    }
+  ]
+}

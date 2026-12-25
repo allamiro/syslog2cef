@@ -1,0 +1,34 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_dhcp",
+      "description": "The audit log of Windows DHCP servers.",
+      "match": "msg",
+      "contains": [
+        "/",
+        ","
+      ],
+      "regex": "^\\d{1,5},\\d\\d/\\d\\d/\\d\\d,\\d\\d:\\d\\d:\\d\\d,",
+      "format": "csv",
+      "fields": {
+        "event_code": 1,
+        "event_name": 4,
+        "src": 5,
+        "shost": 6,
+        "duser": 9
+      },
+      "vendor": "Microsoft",
+      "product": "DHCP Server",
+      "examples": [
+        {
+          "line": "30,12/24/26,10:11:12,DNS Update Request,192.0.2.169,pc7.example.com,,,0,6,,,,,,,,,0",
+          "expect": {
+            "src": "192.0.2.169",
+            "event_code": 30,
+            "shost": "pc7.example.com"
+          }
+        }
+      ]
+    }
+  ]
+}

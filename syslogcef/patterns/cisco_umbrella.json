@@ -1,0 +1,119 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_umbrella_dns",
+      "description": "Umbrella DNS log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "\",\""
+      ],
+      "regex": "^\\\"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\",\\\"[^\\\"]{0,512}\\\",\\\"[^\\\"]{0,2048}\\\",\\\"[0-9A-Fa-f:.]{2,45}\\\",\\\"[^\\\"]{0,45}\\\",\\\"(?:Allowed|Blocked|Proxied)\\\",",
+      "format": "csv",
+      "fields": {
+        "suser": 2,
+        "src": 4,
+        "sourceTranslatedAddress": 5,
+        "act": 6,
+        "destinationDnsDomain": 9,
+        "cat": 10
+      },
+      "values": {
+        "act": {
+          "Allowed": "permitted",
+          "Allow": "permitted",
+          "Blocked": "denied",
+          "Block": "denied"
+        }
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "\"2026-12-24 10:11:12\",\"bob\",\"bob,HQ\",\"10.10.1.100\",\"203.0.113.41\",\"Allowed\",\"1 (A)\",\"NOERROR\",\"example.com.\",\"Chat\"",
+          "expect": {
+            "src": "10.10.1.100",
+            "act": "permitted",
+            "destinationDnsDomain": "example.com."
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_umbrella_audit",
+      "description": "Umbrella administrator audit log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "\",\""
+      ],
+      "regex": "^\\\"\\d{1,20}\\\",\\s?\\\"\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\",",
+      "format": "csv",
+      "fields": {
+        "externalId": 1,
+        "suser": 3,
+        "event_name": 5,
+        "act": 6,
+        "src": 7
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "\"1234567890\",\"2026-12-24 10:11:12\",\"bob@example.com\",\"bob\", \"logexportconfigurations\", \"update\",\"192.0.2.144\",\"version: 4\",\"version: 5\"",
+          "expect": {
+            "src": "192.0.2.144",
+            "suser": "bob@example.com",
+            "act": "update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_umbrella_firewall",
+      "description": "Umbrella cloud firewall log, exported as CSV.",
+      "match": "msg",
+      "contains": [
+        "BOUND"
+      ],
+      "regex": "^\\\"?\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\\"?,\\s?\\\"?\\[[^\\]]{0,256}\\]\\\"?,(?:[^,]{0,256},){2}\\s?\\\"?(?:IN|OUT)BOUND\\\"?,",
+      "format": "csv",
+      "fields": {
+        "deviceDirection": 5,
+        "proto": 6,
+        "src": 8,
+        "spt": 9,
+        "dst": 10,
+        "dpt": 11,
+        "act": 14
+      },
+      "values": {
+        "act": {
+          "Allowed": "permitted",
+          "Allow": "permitted",
+          "Blocked": "denied",
+          "Block": "denied",
+          "ALLOW": "permitted",
+          "BLOCK": "denied"
+        },
+        "deviceDirection": {
+          "INBOUND": "0",
+          "OUTBOUND": "1"
+        }
+      },
+      "vendor": "Cisco",
+      "product": "Umbrella",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12,[211039844],Passive Monitor,CDFW Tunnel Device,OUTBOUND,6,84,10.17.3.4,51000,192.0.2.12,443,ams1.edc,12,ALLOW",
+          "expect": {
+            "src": "10.17.3.4",
+            "spt": 51000,
+            "dst": "192.0.2.12",
+            "dpt": 443,
+            "act": "permitted",
+            "deviceDirection": 1
+          }
+        }
+      ]
+    }
+  ]
+}

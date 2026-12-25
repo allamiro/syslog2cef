@@ -1,0 +1,27 @@
+{
+  "patterns": [
+    {
+      "name": "barracuda_waf_access",
+      "description": "Access log (TR) of the Barracuda Web Application Firewall. It names the service first, then the client.",
+      "match": "msg",
+      "contains": [
+        "TR "
+      ],
+      "regex": "^(?:\\S{1,255} )?TR (?P<dst>[0-9A-Fa-f:.]{2,45}) (?P<dpt>\\d{1,5}) (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) \\\"[^\\\"]{0,512}\\\" \\\"[^\\\"]{0,512}\\\" (?:\\\"-\\\"|(?P<requestMethod>[A-Z]{3,16})) \\S{1,16} (?:\\\"-\\\"|(?P<dhost>\\S{1,255})) (?:HTTP/[\\d.]{1,3}|\\\"-\\\") (?P<outcome>\\d{3}) ",
+      "vendor": "Barracuda",
+      "product": "WAF",
+      "examples": [
+        {
+          "line": "<134>2026-12-24 10:11:12.959 +0100  waf1 TR 203.0.113.144 443 192.0.2.112 8210 \"-\" \"-\" GET TLSv1.2 www.example.com HTTP/1.1 404 791 293 0 3 10.0.0.1 443 0 \"-\" INTERNAL DEFAULT",
+          "expect": {
+            "src": "192.0.2.112",
+            "spt": 8210,
+            "dst": "203.0.113.144",
+            "dpt": 443,
+            "outcome": 404
+          }
+        }
+      ]
+    }
+  ]
+}

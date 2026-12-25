@@ -1,0 +1,27 @@
+{
+  "patterns": [
+    {
+      "name": "squid",
+      "description": "Squid, native log format.",
+      "match": "msg",
+      "contains": [
+        "/",
+        " "
+      ],
+      "regex": "^\\d{9,11}\\.\\d{3} +\\d{1,12} (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<act>[A-Z_]{3,64})/(?P<outcome>\\d{3}) \\d{1,20} (?P<requestMethod>[A-Z_]{3,16}) (?P<request>\\S{1,8192}) (?:-|(?P<duser>\\S{1,256})) [A-Z_]{3,64}/(?:(?P<dst>[0-9A-Fa-f:.]{2,45})(?= )|\\S{1,255})",
+      "vendor": "Squid",
+      "product": "Squid",
+      "examples": [
+        {
+          "line": "1798107072.899  16867 192.0.2.111 TCP_TUNNEL/200 6256 CONNECT www.example.com:443 - HIER_DIRECT/203.0.113.134 -",
+          "expect": {
+            "src": "192.0.2.111",
+            "dst": "203.0.113.134",
+            "act": "TCP_TUNNEL",
+            "outcome": 200
+          }
+        }
+      ]
+    }
+  ]
+}

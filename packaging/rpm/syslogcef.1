@@ -29,7 +29,9 @@ parser rejects is still converted as a raw-message event and a
 warning is logged; the stream never aborts.
 .PP
 Vendor mappings for Cisco ASA/IOS, Palo Alto, Fortinet, Check Point,
-Juniper SRX, Sophos, pfSense/OPNsense, F5 BIG-IP, VMware, and generic Linux are bundled and selected automatically from
+Juniper SRX, Sophos, pfSense/OPNsense, F5 BIG-IP, VMware, SonicWall, WatchGuard,
+Meraki, Cisco ISE, NetScaler, MikroTik, Symantec Endpoint Protection, Windows and
+generic Linux, and pattern files for further products, are bundled and selected automatically from
 message content. The Linux mapping reports the addresses, users, commands
 and verdicts stated by sshd, sudo, su, PAM and netfilter messages. Log
 content is treated as untrusted input: CEF header
@@ -72,6 +74,10 @@ Force a specific parser instead of auto-detection. One of
 .BR cisco_seq ,
 .BR iso_syslog ,
 .BR kv ,
+.BR meraki ,
+.BR netscaler ,
+.B record
+(CEF, LEEF or PAN\-OS CSV without a syslog header),
 or the name of a pattern loaded with
 .BR \-\-patterns .
 A line the parser rejects is converted as a raw-message event (no
@@ -268,7 +274,7 @@ failure by
 Required. Unique name; must not be a built\-in parser name.
 .TP
 .B regex
-Required. A Python regular expression. Shorthands \fB%{\fR\fINAME\fR\fB}\fR
+Required unless \fBformat\fR is given. A Python regular expression. Shorthands \fB%{\fR\fINAME\fR\fB}\fR
 (match without capturing) and \fB%{\fR\fINAME\fR\fB:\fR\fIfield\fR\fB}\fR
 (capture as \fIfield\fR) insert a predefined regex. \fINAME\fR is one
 of
@@ -310,6 +316,27 @@ event (built\-in parser, line pattern, adaptive fallback, or forced
 The first matching msg pattern wins. Every named group becomes a field;
 the header group names above are not allowed.
 .TP
+.B format
+Read the text as \fBjson\fR, \fBkv\fR (key=value pairs) or \fBcsv\fR
+instead of by regex. An object sets options: \fBtype\fR, and for kv
+\fBpair_separator\fR and \fBvalue_separator\fR, for csv \fBdelimiter\fR
+and \fBcolumns\fR (a list of names).
+.TP
+.B fields
+With \fBformat\fR: an object of field name to the key, JSON path
+(\fIclient.ip\fR) or CSV column number (from 1) that fills it, or a list of
+them, of which the first with a value is used.
+.TP
+.B values
+An object of field name to an object of value to replacement, such as
+\fI{"act": {"Deny": "denied"}}\fR. Case is ignored.
+.TP
+.B contains
+A text, or a list of texts, that must occur; tested first.
+.TP
+.BR vendor ", " product
+The CEF device vendor and product. No mapping file is needed then.
+.TP
 .B timestamp_format
 Line patterns only; required exactly when the regex has a \fBts\fR
 group. A
@@ -329,14 +356,23 @@ A bundled mapping name
 .RB ( checkpoint ,
 .BR cisco_asa ,
 .BR cisco_ios ,
+.BR cisco_ise ,
 .BR f5 ,
 .BR fortinet ,
+.BR generic ,
 .BR juniper_srx ,
 .BR linux ,
+.BR meraki ,
+.BR mikrotik ,
+.BR netscaler ,
 .BR palo_alto ,
 .BR pfsense ,
+.BR sonicwall ,
 .BR sophos ,
-.BR vmware )
+.BR symantec_ep ,
+.BR vmware ,
+.BR watchguard ,
+.BR windows )
 or a mapping JSON file, relative paths being resolved against the
 pattern file's directory. Used for the events the pattern matches; a
 matching msg pattern's mapping takes precedence over a line pattern's,

@@ -44,10 +44,10 @@ syslogcef = "syslogcef.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "."}
-packages = ["syslogcef", "syslogcef.mappings"]
+packages = ["syslogcef", "syslogcef.mappings", "syslogcef.fields", "syslogcef.patterns"]
 
 [tool.setuptools.package-data]
-syslogcef = ["mappings/*.json", "dictionary.json"]
+syslogcef = ["mappings/*.json", "fields/*.json", "patterns/*.json", "dictionary.json"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

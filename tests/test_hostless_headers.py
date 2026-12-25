@@ -33,4 +33,4 @@ def test_program_is_not_taken_for_the_host(header, rest, app, pid, msg):
 @pytest.mark.parametrize("host", ["fw1", "fw1.example.com", "192.0.2.1", "2001:db8::1", "[2001:db8::1]"])
 def test_a_host_is_still_the_host(header, host):
     event = parse_syslog(f"{header}{host} sshd[7]: hello")
-    assert (event.host, event.app, event.pid, event.msg) == (host, "sshd", "7", "hello")
+    assert (event.host, event.app, event.pid, event.msg) == (host.strip("[]"), "sshd", "7", "hello")

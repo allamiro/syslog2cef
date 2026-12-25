@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, FrozenSet, Optional
 
-from .firewalls import EXTRA_NAMES, read as read_firewall
+from .devices import read as read_device
+from .embedded import read as read_embedded
+from .firewalls import EXTRA_NAMES, read as read_firewall, tidy
 from .firewalls import FIELD_NAMES as _FIREWALL_NAMES
 from .linux import FIELD_NAMES, extract_fields, fields_from_pairs
 from .parsers import ParsedEvent
@@ -35,6 +37,10 @@ class NormalizedEvent(ParsedEvent):
     extras: Dict[str, Any] = None
     # Bundled mapping of a device recognized by the structure of its message.
     vendor: Optional[str] = None
+    # The mapping of a CEF or LEEF record, which names its own vendor.
+    record_mapping: Optional[Dict[str, Any]] = None
+    # Name of the pattern shipped with syslogcef that read the message, if any.
+    bundled_pattern: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.kv is None:
@@ -152,9 +158,43 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     proto = normalized.kv.get("proto")
     # Set even when empty, so that "proto_name=" in the message never shows.
     extras["proto_name"] = _protocol_name(proto) if proto else ""
-    if normalized.vendor is None:
+    embedded = read_embedded(normalized.app, msg)
+    if embedded is not None:
+        normalized.record_mapping, fields, severity = embedded
+        extras.update(fields)
+        if normalized.severity is None and severity is not None:
+            normalized.severity = _syslog_severity(int(severity))
+    elif normalized.vendor is None and not _read_bundled_pattern(normalized):
         _derive_linux_fields(normalized)
     return normalized
+
+
+def _read_bundled_pattern(event: NormalizedEvent) -> bool:
+    from .custom import read_bundled
+
+    found = read_bundled(event.app, event.msg.lstrip(), event.raw)
+    if found is None:
+        return False
+    event.bundled_pattern, event.record_mapping, fields = found
+    host = fields.pop("host", None)
+    if host:
+        event.host = host
+        _derive_device_host(event)
+    captured = _captured_names(event)
+    for name in _FIREWALL_NAMES + EXTRA_NAMES:
+        # As above: what looked like a pair in this message is not one.
+        if name not in captured:
+            event.kv.pop(name, None)
+    for name, value in fields.items():
+        if name not in captured:
+            event.kv[name] = value
+    event.extras["proto_name"] = _protocol_name(event.kv["proto"]) if event.kv.get("proto") else ""
+    return True
+
+
+def _syslog_severity(cef_severity: int) -> int:
+    """The syslog level for a CEF severity, for a message without a priority."""
+    return 2 if cef_severity >= 9 else 3 if cef_severity >= 7 else 4 if cef_severity >= 4 else 6
 
 
 def _protocol_name(proto: str) -> str:
@@ -177,10 +217,16 @@ def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
 
 
 def _derive_firewall_fields(event: NormalizedEvent) -> None:
-    found = read_firewall(event.app, event.msgid, event.sd, event.msg)
-    if found is None:
-        return
-    event.vendor, fields = found
+    device = read_device(event.source_hint, event.app, event.msg.lstrip(), event.raw.lstrip())
+    if device is not None:
+        event.vendor, fields = device[0], tidy(device[1])
+    else:
+        found = read_firewall(event.app, event.msgid, event.sd, event.msg.lstrip())
+        if found is None:
+            return
+        event.vendor, fields = found
+    if fields.get("host"):
+        event.kv["host"] = fields["host"]
     captured = _captured_names(event)
     # Text such as a logged URL may hold "src=192.0.2.1". This message was
     # read by its own syntax, so what looked like a pair in it is not one.
@@ -205,10 +251,15 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
                 del store[name]
     if "event_code" in event.kv and _extract_event_code(event.msg):
         return
-    found = extract_fields(event.app, event.msg)
-    for key, value in found.items():
-        event.kv.setdefault(key, value)
-    fields = found or fields_from_pairs(event.app, event.msg, event.kv)
+    # A JSON line that is no journal record keeps its fields in the raw text.
+    raw = event.raw.lstrip() if not event.msg or event.source_hint in ("rsyslog", "journald") or not event.app else ""
+    found = extract_fields(event.app, event.msg.lstrip(), raw)
+    fields = dict(found) if found else {}
+    if not fields and found is None:
+        fields = fields_from_pairs(event.app, event.msg, event.kv)
+    else:
+        for key, value in fields.items():
+            event.kv.setdefault(key, value)
     # What a pattern file captured wins over the built-in reading.
     for name in _captured_names(event):
         if name in FIELD_NAMES and event.kv.get(name):

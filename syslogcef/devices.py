@@ -1,0 +1,389 @@
+"""Messages of further network and security devices.
+
+SonicWall, MikroTik RouterOS, Cisco Meraki, WatchGuard Firebox, Symantec
+Endpoint Protection and Cisco ISE. As in :mod:`syslogcef.firewalls`, a
+message is recognized by its structure and taken apart by its own syntax.
+Where text chosen by somebody else could pose as a field (a file name with
+``,Remote Host IP: 192.0.2.1`` in it), a field found twice is left out.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Callable, Dict, List, Optional, Tuple
+
+from .firewalls import pick
+from .fields import load_fields
+from .utils import KEY_VALUE_RE, is_ip
+from .windows import read as read_windows
+
+Fields = Dict[str, Optional[str]]
+
+_DEVICES = load_fields("devices")
+
+_VERDICT = re.compile(r"(?<![A-Za-z])(?:(?P<deny>BLOCK|DROP|REJECT|DENY|DENIED)|(?P<allow>ALLOW|ACCEPT))(?:ED|PED)?(?![A-Za-z])", re.IGNORECASE)
+
+
+def _pairs(text: str) -> Dict[str, str]:
+    """The key=value pairs of *text*; the first of each name counts."""
+    pairs: Dict[str, str] = {}
+    for match in KEY_VALUE_RE.finditer(text):
+        value = match.group("value")
+        if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+            value = value[1:-1]
+        pairs.setdefault(match.group("key"), value)
+    return pairs
+
+
+def _verdict(text: str) -> Optional[str]:
+    match = _VERDICT.search(text)
+    if match is None:
+        return None
+    return "denied" if match.group("deny") else "permitted"
+
+
+def _endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
+    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80`` or an address alone."""
+    if is_ip(text):
+        return text, None
+    host, _, port = text.rpartition(":")
+    host = host.strip("[]")
+    return (host, port) if port.isdigit() and is_ip(host) else (None, None)
+
+
+def _mac(text: Optional[str]) -> Optional[str]:
+    digits = re.sub(r"[:.-]", "", text or "")
+    if re.fullmatch(r"[0-9A-Fa-f]{12}", digits) and digits != "0" * 12:
+        return ":".join(digits[i:i + 2] for i in range(0, 12, 2))
+    return None
+
+
+# -- SonicWall: id=firewall sn=... m=<event> msg="..." src=ip:port:interface ----
+
+_SONICWALL_RE = re.compile(r"id=\S{1,64}\s+sn=[0-9A-Za-z]{4,32}\s|sn=[0-9A-Fa-f]{12}\s")
+
+
+def _sonicwall_end(value: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    parts = value.split(":")
+    if is_ip(value):
+        return value, None, None
+    return parts[0], parts[1] if len(parts) > 1 else None, parts[2] if len(parts) > 2 else None
+
+
+def _read_sonicwall(app: Optional[str], msg: str) -> Optional[Fields]:
+    if not _SONICWALL_RE.match(msg):
+        return None
+    pairs = _pairs(msg)
+    code = pairs.get("m", "" if "pri" in pairs else "-")
+    if code and not code.isdigit():
+        return None
+    fields: Fields = {
+        "event_code": code or "event", "event_name": pairs.get("msg") or f"event {code}".rstrip(),
+        "dvc": pairs.get("fw"), "deviceExternalId": pairs.get("sn"), "suser": pairs.get("usr"),
+        "out": pairs.get("sent"), "in": pairs.get("rcvd"), "rule": pairs.get("rule"),
+        "smac": _mac(pairs.get("srcMac")), "dmac": _mac(pairs.get("dstMac")), "cat": pairs.get("Category"),
+    }
+    fields["src"], fields["spt"], fields["deviceInboundInterface"] = _sonicwall_end(pairs.get("src") or pairs.get("srcV6", ""))
+    fields["dst"], fields["dpt"], fields["deviceOutboundInterface"] = _sonicwall_end(pairs.get("dst") or pairs.get("dstV6", ""))
+    for side, name in (("source", "natSrc"), ("destination", "natDst")):
+        fields[f"{side}TranslatedAddress"], fields[f"{side}TranslatedPort"] = _endpoint(pairs.get(name, ""))
+    fields["proto"], _, fields["app_name"] = pairs.get("proto", "").partition("/")
+    fields["act"] = _verdict(pairs.get("fw_action", "")) or _verdict(pairs.get("msg", ""))
+    if pairs.get("dstname"):
+        fields["request"] = pairs["dstname"] + pairs.get("arg", "")
+    return fields
+
+
+# -- MikroTik RouterOS ----------------------------------------------------------
+
+_MIKROTIK_TOPICS = r"(?P<topics>(?:[a-z][a-z0-9-]{1,31})(?:,[a-z][a-z0-9-]{1,31}){1,5}) "
+_MIKROTIK_RE = re.compile(
+    rf"(?:{_MIKROTIK_TOPICS})?(?P<prefix>[^:]{{0,128}}?)(?P<chain>[\w-]{{1,64}}): in:(?P<in_if>[^,]{{1,64}}?) out:(?P<out_if>[^,]{{1,64}}), "
+    r"(?:connection-mark:\S{1,64} )?(?:connection-state:\S{1,64} )?(?:src-mac (?P<smac>[0-9A-Fa-f:]{17}), )?"
+    r"proto (?P<proto>[\w-]{1,32})(?: \([^)]{0,64}\))?, (?P<src>[0-9A-Fa-f:.\[\]]{2,60})->(?P<dst>[0-9A-Fa-f:.\[\]]{2,60}), "
+)
+_MIKROTIK_NAT_RE = re.compile(r"NAT \((?P<a>[\d.:]{7,21})->(?P<b>[\d.:]{7,21})\)->[\d.:]{7,21}, |NAT [\d.:]{7,21}->\((?P<c>[\d.:]{7,21})->(?P<d>[\d.:]{7,21})\), ")
+_MIKROTIK_LOGIN_RE = re.compile(
+    rf"{_MIKROTIK_TOPICS}(?:(?P<failed>login failure) for user (?P<failed_user>.{{0,256}}) from (?P<failed_src>\S{{2,64}}) via (?P<failed_app>\S{{1,32}})"
+    r"|user (?P<user>.{0,256}) logged (?:in|out) from (?P<src>\S{2,64}) via (?P<app>\S{1,32}))$"
+)
+
+
+def _read_mikrotik(app: Optional[str], msg: str) -> Optional[Fields]:
+    # The chain name ends in a colon and may have been read as the program.
+    text = f"{app}: {msg}" if app and msg.startswith("in:") else msg
+    match = _MIKROTIK_RE.match(text)
+    if match:
+        fields: Fields = {
+            "event_code": match.group("chain"), "event_name": f"firewall {match.group('chain')}",
+            "act": _verdict(match.group("prefix")), "smac": match.group("smac"), "proto": match.group("proto"),
+            "rule": match.group("prefix").strip() or None,
+        }
+        for name in ("in_if", "out_if"):
+            interface = match.group(name)
+            if not interface.startswith("(unknown"):
+                fields["deviceInboundInterface" if name == "in_if" else "deviceOutboundInterface"] = interface
+        fields["src"], fields["spt"] = _endpoint(match.group("src"))
+        fields["dst"], fields["dpt"] = _endpoint(match.group("dst"))
+        nat = _MIKROTIK_NAT_RE.match(text, match.end())
+        if nat and nat.group("b"):
+            fields["sourceTranslatedAddress"], fields["sourceTranslatedPort"] = _endpoint(nat.group("b"))
+        elif nat:
+            fields["destinationTranslatedAddress"], fields["destinationTranslatedPort"] = _endpoint(nat.group("c"))
+        return fields
+    match = _MIKROTIK_LOGIN_RE.match(msg)
+    if match:
+        failed = match.group("failed") is not None
+        return {
+            "event_code": "login.failure" if failed else "login", "event_name": "login failure" if failed else "user session",
+            "duser": match.group("failed_user" if failed else "user"), "src": match.group("failed_src" if failed else "src"),
+            "app_name": match.group("failed_app" if failed else "app"), "act": "denied" if failed else "permitted",
+        }
+    return None
+
+
+# -- Cisco Meraki, by the parser of that name -----------------------------------
+
+_MERAKI_VERDICT_RE = re.compile(r"(allow|deny)\s|.{0,1000}?\spattern: (allow|deny)\s", re.DOTALL)
+_MERAKI_REQUEST_RE = re.compile(r"(?:^|\s)request: (?P<method>[A-Z]{1,16}) (?P<url>\S+)\s*$")
+_MERAKI_MESSAGE_RE = re.compile(r"\smessage: (?P<name>.{1,512})$", re.DOTALL)
+_MERAKI_ARP_RE = re.compile(r"Blocked ARP Packet from (?P<smac>[0-9A-Fa-f:]{17}) with IP (?P<src>[0-9A-Fa-f:.]{2,45})(?:\s|$)")
+
+
+def _read_meraki(app: Optional[str], msg: str) -> Optional[Fields]:
+    pairs = _pairs(msg)
+    kind = app or "event"
+    detail = pairs.get("type") if kind == "events" else None
+    fields: Fields = {
+        "event_code": f"{kind}.{detail}" if detail else kind, "event_name": f"{kind} {detail}" if detail else kind,
+        "proto": pairs.get("protocol", "").partition("/")[0], "smac": _mac(pairs.get("mac") or pairs.get("client_mac")), "threat": pairs.get("signature"),
+        "suser": pairs.get("identity"),
+    }
+    for side, port, address in (("src", "spt", "sport"), ("dst", "dpt", "dport")):
+        fields[side], fields[port] = _endpoint(pairs.get(side, ""))
+        fields[port] = fields[port] or pairs.get(address)
+    if fields["src"] is None:
+        # Wireless events name the client in other ways.
+        fields["src"] = _endpoint(pairs.get("ip_src") or pairs.get("client_ip") or "")[0]
+        blocked = _MERAKI_ARP_RE.match(msg)
+        if blocked:
+            fields.update(event_name="Blocked ARP Packet", act="denied", src=blocked.group("src"), smac=blocked.group("smac"))
+    verdict = _MERAKI_VERDICT_RE.match(msg)
+    if verdict:
+        fields["act"] = "denied" if "deny" in verdict.groups() else "permitted"
+    elif pairs.get("decision"):
+        fields["act"] = _verdict(pairs["decision"])
+    request = _MERAKI_REQUEST_RE.search(msg) if kind == "urls" else None
+    if request:
+        fields["request"] = request.group("url")
+        fields["requestMethod"] = request.group("method") if request.group("method") != "UNKNOWN" else None
+    message = _MERAKI_MESSAGE_RE.search(msg) if fields["threat"] else None
+    if message:
+        fields["event_name"] = message.group("name")
+    return fields
+
+
+# -- WatchGuard Firebox -----------------------------------------------------------
+
+_WATCHGUARD_RE = re.compile(r'(?:.{0,64}?\s)?msg_id="(?P<code>[0-9A-F]{4}-[0-9A-F]{4})"\s?', re.DOTALL)
+_WATCHGUARD_TRAFFIC_RE = re.compile(
+    r"(?P<act>Allow|Deny|Drop) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64}) (?:\d{1,5} )?(?P<proto>[a-z][\w-]{1,15}|\d{1,3}) "
+    r"(?:\d{1,3} \d{1,3} )?(?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?: (?P<spt>\d{1,5}) (?P<dpt>\d{1,5}))?(?:\s|$)"
+)
+_WATCHGUARD_ATTACK_RE = re.compile(
+    r"(?P<threat>(?:IPv[46] )?[A-Za-z][\w -]{2,48}?) (?:against (?P<dst>[0-9A-Fa-f:.]{2,45}) )?from (?:client )?(?P<src>[0-9A-Fa-f:.]{2,45}) detected\."
+)
+_WATCHGUARD_ENDS_RE = re.compile(
+    r"Source IP Address: (?P<src>[0-9A-Fa-f:.]{2,45})(?: Source Port: (?P<spt>\d{1,5}))? Destination IP Address: (?P<dst>[0-9A-Fa-f:.]{2,45})(?: Destination Port: (?P<dpt>\d{1,5}))?(?:\s|$)"
+)
+_WATCHGUARD_FROM_RE = re.compile(
+    r"(?:(?:Blocked \w{4,8}: )?Traffic detected|[\w -]{3,48} negotiation) from (?P<src>[0-9A-Fa-f:.]{2,45}) to (?P<dst>[0-9A-Fa-f:.]{2,45})(?: on port (?P<dpt>\d{1,5}))?[.\s]"
+)
+_WATCHGUARD_POLICY_RE = re.compile(r"\((?P<rule>[^()]{1,128})\)\s*$")
+
+
+def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
+    start = _WATCHGUARD_RE.match(msg)
+    if start is None:
+        return None
+    fields: Fields = {"event_code": start.group("code"), "event_name": msg[start.end():start.end() + 200].strip() or "event"}
+    match = _WATCHGUARD_TRAFFIC_RE.match(msg, start.end())
+    if match:
+        fields.update(match.groupdict())
+        fields["event_name"] = f"traffic {match.group('act')}"
+        fields["act"] = "permitted" if match.group("act") == "Allow" else "denied"
+        pairs = _pairs(msg[match.end():])
+        fields["suser"] = pairs.get("src_user")
+        fields["out"], fields["in"] = pairs.get("sent_bytes"), pairs.get("rcvd_bytes")
+        if pairs.get("dstname"):
+            fields["request"] = pairs["dstname"] + pairs.get("arg", "")
+        policy = _WATCHGUARD_POLICY_RE.search(msg[-200:])
+        if policy:
+            fields["rule"] = policy.group("rule")
+        return fields
+    match = _WATCHGUARD_ATTACK_RE.match(msg, start.end())
+    if match:
+        fields.update(match.groupdict())
+        fields["event_name"] = fields["threat"]
+    else:
+        ends = _WATCHGUARD_ENDS_RE.findall(msg, start.end())
+        found = _WATCHGUARD_FROM_RE.match(msg, start.end())
+        if found:
+            fields["src"], fields["spt"] = _endpoint(found.group("src"))
+            fields["dst"], fields["dpt"] = _endpoint(found.group("dst").rstrip("."))
+            fields["dpt"] = fields["dpt"] or found.group("dpt")
+        elif len(ends) == 1:
+            fields.update(zip(("src", "spt", "dst", "dpt"), ends[0]))
+    return fields
+
+
+# -- Symantec Endpoint Protection Manager ------------------------------------------
+
+_SEP_KEYS = {key: name for name, keys in _DEVICES["symantec_ep"].items() for key in keys}
+_SEP_KEY_RE = re.compile(rf",\s?({'|'.join(sorted(map(re.escape, _SEP_KEYS), key=len, reverse=True))}): ?")
+_SEP_FLOW_RE = re.compile(r",(?:(TCP|UDP|ICMP|IP|ETHERNET|OTHERS),)?(Inbound|Outbound)(?:,(TCP|UDP|ICMP|IP|ETHERNET|OTHERS))?,")
+
+
+def _read_sep(app: Optional[str], msg: str) -> Optional[Fields]:
+    if app != "SymantecServer":
+        return None
+    values: Dict[str, str] = {}
+    repeated = set()
+    keys = list(_SEP_KEY_RE.finditer(msg))
+    for match in keys:
+        name = _SEP_KEYS[match.group(1)]
+        if name in values:
+            repeated.add(name)
+        # A value ends at the next comma, except free text.
+        end = msg.find(",", match.end())
+        values[name] = msg[match.end():end if end != -1 else len(msg)].strip()
+    for name in repeated:
+        del values[name]
+    fields: Fields = {
+        "event_code": "sep", "event_name": values.get("description") or values.get("threat") or "Symantec Endpoint Protection event",
+        "suser": values.get("user"), "rule": values.get("rule"), "threat": values.get("threat"),
+        "fname": values.get("application"), "act": _verdict(values.get("action", "")) or values.get("action"),
+    }
+    local = {"src": values.get("local") or values.get("address"), "spt": values.get("local_port"),
+             "smac": _mac(values.get("local_mac")), "shost": values.get("local_name")}
+    remote = {"src": values.get("remote"), "spt": values.get("remote_port"),
+              "smac": _mac(values.get("remote_mac")), "shost": values.get("remote_name")}
+    flows = _SEP_FLOW_RE.findall(msg)
+    inbound = False
+    if len(flows) == 1:
+        inbound = flows[0][1] == "Inbound"
+        proto = flows[0][0] or flows[0][2]
+        fields["proto"] = proto if proto in ("TCP", "UDP", "ICMP") else None
+        fields["deviceDirection"] = "0" if inbound else "1"
+        fields["event_code"] = "sep.traffic"
+        if fields["event_name"].startswith("Symantec"):
+            fields["event_name"] = f"traffic {values.get('action') or flows[0][1]}"
+    source, target = (remote, local) if inbound else (local, remote)
+    fields.update(source)
+    if len(flows) == 1 or values.get("remote"):
+        fields.update({"dst": target["src"], "dpt": target["spt"], "dmac": target["smac"], "dhost": target["shost"]})
+    if fields.get("proto") is None:
+        # Without a transport the "ports" are types and codes.
+        fields.pop("spt", None)
+        fields.pop("dpt", None)
+    return fields
+
+
+# -- Cisco ISE ----------------------------------------------------------------------
+
+_ISE_RE = re.compile(
+    r"(?:(?P<category>CISE_\w{1,64}):? )?(?:\d{10} \d{1,3} \d{1,3} )?(?:\d{4}-\d\d-\d\d )?[\d:.]{5,16} [+-]\d\d:?\d\d \d{10} "
+    r"(?P<code>\d{5}|\d{4}) (?P<level>[A-Z]{4,8})\s+(?P<name>[^,]{1,256})"
+)
+_ISE_LOGIN_RE = re.compile(r"(?P<result>Accepted|Failed) \S{1,32} for (?:invalid user )?(?P<suser>\S{1,256}) from (?P<src>[0-9A-Fa-f:.]{2,45}) port (?P<spt>\d{1,5}) ssh2$")
+_ISE_PAIR_RE = re.compile(r",\s*(?P<key>[A-Za-z][\w -]{0,63})=(?P<value>(?:\\.|[^,\\])*)")
+
+
+def _read_ise(app: Optional[str], msg: str) -> Optional[Fields]:
+    match = _ISE_RE.match(msg)
+    category = (match and match.group("category")) or app or ""
+    if match is None or not category.startswith("CISE_"):
+        return None
+    pairs: Dict[str, str] = {}
+    for pair in _ISE_PAIR_RE.finditer(msg, match.end()):
+        pairs.setdefault(pair.group("key"), pair.group("value").strip())
+    station = pairs.get("Calling-Station-ID", "")
+    # The first name that holds an address, not the first with a value: a
+    # station is often a MAC address.
+    names = _DEVICES["cisco_ise"]
+    fields = pick({key: value for key, value in pairs.items() if key not in names["src"] or is_ip(value)}, names)
+    fields.update({
+        "event_code": match.group("code"), "event_name": match.group("name"), "cat": category,
+        "act": "permitted" if "Passed" in category else "denied" if "Failed" in category else None, "smac": _mac(station),
+    })
+    login = _ISE_LOGIN_RE.match(pairs.get("OperationMessageText", ""))
+    if login and "src" not in fields:
+        fields.update(src=login.group("src"), spt=login.group("spt"), suser=login.group("suser"))
+        fields["act"] = "permitted" if login.group("result") == "Accepted" else "denied"
+    return fields
+
+
+# -- Citrix NetScaler (ADC), by the parser of that name -----------------------------
+
+_NETSCALER_RE = re.compile(r"(?:[\w-]{1,32} : )?(?:(?P<partition>[a-z]\w{0,63}) )?(?:(?P<module>[A-Z][A-Z0-9_]{1,31}) )?(?P<event>[A-Za-z]\w{1,63}) \d{1,20}(?: \d{1,10})? :\s+")
+_NETSCALER_TAGS_RE = re.compile(r"(?:\[[^\[\]]{0,128}\]){1,16} ")
+# Values run up to " - "; a quoted one may hold anything.
+_NETSCALER_PART_RE = re.compile(r"(?P<key>[A-Z][A-Za-z_]{1,31}(?: ?ip)?):? (?P<value>\"[^\"]*\"|.*)", re.DOTALL)
+
+
+def _read_netscaler(app: Optional[str], msg: str) -> Optional[Fields]:
+    match = _NETSCALER_RE.match(msg)
+    if match is None:
+        return None
+    module, event = match.group("module"), match.group("event")
+    fields: Fields = {"event_code": ".".join(filter(None, (module, event))), "event_name": " ".join(filter(None, (module, event)))}
+    parts: Dict[str, str] = {}
+    for text in _NETSCALER_TAGS_RE.sub("", msg[match.end():]).split(" - "):
+        part = _NETSCALER_PART_RE.match(text.strip())
+        if part:
+            parts.setdefault(part.group("key").lower(), part.group("value").strip().strip('"'))
+    for key, side, port in (("source", "src", "spt"), ("client_ip", "src", "spt"), ("clientip", "src", "spt"), ("remote_ip", "src", "spt"), ("destination", "dst", "dpt"), ("vserver", "dst", "dpt")):
+        address, number = _endpoint(parts.get(key, "").split(" ")[0])
+        if address and not fields.get(side):
+            fields[side], fields[port] = address, number
+    fields["spt"] = fields.get("spt") or parts.get("clientport")
+    user, at, address = parts.get("context", "").rpartition("@")
+    if at:
+        fields["duser"] = user
+        fields["src"] = fields.get("src") or address
+    fields["duser"] = fields.get("duser") or parts.get("user")
+    fields["in"], fields["out"] = parts.get("total_bytes_recv"), parts.get("total_bytes_send")
+    if event in ("LOGIN", "LOGIN_FAILED"):
+        fields["act"] = "permitted" if event == "LOGIN" else "denied"
+    return fields
+
+
+def read(hint: str, app: Optional[str], msg: str, raw: str) -> Optional[Tuple[str, Fields]]:
+    """Return ``(bundled mapping name, fields)``, or ``None`` for other messages."""
+    event = read_windows(msg, raw)
+    if event is not None:
+        return "windows", event
+    if hint == "meraki":
+        return "meraki", _read_meraki(app, msg) or {}
+    if hint == "netscaler" or (hint == "record" and msg.startswith("default ")):
+        fields = _read_netscaler(app, msg)
+        return None if fields is None else ("netscaler", fields)
+    for vendor, marker, reader in _READERS:
+        if marker in msg or app == marker:
+            fields = reader(app, msg)
+            if fields is not None:
+                return vendor, fields
+    return None
+
+
+# A text every message of the device holds, to skip the others cheaply.
+_READERS: Tuple[Tuple[str, str, Callable[[Optional[str], str], Optional[Fields]]], ...] = (
+    ("sonicwall", "sn=", _read_sonicwall),
+    ("mikrotik", " out:", _read_mikrotik),
+    ("mikrotik", " via ", _read_mikrotik),
+    ("watchguard", "msg_id=", _read_watchguard),
+    ("symantec_ep", "SymantecServer", _read_sep),
+    ("cisco_ise", ", ", _read_ise),
+)
+
+__all__: List[str] = ["read"]

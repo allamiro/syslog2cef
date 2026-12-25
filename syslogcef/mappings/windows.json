@@ -1,0 +1,31 @@
+{
+  "deviceVendor": "Microsoft",
+  "deviceProduct": "Windows",
+  "deviceVersion": "auto",
+  "eventClassId": "windows.%(event_code)s",
+  "name": "%(event_name)s",
+  "split_addresses": true,
+  "extensions": {
+    "msg": "%(msg).1023s",
+    "dvchost": "%(dvchost)s",
+    "shost": "%(shost)s",
+    "act": "%(act)s",
+    "outcome": "%(outcome)s",
+    "src": "%(src)s",
+    "spt": "%(spt)s",
+    "dst": "%(dst)s",
+    "dpt": "%(dpt)s",
+    "suser": "%(suser)s",
+    "duser": "%(duser)s",
+    "sproc": "%(sproc)s",
+    "dproc": "%(dproc)s",
+    "cat": "%(cat)s",
+    "reason": "%(reason)s",
+    "externalId": "%(externalId)s",
+    "proto": "%(proto_name)s",
+    "cs2Label": "command",
+    "cs2": "%(command).4000s",
+    "cs1Label": "rawEvent",
+    "cs1": "%(raw)s"
+  }
+}

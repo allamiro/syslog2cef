@@ -441,7 +441,25 @@ class StreamConverter:
         return cef, normalized
 
 
+# A log ID alone is not enough: other products number their logs too.
+_FORTINET_KEYS = frozenset({"devid", "devname", "type", "subtype", "vd"})
+_SOPHOS_KEYS = frozenset({"device", "device_name", "log_type", "log_component", "log_subtype"})
+# The first letters of the serial number of devices that write "log_id=".
+_FORTINET_PRODUCTS = {"FG": "FortiGate", "FW": "FortiGate", "FV": "FortiWeb", "FE": "FortiMail"}
+
+# The product name, but not a visit to vmware.com seen by somebody's proxy
+# or name server, nor a file called vmware-something.
+_VMWARE_RE = re.compile(r"(?<![\w.-])VMware(?![\w-]|\.com\b)|\bcom\.vmware\.|\bESXi\b", re.IGNORECASE)
+
+
+def _names(app: str, word: str) -> bool:
+    """Whether the program name has *word* as a word: "IOS" is not in NETBIOSD."""
+    return word in app and re.search(rf"(?<![A-Z]){word}(?![A-Z])", app) is not None
+
+
 def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
+    if event.record_mapping is not None:
+        return event.record_mapping
     if event.vendor is not None:
         return BUNDLED[event.vendor]
     msg_upper = event.msg.upper()
@@ -450,17 +468,23 @@ def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
     # event_code= field from any other application must not.
     cisco_code = _extract_event_code(event.msg) or ""
 
-    if "%ASA-" in msg_upper or "ASA" in app_upper or cisco_code.startswith(("ASA-", "FTD-")):
+    if "%ASA-" in msg_upper or _names(app_upper, "ASA") or cisco_code.startswith(("ASA-", "FTD-", "PIX-", "FWSM-")):
         return CISCO_ASA
-    if "IOS" in app_upper or "%IOS-" in msg_upper:
+    if _names(app_upper, "IOS") or "%IOS-" in msg_upper:
         return CISCO_IOS
-    if "BIG-IP" in msg_upper or "F5" in app_upper:
+    if "BIG-IP" in msg_upper or _names(app_upper, "F5"):
         return F5
-    if "logid" in event.kv:
+    if "logid" in event.kv and _FORTINET_KEYS & event.kv.keys():
         return FORTINET
     if "log_id" in event.kv:
-        return SOPHOS
-    if "VMWARE" in msg_upper or "ESXI" in msg_upper or "VMWARE" in app_upper:
+        product = _FORTINET_PRODUCTS.get(event.kv.get("device_id", "")[:2])
+        if product is not None:
+            return {**FORTINET, "deviceProduct": product, "eventClassId": "fortinet.%(log_id)s"}
+        if _SOPHOS_KEYS & event.kv.keys():
+            return SOPHOS
+    if "VMWARE" in app_upper or (
+        "linux.src" not in event.extras and ("VMWARE" in msg_upper or "ESXI" in msg_upper) and _VMWARE_RE.search(event.msg)
+    ):
         return VMWARE
     if cisco_code:
         # Other %FAC-SEV-MNEMONIC codes are Cisco IOS style.

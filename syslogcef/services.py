@@ -286,7 +286,7 @@ _SHAPES = {
     "proto": re.compile(r"[A-Za-z][\w-]{1,15}|\d{1,3}"), "requestMethod": re.compile(r"[A-Z]{3,16}"),
     "outcome": re.compile(r"[1-5]\d\d"), "request": re.compile(r"(?:/|\w{2,10}://)\S*"),
 }
-_Found = Tuple[int, int, str, str]
+_Found = Tuple[int, int, str, str, str]
 _ADDRESSES = frozenset({"src", "dst", "local", "remote"})
 _PORTS = frozenset({"spt", "dpt", "local_port", "remote_port"})
 _JSON_PREFIX_RE = re.compile(r"[\w-]{1,64}(?: -)?: ?(?=\{\")")
@@ -326,7 +326,7 @@ def _json(text: str) -> Optional[Fields]:
         return None
     if not isinstance(data, dict):
         return None
-    # field -> (rank, depth, parent, value): the best name, then the outermost.
+    # field -> (rank, depth, parent, value, key): the best name, then the outermost.
     best: Dict[str, _Found] = {}
     ports: Dict[str, List[_Found]] = {}
     level: List[Tuple[str, Dict[str, Any]]] = [("", data)]
@@ -349,7 +349,7 @@ def _json(text: str) -> Optional[Fields]:
                 if not meaning or not isinstance(value, (str, int)) or isinstance(value, bool):
                     continue
                 for field, rank in meaning:
-                    found = (rank, depth, parent, str(value))
+                    found = (rank, depth, parent, str(value), key)
                     if field in best and best[field][:2] <= found[:2]:
                         continue
                     if field in _ADDRESSES:

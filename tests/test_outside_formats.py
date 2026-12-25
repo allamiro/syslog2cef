@@ -133,6 +133,11 @@ def test_json_names(record, expected):
     check(as_json(**record), **expected)
 
 
+def test_a_host_that_connects_to_itself_keeps_both_ends():
+    line = as_json(src_ip="192.0.2.1", dst_ip="192.0.2.1", src_port=4000, dst_port=80)
+    check(line, src="192.0.2.1", spt="4000", dst="192.0.2.1", dpt="80")
+
+
 def test_json_behind_a_name():
     check('vectra_json_audit -: {"user": "bob", "source_ip": "192.0.2.1"}', src="192.0.2.1", duser="bob")
     check('<13>Dec 24 10:11:12 h1 api: bad request {"source_ip": "192.0.2.66"}', src=None)

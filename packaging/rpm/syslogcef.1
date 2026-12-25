@@ -30,7 +30,9 @@ warning is logged; the stream never aborts.
 .PP
 Vendor mappings for Cisco ASA/IOS, F5 BIG-IP, Fortinet, Sophos,
 VMware, and generic Linux are bundled and selected automatically from
-message content. Log content is treated as untrusted input: CEF header
+message content. The Linux mapping reports the addresses, users, commands
+and verdicts stated by sshd, sudo, su, PAM and netfilter messages. Log
+content is treated as untrusted input: CEF header
 and extension values are escaped so crafted messages cannot forge
 header fields or split records.
 .SH OPTIONS

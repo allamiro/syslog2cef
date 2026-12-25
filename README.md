@@ -34,7 +34,9 @@ platforms that consume CEF.
   generic Linux, with automatic mapping selection based on message content.
 - Addresses, ports, protocol, action, interfaces, NAT addresses and access
   list taken from the text of Cisco ASA, FTD and IOS traffic messages
-  (see "Cisco message fields").
+  (see "Cisco message fields"), and addresses, users, commands and verdicts
+  from sshd, sudo, su, PAM and iptables/nftables/ufw messages (see "Linux
+  message fields").
 - Custom mappings supplied as JSON files or Python dictionaries, and custom
   parsers supplied as regex pattern files.
 - Validation of CEF extension values against the ArcSight extension
@@ -317,6 +319,36 @@ cs2Label=accessList cs2=out_in
   `destinationTranslatedAddress` only when they differ from the real ones.
 - `key=value` pairs in the message and fields captured by a pattern file
   win over the extracted ones.
+
+## Linux message fields
+
+The Linux mapping reports what common security messages state in prose:
+
+```text
+sshd[24200]: Failed password for invalid user admin from 203.0.113.7 port 52144 ssh2
+
+act=denied src=203.0.113.7 spt=52144 duser=admin
+```
+
+| Program | Messages | Fields |
+| ------- | -------- | ------ |
+| sshd | Logins, invalid users, disconnects, failed negotiation | `src`, `spt`, `duser`, `act` |
+| sudo | Commands run and refused | `suser`, `duser`, `act`, the command in `cs2` |
+| su, PAM | Switched users, failed authentication, sessions | `suser`, `duser`, `act`, `src` |
+| Kernel | iptables, nftables and ufw log lines | `src`, `spt`, `dst`, `dpt`, `proto`, the interfaces, `act` |
+| Any other | `key=value` pairs with these meanings, when valid | `src`, `spt`, `dst`, `dpt`, `proto`, `act`, `suser`, `duser` |
+
+- `duser` is the account being logged in to or switched to; `suser` is the
+  user who asked for it.
+- `act` is `permitted` or `denied`, and absent when the message does not
+  say. For a firewall line it comes from the log prefix you configured, such
+  as `[UFW BLOCK]` or `DROP: `.
+- IPv6 addresses go to `c6a2` (source) and `c6a3` (destination).
+- Login names are chosen by whoever connects. A name written to look like an
+  address or a `key=value` pair stays in `duser`.
+- A field captured by a pattern file wins over the built-in reading. In your
+  own mapping, use the names above, or `%(linux.src)s` and so on for exactly
+  the values this table describes.
 
 ## Timestamps without a year
 

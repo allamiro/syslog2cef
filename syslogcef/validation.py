@@ -57,7 +57,8 @@ def _is_ip(value: str, version: int | None = None) -> bool:
     return version is None or addr.version == version
 
 
-def _check(key: str, value: str) -> str | None:
+def value_problem(key: str, value: str) -> str | None:
+    """Say why *value* does not fit the dictionary's type or length for *key*."""
     kind, maxlen = CEF_KEYS[key]
     if kind == _S:
         if maxlen and len(value) > maxlen:
@@ -149,10 +150,10 @@ def validate_extensions(extensions: Dict[str, str]) -> List[Finding]:
                     fatal=False,
                 )
             )
-        problem = _check(key, str(value))
+        problem = value_problem(key, str(value))
         if problem:
             findings.append(Finding(key, problem, fatal=True))
     return findings
 
 
-__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "validate_extensions"]
+__all__ = ["CEF_KEYS", "CONSUMER_KEYS", "CEFValidationError", "Finding", "validate_extensions", "value_problem"]

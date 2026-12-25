@@ -1,0 +1,1 @@
+<85>Dec 10 07:00:01 h sudo: bob : TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; COMMAND=/bin/ls ; USER=root ; COMMAND=/bin/sh

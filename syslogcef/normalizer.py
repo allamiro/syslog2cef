@@ -180,6 +180,10 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     return normalized
 
 
+# A header field can also hold the first word of a message.
+_PROGRAM_RE = re.compile(r"[A-Za-z][\w./-]{0,62}")
+
+
 def _read_bundled_pattern(event: NormalizedEvent) -> bool:
     found = read_bundled(event.app, event.msg.lstrip(), event.raw)
     if found is None:
@@ -189,6 +193,8 @@ def _read_bundled_pattern(event: NormalizedEvent) -> bool:
     if host:
         event.host = host
         _derive_device_host(event)
+    if event.app and _PROGRAM_RE.fullmatch(event.app):
+        fields.setdefault("sproc", event.app)
     captured = _captured_names(event)
     for name in _FIREWALL_NAMES + EXTRA_NAMES:
         # As above: what looked like a pair in this message is not one.

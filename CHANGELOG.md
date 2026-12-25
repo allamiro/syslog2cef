@@ -59,6 +59,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   risks found by Symantec Endpoint Protection, Palo Alto records after a dash,
   dhcpd leases for IPv6, audit records of new users and groups, HAProxy lines
   without a header and access logs without a status.
+- Events read by a pattern file that ships with syslogcef state the program and
+  the process ID again (`sproc`, `dvcpid`). 0.9.1 left them out for the products
+  that it added. With the mapping `generic`, your own patterns report `dvcpid`.
 - In a pattern file with `"format": "json"`, the last name of a path may hold
   dots itself: `output_fields.fd.name`.
 

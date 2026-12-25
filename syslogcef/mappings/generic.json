@@ -45,6 +45,7 @@
     "deviceDirection": "%(deviceDirection)s",
     "destinationDnsDomain": "%(destinationDnsDomain)s",
     "sproc": "%(sproc)s",
+    "dvcpid": "%(dvcpid)s",
     "dproc": "%(dproc)s",
     "start": "%(start)s",
     "end": "%(end)s",

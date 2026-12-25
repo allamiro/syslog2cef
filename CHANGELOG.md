@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- The products in the first item under Added change vendor, product and event
+  class ID, as in 0.9.1. SIEM rules that find them as `Linux|Syslog` must use
+  the new names. For Falco and Symantec Endpoint Security (cloud) the user is
+  in `suser`, not `duser`.
+
 ### Security
 
 - One long line can no longer keep the program busy. In a line of unknown
@@ -30,6 +37,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The client is read from access log lines without a status, and from those
   with a URL of more than 4,096 characters.
+
+### Added
+
+- More formats that are recognized now: Aruba CX switches, Azure network
+  security group flow logs, Cisco Secure Email Gateway (web interface),
+  Cloudflare Logpush (network analytics and device monitoring), Cortex XDR
+  agent events, Exchange HttpProxy, Falco, Kubernetes audit events from Azure,
+  Nozomi Networks variables, PingFederate, SentinelOne alerts, Sublime
+  Security, Symantec Endpoint Security (cloud), Trellix ePO in the cloud and
+  with the names of its database, version 3 of the AWS VPC flow logs, access to
+  ESXi with the shared secret, and Wiz Defend. Each is a pattern file.
+  FortiManager and structured messages of other Junos programs than the
+  firewall are recognized too.
+- The source, and more, from messages of products that were known: the client
+  behind the tunnel in Netskope records, IPv6 clients of Istio, ICMP in Azure
+  Firewall, Barracuda WAF users with a space in the name, PingDirectory over
+  syslog, QNAP and Veeam in more wordings, later parts of a Cisco ISE message,
+  Firepower events with `%NGIPS` or without a code, ASA messages without the
+  colon, access points that leave or are assigned, FortiMail virus events,
+  risks found by Symantec Endpoint Protection, Palo Alto records after a dash,
+  dhcpd leases for IPv6, audit records of new users and groups, HAProxy lines
+  without a header and access logs without a status.
+- In a pattern file with `"format": "json"`, the last name of a path may hold
+  dots itself: `output_fields.fd.name`.
 
 ## [0.9.1] - 2026-12-25
 
@@ -57,34 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One byte that is not UTF-8 no longer stops `... | syslogcef`. Standard input
   is read like a file: as UTF-8, with `\ufffd` for what is not.
 
-- An HTTP login name can no longer choose the source address of a web server's
-  access log. The name `a | 192.0.2.66 - b` was taken for a column, and the
-  address in it for the client. Anyone who could send a request to the server
-  could do this, without a valid login.
-
 ### Added
 
-- More formats that are recognized now: Aruba CX switches, Azure network
-  security group flow logs, Cisco Secure Email Gateway (web interface),
-  Cloudflare Logpush (network analytics and device monitoring), Cortex XDR
-  agent events, Exchange HttpProxy, Falco, Kubernetes audit events from Azure,
-  Nozomi Networks variables, PingFederate, SentinelOne alerts, Sublime
-  Security, Symantec Endpoint Security (cloud), Trellix ePO in the cloud and
-  with the names of its database, version 3 of the AWS VPC flow logs, access to
-  ESXi with the shared secret, and Wiz Defend. Each is a pattern file.
-  FortiManager and structured messages of other Junos programs than the
-  firewall are recognized too.
-- The source, and more, from messages of products that were known: the client
-  behind the tunnel in Netskope records, IPv6 clients of Istio, ICMP in Azure
-  Firewall, Barracuda WAF users with a space in the name, PingDirectory over
-  syslog, QNAP and Veeam in more wordings, later parts of a Cisco ISE message,
-  Firepower events with `%NGIPS` or without a code, ASA messages without the
-  colon, access points that leave or are assigned, FortiMail virus events,
-  risks found by Symantec Endpoint Protection, Palo Alto records after a dash,
-  dhcpd leases for IPv6, audit records of new users and groups, HAProxy lines
-  without a header and access logs without a status.
-- In a pattern file with `"format": "json"`, the last name of a path may hold
-  dots itself: `output_fields.fd.name`.
 - Formats that are recognized now: Apache HTTP Server error logs, Atlassian
   audit events, AWS VPC flow logs (also with more fields, and of ECS tasks),
   transit gateway flow logs, GuardDuty and Security Hub, Cisco Umbrella proxy,
@@ -104,11 +109,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failures`; HAProxy, dhcpd with IPv6, dnsmasq, OpenVPN and audit records of
   encryption keys.
 - More names of addresses in JSON, and lists that hold one value.
-
-### Changed
-
-- JSON messages take about 6% less work to convert than in 0.9.0, although more
-  products are looked for. An address is checked once, not several times.
 
 ### Fixed
 

@@ -131,7 +131,7 @@ KUBE = json.dumps({"category": "kube-audit", "properties": {"log": json.dumps({
     (f'<37>1 2026-12-24T10:11:12Z srx1 sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.40 username="bob\\" source-address=\\"203.0.113.66" source-address="{SRC}"] '
      "1,2026/12/24 10:11:12,0070,TRAFFIC,end,2561,2026/12/24 10:11:12,203.0.113.66,203.0.113.9,0.0.0.0,0.0.0.0,r,,,ssl", SRC),
     (HEADER + f'httpd[7]: {SRC} - a | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', SRC),
-    (HEADER + f'httpd[7]: {SRC} - {"a" * 100} {"b" * 90}|{"c" * 100} | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', None),
+    (HEADER + f'httpd[7]: {SRC} - {"a" * 100} {"b" * 90}|{"c" * 100} | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', SRC),
     (HEADER + 'httpd[7]: pc7.example.com - a | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', None),
     ('{"c-ip":"%s","x-c-country":"US","x-cs-src-ip":"-","cs-uri":"/?x-cs-src-ip=203.0.113.66"}' % SRC, SRC),
 ], ids=["kubernetes", "ping_federate", "barracuda", "sshd", "junos", "login_name", "long_login_name", "client_name", "netskope"])

@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.8.0
+Version:        0.8.1
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,9 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.8.1-1
+- Security: recognize a device only by how its message starts
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.8.0-1
 - Recognize Palo Alto, Juniper SRX, pfSense, Check Point, SonicWall,
   WatchGuard, Meraki, Cisco ISE, NetScaler, MikroTik, Symantec and Windows

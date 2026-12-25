@@ -251,7 +251,7 @@ def _derive_linux_fields(event: NormalizedEvent) -> None:
         for name in _LINUX_NAMES:
             if name in store:
                 del store[name]
-    if "event_code" in event.kv and not is_login_program(event.app) and _extract_event_code(event.msg):
+    if "event_code" in event.kv and device_code(event):
         return
     # A JSON line that is no journal record keeps its fields in the raw text.
     raw = event.raw.lstrip() if not event.msg or event.source_hint in ("rsyslog", "journald") or not event.app else ""
@@ -335,7 +335,7 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
         if canonical not in event.kv and alias in event.kv:
             event.kv[canonical] = event.kv[alias]
 
-    cisco_code = None if is_login_program(event.app) else _extract_event_code(event.msg)
+    cisco_code = device_code(event)
     if cisco_code and "event_code" not in event.kv:
         event.kv["event_code"] = cisco_code
     if cisco_code:
@@ -370,13 +370,49 @@ CISCO_CODE_RE = re.compile(r"%([A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*-\d-[A-Z0-9_]+)")
 CISCO_CLASS_CODE_RE = re.compile(r"%(ASA|FTD|PIX)-[a-z][a-z0-9_-]{0,31}-(\d-\d+)")
 
 
-def _extract_event_code(msg: str) -> Optional[str]:
-    # Cisco style codes (%ASA-6-106100, %SEC-6-IPACCESSLOGRP, %LINK-3-UPDOWN)
-    # may appear at the start of the message or after an inline timestamp.
-    match = CISCO_CODE_RE.search(msg)
+# What a device may write before its message: times, counters, zones, a PRI,
+# a name with a digit. A word is none of these: text after one may have been
+# chosen by whoever caused the message ("login failed for %ASA-...").
+_HEADER_TOKEN = r"(?:(?=\S{0,64}\d)[^\s%=\"'(<]{1,65}|<\d{1,6}>:?|\*?[A-Z][a-z]{2}|[A-Z]{1,5}:?|[:\]*.]{1,3})"
+_OPENING_RE = re.compile(rf"\s*(?:{_HEADER_TOKEN}\s+){{0,12}}")
+# Without a program, one more word can only be the name of the device.
+_OPENING_WITH_HOST_RE = re.compile(rf"\s*(?:{_HEADER_TOKEN}\s+){{0,6}}[\w.-]{{1,128}}:?\s+(?:{_HEADER_TOKEN}\s+){{0,8}}")
+_PAIR_START_RE = re.compile(r"[\w-]{1,64}=")
+
+
+def _opens_with(event: ParsedEvent, regex: "re.Pattern[str]") -> "Optional[re.Match[str]]":
+    """Match *regex* where the device's own message starts, and only there."""
+    if is_login_program(event.app):
+        return None
+    opening = _OPENING_RE.match(event.msg)
+    match = regex.match(event.msg, opening.end()) if opening else None
+    if match is None and (event.app is None or event.app.isdigit()):
+        opening = _OPENING_WITH_HOST_RE.match(event.msg)
+        match = regex.match(event.msg, opening.end()) if opening else None
+    return match
+
+
+def opens_with_pair(event: ParsedEvent) -> bool:
+    """Whether the message is a list of ``key=value`` pairs from its start."""
+    return _opens_with(event, _PAIR_START_RE) is not None
+
+
+def opens_with_product(event: ParsedEvent, regex: "re.Pattern[str]") -> bool:
+    """Whether the message starts with the product name *regex* describes."""
+    return _opens_with(event, regex) is not None
+
+
+def device_code(event: ParsedEvent) -> Optional[str]:
+    """The Cisco style code (``ASA-6-106100``, ``LINK-3-UPDOWN``) of a message.
+
+    It stands at the start of the message, or after an inline timestamp.
+    """
+    if "%" not in event.msg:
+        return None
+    match = _opens_with(event, CISCO_CODE_RE)
     if match:
         return match.group(1)
-    match = CISCO_CLASS_CODE_RE.search(msg)
+    match = _opens_with(event, CISCO_CLASS_CODE_RE)
     if match:
         return f"{match.group(1)}-{match.group(2)}"
     return None

@@ -11,7 +11,7 @@ from typing import Any, Mapping, Optional, Tuple
 from . import custom
 from .parsers import ParsedEvent, ParserError, autodetect_and_parse
 from .linux import is_login_program
-from .normalizer import NormalizedEvent, _extract_event_code, normalize
+from .normalizer import NormalizedEvent, device_code, normalize, opens_with_pair, opens_with_product
 from .utils import sanitize_message
 from .mappings import BUNDLED, CISCO_ASA, CISCO_IOS, F5, FORTINET, LINUX, SOPHOS, VMWARE
 from .cef import HEADER_KEYS, CEFEvent, build_cef
@@ -447,6 +447,7 @@ _FORTINET_PRODUCTS = {"FG": "FortiGate", "FW": "FortiGate", "FV": "FortiWeb", "F
 
 # The product name, but not a visit to vmware.com seen by somebody's proxy
 # or name server, nor a file called vmware-something.
+_BIG_IP_RE = re.compile(r"BIG-IP\b", re.IGNORECASE)
 _VMWARE_RE = re.compile(r"(?<![\w.-])VMware(?![\w-]|\.com\b)|\bcom\.vmware\.|\bESXi\b", re.IGNORECASE)
 
 
@@ -466,17 +467,18 @@ def _guess_mapping(event: NormalizedEvent) -> Mapping[str, Any]:
     app_upper = (event.app or "").upper()
     # Only a %FAC-SEV-MNEMONIC code in the message identifies Cisco; a plain
     # event_code= field from any other application must not.
-    cisco_code = _extract_event_code(event.msg) or ""
+    cisco_code = device_code(event) or ""
 
-    if "%ASA-" in msg_upper or _names(app_upper, "ASA") or cisco_code.startswith(("ASA-", "FTD-", "PIX-", "FWSM-")):
+    if _names(app_upper, "ASA") or cisco_code.startswith(("ASA-", "FTD-", "PIX-", "FWSM-")):
         return CISCO_ASA
-    if _names(app_upper, "IOS") or "%IOS-" in msg_upper:
+    if _names(app_upper, "IOS"):
         return CISCO_IOS
-    if "BIG-IP" in msg_upper or _names(app_upper, "F5"):
+    if _names(app_upper, "F5") or ("BIG-IP" in msg_upper and opens_with_product(event, _BIG_IP_RE)):
         return F5
-    if "logid" in event.kv and _FORTINET_KEYS & event.kv.keys():
+    pairs = ("logid" in event.kv or "log_id" in event.kv) and opens_with_pair(event)
+    if pairs and "logid" in event.kv and _FORTINET_KEYS & event.kv.keys():
         return FORTINET
-    if "log_id" in event.kv:
+    if pairs and "log_id" in event.kv:
         product = _FORTINET_PRODUCTS.get(event.kv.get("device_id", "")[:2])
         if product is not None:
             return {**FORTINET, "deviceProduct": product, "eventClassId": "fortinet.%(log_id)s"}

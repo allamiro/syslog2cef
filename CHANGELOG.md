@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- A login name, URL or other text that a stranger chooses can no longer make
+  a message of a mail, FTP, web or any other server look like an event of a
+  Cisco, FortiGate, Sophos or WatchGuard device. 0.8.0 fixed this for sshd,
+  sudo and su only. A device is now recognized by how its message starts,
+  and `key=value` pairs after words such as "login failed for" no longer
+  fill `src`, `dst` and `act`.
+
 ## [0.8.0] - 2026-12-25
 
 ### Upgrade notes

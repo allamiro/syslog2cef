@@ -185,7 +185,13 @@ def _read_meraki(app: Optional[str], msg: str) -> Optional[Fields]:
 
 # -- WatchGuard Firebox -----------------------------------------------------------
 
-_WATCHGUARD_RE = re.compile(r'(?:.{0,64}?\s)?msg_id="(?P<code>[0-9A-F]{4}-[0-9A-F]{4})"\s?', re.DOTALL)
+# Before it: "FVE6035FD3AE3 (2024-05-10T09:49:05) firewall: ".
+_WATCHGUARD_RE = re.compile(r'(?:[0-9A-Z]{8,20} )?(?:\(?[\dT:.-]{5,32}\) )?(?:[\w-]{1,32}(?:\[\d{1,10}\])?: )?msg_id="(?P<code>[0-9A-F]{4}-[0-9A-F]{4})"\s?', re.DOTALL)
+# A member of a cluster adds its name: "FIREBOX-1 Member2 (...) firewall[10]: ".
+# With a program before them such words may be part of a sentence.
+_WATCHGUARD_MEMBER_RE = re.compile(
+    r'(?:[\w.-]{1,64} ){1,2}(?:\([\dT:.-]{10,32}\) )?[\w-]{1,32}(?:\[\d{1,10}\])?: msg_id="(?P<code>[0-9A-F]{4}-[0-9A-F]{4})"\s?'
+)
 _WATCHGUARD_TRAFFIC_RE = re.compile(
     r"(?P<act>Allow|Deny|Drop) (?P<source_zone>\S{1,64}) (?P<destination_zone>\S{1,64}) (?:\d{1,5} )?(?P<proto>[a-z][\w-]{1,15}|\d{1,3}) "
     r"(?:\d{1,3} \d{1,3} )?(?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45})(?: (?P<spt>\d{1,5}) (?P<dpt>\d{1,5}))?(?:\s|$)"
@@ -203,7 +209,7 @@ _WATCHGUARD_POLICY_RE = re.compile(r"\((?P<rule>[^()]{1,128})\)\s*$")
 
 
 def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
-    start = _WATCHGUARD_RE.match(msg)
+    start = _WATCHGUARD_RE.match(msg) or (_WATCHGUARD_MEMBER_RE.match(msg) if app is None else None)
     if start is None:
         return None
     fields: Fields = {"event_code": start.group("code"), "event_name": msg[start.end():start.end() + 200].strip() or "event"}

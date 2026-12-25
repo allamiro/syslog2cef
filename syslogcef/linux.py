@@ -91,6 +91,9 @@ def is_login_program(app: Optional[str]) -> bool:
     """
     return app in _AUTH_PROGRAMS
 
+# What announces a name in a sentence: "user x", "for 'x", "login: x", but not "user=x".
+_NAME_AHEAD_RE = re.compile(r"\b(?:for|user|username|login|logname|name|account)\b(?!\s?=)", re.IGNORECASE)
+
 # Every field reported here, as "linux.<name>" to mapping templates.
 FIELD_NAMES = (
     "src", "spt", "dst", "dpt", "proto", "act", "suser", "duser",
@@ -144,9 +147,9 @@ def _from_pam(msg: str) -> Dict[str, Optional[str]]:
     return match.groupdict() if match else {}
 
 
-def _from_netfilter(msg: str) -> Dict[str, Optional[str]]:
+def _from_netfilter(app: Optional[str], msg: str) -> Dict[str, Optional[str]]:
     match = _NETFILTER.match(msg)
-    if not match:
+    if not match or (app not in (None, "kernel") and _NAME_AHEAD_RE.search(match.group("prefix"))):
         return {}
     found = {
         "src": match.group("src"),
@@ -176,22 +179,33 @@ def extract_fields(app: Optional[str], msg: str, raw: str = "") -> Optional[Dict
     if app in _AUTH_PROGRAMS:
         return valid_fields(_from_program(app, msg))
     if "SRC=" in msg:
-        return valid_fields(_from_netfilter(msg))
+        return valid_fields(_from_netfilter(app, msg))
     fields = read_service(app, msg, raw)
     if fields is None:
         return None
     return valid_fields({name: value for name, value in fields.items() if value not in _NOTHING})
 
 
+_FIRST_PAIR_RE = re.compile(r"[\w-]=")
+
+
+def _first_pair(msg: str) -> int:
+    match = _FIRST_PAIR_RE.search(msg)
+    return match.start() if match else 0
+
+
 def fields_from_pairs(app: Optional[str], msg: str, kv: Mapping[str, str]) -> Dict[str, str]:
     """Return the usable network and user fields among the pairs of a message.
 
     Programs that log names chosen by a user give none: ``src=192.0.2.1``
-    in such a message may be part of a login name.
+    in such a message may be part of a login name. After a word that
+    announces a name ("login failed for ...") only users are read.
     """
     if app in _AUTH_PROGRAMS or msg.startswith("pam_") or (app or "").endswith("(pam_unix)"):
         return {}
     fields = {key: kv[key] for key in _PAIR_KEYS if key in kv and kv[key] not in _NOTHING}
+    if fields and (str(app).lower() in ("cron", "crond") or _NAME_AHEAD_RE.search(msg, 0, _first_pair(msg))):
+        fields = {key: value for key, value in fields.items() if key in ("suser", "duser")}
     for key in ("suser", "duser"):
         # "[USER=root]" and "[... user=vpxuser] text".
         if fields.get(key, "").endswith("]") and "[" not in fields[key]:

@@ -714,8 +714,8 @@ Be careful with:
 - `app`: in CEF, `app=` means the application protocol (HTTP, SSH). The
   syslog program name is the field `app`, which belongs in CEF `sproc=`.
 - IPv6 addresses: `--validate` accepts only IPv4 in `src` and `dst`. If a
-  field can hold IPv6, see the IPv6 custom fields (`c6a1`, `c6a3`, `c6a4`) in
-  [docs/cef_fields.md](cef_fields.md).
+  field can hold IPv6, set `"split_addresses": true` in the mapping: an IPv6
+  source then goes to `c6a2` and an IPv6 destination to `c6a3`.
 - Values the mapping cannot change: a template copies text, it cannot turn
   `Failed` into `failure`. If your SIEM content expects specific values, match
   them in the regex where you can, or adjust the SIEM side.
@@ -850,10 +850,10 @@ syslogcef --patterns sshd.json --check-patterns
 ```text
 usage: syslogcef [-h] [-o OUTPUT] [-a] [--mode MODE] [--mapping MAPPING]
                  [--patterns FILE] [--tail] [--check-patterns]
-                 [--listen PROTO:PORT] [--send URL] [--eps EPS]
-                 [--multiprocess] [--pool-size POOL_SIZE] [--validate]
-                 [--strict] [--explain] [--stats] [--log-level LOG_LEVEL]
-                 [--version]
+                 [--listen PROTO:PORT] [--send URL] [--syslog-header]
+                 [--eps EPS] [--multiprocess] [--pool-size POOL_SIZE]
+                 [--validate] [--strict] [--explain] [--stats] [--mcp]
+                 [--log-level LOG_LEVEL] [--version]
                  [paths ...]
 syslogcef: error: sshd.json: pattern 'sshd_auth': unknown shorthand %{IPADDR}; known: DATA, GREEDYDATA, HOSTNAME, INT, IP, IPV4, IPV6, LOGLEVEL, MAC, NOTSPACE, NUMBER, PATH, PORT, QUOTEDSTRING, SYSLOGTIMESTAMP, TIMESTAMP_ISO8601, USER, WORD
 ```

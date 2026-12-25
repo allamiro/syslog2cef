@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   class ID**: most were reported as `Linux|Syslog|...|linux.syslog`.
 - A pattern file can read JSON that follows other text, such as
   `door event 7: {...}`: the record starts where the `regex` match ends.
+- `--validate` and `--strict` know the CEF keys `dvcmac`,
+  `destinationTranslatedZoneKey`, `parserVersion` and `parserIdentifier`.
+  They were reported as "not in the ArcSight dictionary", and their values
+  were not checked.
+- `--syslog-header` puts a syslog header in front of each record sent with
+  `--send` to `udp://` or `tcp://`, for collectors that need one:
+  `<134>Jan 18 11:07:53 fw1 CEF:0|...`. Time and host are those of the event.
+  In Python: `create_sender(url, syslog_header=True)`.
+- `docs/cef_fields.md` says what to know when sending to ArcSight or to
+  another SIEM, and lists `c6a2` and `dvcmac`.
 
 ### Changed
 
@@ -30,11 +40,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose structured data starts with `reason`.
 - `sourceAddress`, `destinationPort` and other full names in a CEF record are
   written with their keys, `src` and `dpt`.
+- **A pipe in an extension value is written as `|`, no longer as `\|`.** The
+  CEF standard escapes pipes in the header only, so a SIEM could show the
+  backslash as part of the value. Rules or parsers that look for `\|` in
+  `msg`, `cs1` or another extension must look for `|`. Pipes in the header
+  are escaped as before.
 
 ### Fixed
 
 - A JSON record that stands directly after the host name or program of an
   RFC 5424 header, as CyberArk sends it, was cut apart and lost its start.
+- `--strict` no longer rejects dates that the CEF standard allows: without a
+  year, with milliseconds, or with a time zone
+  (`Jan 18 2026 11:07:53.250 UTC`). Only `MMM dd yyyy HH:mm:ss` and epoch
+  times passed.
+- `docs/cef_fields.md` named `dmac` the MAC address of the device. It is that
+  of the destination, and syslog2cef always used it that way.
 
 ## [0.8.1] - 2026-12-25
 

@@ -110,6 +110,11 @@ def test_eps_requires_send():
     _run_expect_usage_error(["--eps", "100"])
 
 
+def test_syslog_header_requires_a_syslog_destination():
+    _run_expect_usage_error(["--syslog-header"])
+    _run_expect_usage_error(["--syslog-header", "--send", "kafka://broker:9092/cef"])
+
+
 def test_listen_excludes_positional_paths(tmp_path: Path):
     log = tmp_path / "in.log"
     log.write_text("x\n", encoding="utf-8")

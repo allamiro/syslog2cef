@@ -17,10 +17,11 @@ import sys
 import atheris
 
 with atheris.instrument_imports():
+    from syslogcef import cef as cef_module
     from syslogcef import convert_line
 
 
-def _split_unescaped_pipes(record):
+def _split_unescaped_pipes(record, limit=-1):
     parts, cur, i = [], [], 0
     while i < len(record):
         ch = record[i]
@@ -29,7 +30,7 @@ def _split_unescaped_pipes(record):
             cur.append(record[i + 1])
             i += 2
             continue
-        if ch == "|":
+        if ch == "|" and len(parts) != limit:
             parts.append("".join(cur))
             cur = []
             i += 1
@@ -40,12 +41,31 @@ def _split_unescaped_pipes(record):
     return parts
 
 
+# The header values of each record, as build_cef renders them.
+headers = []
+_resolve_header = cef_module.MappingResolver.resolve_header
+
+
+def _recording_resolve_header(self, fields):
+    header = _resolve_header(self, fields)
+    headers.append(header)
+    return header
+
+
+cef_module.MappingResolver.resolve_header = _recording_resolve_header
+
+
 def one_input(data: bytes) -> None:
     fdp = atheris.FuzzedDataProvider(data)
     line = fdp.ConsumeUnicodeNoSurrogates(4096)
+    headers.clear()
     cef = convert_line(line)
-    parts = _split_unescaped_pipes(cef)
-    # The renderer escapes pipes everywhere, so exactly 8 parts.
+    # A pipe in a header value must be escaped, or it forges a header field.
+    for value in headers[-1].values():
+        if len(_split_unescaped_pipes(value)) != 1:
+            raise AssertionError(f"unescaped pipe in CEF header for input {line[:80]!r}")
+    # Extension values may hold pipes, so stop after the seventh.
+    parts = _split_unescaped_pipes(cef, 7)
     if len(parts) != 8 or parts[0] != "CEF:0":
         raise AssertionError(f"structurally invalid CEF for input {line[:80]!r}")
     if not parts[6].isdigit():

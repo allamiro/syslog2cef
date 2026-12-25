@@ -647,6 +647,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--check-patterns", action="store_true", help="Run the examples in the --patterns files, print PASS/FAIL per example and a total, then exit (status 1 if any fail); reads no input")
     parser.add_argument("--listen", metavar="PROTO:PORT", help="Receive syslog over the network instead of reading files/stdin, e.g. udp:514, tcp:5514, or udp:10.0.0.5:514")
     parser.add_argument("--send", metavar="URL", help="Forward CEF records to udp://HOST:PORT, tcp://HOST:PORT (newline-delimited, with reconnect), or kafka://BROKER:PORT/TOPIC (requires the kafka extra)")
+    parser.add_argument("--syslog-header", action="store_true", help="Put a syslog header (time and host of the event) in front of each record sent with --send udp:// or tcp://, for collectors that need one")
     parser.add_argument("--eps", type=float, help="Rate-limit --send to at most this many events per second")
     parser.add_argument("--multiprocess", action="store_true", help="Process lines using a process pool")
     parser.add_argument("--pool-size", type=int, help="Number of worker processes for --multiprocess")
@@ -675,6 +676,8 @@ def _main(argv: Optional[list[str]] = None) -> int:
         parser.error(f"--pool-size must be a positive integer (got {args.pool_size})")
     if args.eps is not None and not args.send:
         parser.error("--eps requires --send")
+    if args.syslog_header and not args.send:
+        parser.error("--syslog-header requires --send")
     if args.listen and args.paths:
         parser.error("--listen replaces file input; remove the positional paths")
     if args.tail and not args.paths:
@@ -782,7 +785,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
         from .net import create_sender
 
         try:
-            sender = create_sender(args.send, eps=args.eps)
+            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header)
         except (ValueError, RuntimeError) as exc:
             parser.error(str(exc))
 

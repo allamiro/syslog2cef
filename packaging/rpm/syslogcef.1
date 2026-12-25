@@ -194,6 +194,23 @@ to archive locally while forwarding, and with
 .B \-\-listen
 for a complete receive\-convert\-forward daemon.
 .TP
+.B \-\-syslog\-header
+Put a syslog header in front of each record sent with
+.B \-\-send
+to udp:// or tcp://, for collectors that need one:
+.IP
+.nf
+<134>Jan 18 11:07:53 fw1 CEF:0|...
+.fi
+.IP
+Time and host are those of the event
+.RI ( rt ;
+.I dvchost
+or
+.IR shost ),
+in UTC. A record without them gets the current time and the name
+of this machine.
+.TP
 .BI \-\-eps " N"
 Rate-limit
 .B \-\-send

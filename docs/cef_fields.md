@@ -1,31 +1,97 @@
-# ArcSight CEF Fields
+# CEF fields
 
-The following tables list the CEF key names defined for event producers and
-consumers. They are derived from the ArcSight Extension Dictionary.
+Every key of the ArcSight Extension Dictionary, with its type and maximum
+length, and what to know when the records go to ArcSight or to another SIEM.
+
+The tables follow revisions 25, 26 and 27 of *Implementing ArcSight Common
+Event Format (CEF)*. The revisions do not list the same keys: 25 has `dmac`
+next to `dvcmac`, 26 and 27 have one of the two, and the resource, threat and
+parser keys are new in 27. This page and
+[dictionary.json](../syslogcef/dictionary.json), which syslog2cef reads, hold
+the keys of all three.
+
+## Which keys to use
+
+Look for a key in [Event Producers](#event-producers) first. When none fits,
+there are two ways to carry a value:
+
+| Way | Example | ArcSight | Other SIEMs |
+| --- | --- | --- | --- |
+| Custom field with a label | `cs2=allow-web cs2Label=rule` | Usable in rules and reports | A field named `cs2`; the label says what it holds |
+| Key of your own | `AcmeFirewallZone=dmz` | Kept as "Additional Data": visible in an event, not usable in ESM rules and reports | Usually a field of that name; see the documentation of your SIEM |
+
+The standard asks for own keys to be one alphanumeric word of the form
+`VendorProductName`, different from every key on this page.
+
+A mapping file decides which key a value goes to; see
+[Choosing field names](patterns.md#choosing-field-names).
+
+### Sending to ArcSight
+
+- Prefer the keys on this page and the custom fields over keys of your own,
+  for the reason above.
+- Do not set the keys under [Event Consumers](#event-consumers). The ArcSight
+  connector fills them.
+- Run with `--validate` to log every value that does not fit the type or
+  length of its key, or with `--strict` to stop at the first one.
+- The standard has its own places for some values: a firewall rule in `cs1`,
+  a virus name in `cs1`, the mail sender in `suser` and the recipient in
+  `duser`. The bundled mappings keep the original line in `cs1`, labeled
+  `rawEvent`, so a rule is in another field, mostly `cs2`. If your ArcSight content reads the
+  rule from `cs1`, change that in your own mapping file.
+
+### Sending to another SIEM
+
+- The records are the same. Most products that read CEF know the header and
+  the common keys (`src`, `dst`, `spt`, `dpt`, `suser`, `duser`, `act`,
+  `msg`). Check in the documentation of yours how it names the custom fields
+  and whether it applies their labels.
+- Maximum lengths are a rule of the standard. Another SIEM may accept longer
+  values, so leaving out `--strict` can be right there.
+
+### Syslog header
+
+The standard sends CEF behind a syslog header
+(`Jan 18 11:07:53 host CEF:0|...`) and allows files without one. syslog2cef
+writes records without it. If your collector needs the header, add
+`--syslog-header` when sending:
+
+```bash
+syslogcef --listen udp:514 --send udp://siem.example.com:514 --syslog-header
+```
+
+```text
+<134>Jan 18 11:07:53 fw1 CEF:0|Cisco|ASA|...
+```
+
+Time and host are those of the event, taken from `rt` and from `dvchost` or
+`shost`. The time is in UTC.
 
 ## Notes from the specification
 
-- **Producers vs. consumers**: the keys in the Event Consumers table are
-  set by the receiving side (ArcSight connectors) and *must not be set by
-  event producers*. Producers wanting to carry such data use the custom
-  fields with a label (e.g. `cs1` + `cs1Label`), as syslog2cef's bundled
-  mappings do for the raw event text.
-- **Version differences**: in CEF 0.1, `in`/`out` (bytesIn/bytesOut) are
-  Integer and the general IP address fields (`src`, `dst`, `dvc`, and
-  the translated addresses) are IPv4-only, with IPv6 carried in the
-  dedicated `c6a1`, `c6a3`, and `c6a4` fields; from CEF 1.0 onward they
-  accept Long values and IPv6 addresses respectively. Note the
-  `CEF:0` wire prefix does not by itself select a dictionary version —
-  integrations on the 1.x dictionary still emit `CEF:0` headers.
-  syslog2cef *chooses* to validate against the conservative rules for
-  broadest consumer compatibility: `--validate`/`--strict` enforce the
-  0.x IP rule (IPv6 belongs in `c6a1`–`c6a4`) while accepting Long for
-  `in`/`out`, matching what validation.py implements.
-- **Wire format**: header fields are separated by `|` and ordered
-  `CEF:version|vendor|product|deviceVersion|eventClassId|name|severity|`
-  followed by space-separated `key=value` extensions. When sending
-  events, only the short CEF key name is valid — using the full name
-  fails.
+- **Header**: `CEF:version|vendor|product|deviceVersion|eventClassId|name|severity|`,
+  followed by `key=value` extensions separated by spaces. Vendor and product
+  hold up to 63 characters, the device version 31, the event class ID 1023
+  and the name 512. Severity is 0 to 10; syslog2cef always writes a number.
+- **Escaping**: `\` and `|` are escaped with a backslash in the header, `\` and
+  `=` in extension values. A pipe in an extension value stays as it is. A line
+  break in an extension value is written as `\n` or `\r`.
+- **Keys**: use the short key, not the full name. The standard says that
+  sending with the full name fails.
+- **Version**: the standard gives `CEF:0` to specification 0.1 and `CEF:1` to
+  1.x. syslog2cef writes `CEF:0` and follows the 0.1 rule for addresses:
+  `src`, `dst`, `dvc` and the translated addresses hold IPv4 only. From 1.0
+  on they may also hold IPv6.
+- **IPv6** addresses go to a custom field: `c6a1` for the device, `c6a2` for
+  the source, `c6a3` for the destination. The standard names `c6a2` in its
+  text but leaves it out of its table. Mappings with `split_addresses` use
+  `c6a4` for the translated source and `c6a1` for the translated destination.
+- **Numbers**: `in` and `out` are Integer in 0.1 and Long from 1.0 on.
+  syslog2cef accepts both.
+- **Dates**: milliseconds since 1970, or `MMM dd yyyy HH:mm:ss`. The year,
+  milliseconds (`.SSS`) and a time zone are optional:
+  `Jan 18 11:07:53`, `Jan 18 2026 11:07:53.250 UTC`. syslog2cef writes `rt`
+  in milliseconds.
 
 Sample record (Symantec Threat Isolation, abridged):
 
@@ -35,12 +101,17 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 
 ## Event Producers
 
+The CEF 1.2 keys at the end are in both tables of revision 27, so a consumer may
+set them too.
+
 | CEF Version | Key | Full Name | Data Type | Length | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | 0.1 | act | deviceAction | String | 63 | Action taken by the device. |
 | 0.1 | app | applicationProtocol | String | 31 | Application layer protocol such as HTTP, HTTPS, SSHv2, Telnet, POP, IMAP, etc. |
 | 0.1 | c6a1 | deviceCustomIPv6Address1 | IPv6 address |  | Custom IPv6 address field 1. |
 | 0.1 | c6a1Label | deviceCustomIPv6Address1Label | String | 1023 | Label describing deviceCustomIPv6Address1. |
+| 0.1 | c6a2 | deviceCustomIPv6Address2 | IPv6 address |  | Custom IPv6 address field 2, for the source address. |
+| 0.1 | c6a2Label | deviceCustomIPv6Address2Label | String | 1023 | Label describing deviceCustomIPv6Address2. |
 | 0.1 | c6a3 | deviceCustomIPv6Address3 | IPv6 address |  | Custom IPv6 address field 3. |
 | 0.1 | c6a3Label | deviceCustomIPv6Address3Label | String | 1023 | Label describing deviceCustomIPv6Address3. |
 | 0.1 | c6a4 | deviceCustomIPv6Address4 | IPv6 address |  | Custom IPv6 address field 4. |
@@ -92,7 +163,7 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 0.1 | deviceProcessName | deviceProcessName | String | 1023 | Device process name. |
 | 0.1 | deviceTranslatedAddress | deviceTranslatedAddress | IPv4 address |  | Translated device IP address. |
 | 0.1 | dhost | destinationHostName | String | 1023 | Destination host (FQDN if possible). |
-| 0.1 | dmac | deviceMacAddress | MAC address |  | Device MAC address. |
+| 0.1 | dmac | destinationMacAddress | MAC address |  | Destination MAC address. |
 | 0.1 | dntdom | destinationNtDomain | String | 255 | Destination Windows domain. |
 | 0.1 | dpid | destinationProcessId | Integer |  | Destination process ID. |
 | 0.1 | dpriv | destinationUserPrivileges | String | 1023 | Destination user privileges. |
@@ -104,6 +175,7 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 0.1 | duser | destinationUserName | String | 1023 | Destination user name. |
 | 0.1 | dvc | deviceAddress | IPv4 address |  | Device IP address. |
 | 0.1 | dvchost | deviceHostName | String | 100 | Device host name. |
+| 0.1 | dvcmac | deviceMacAddress | MAC address |  | Device MAC address. |
 | 0.1 | dvcpid | deviceProcessId | Integer |  | Device process ID. |
 | 0.1 | end | endTime | Timestamp |  | Time when the activity ended. |
 | 0.1 | externalId | externalId | String | 40 | Originating device event ID. |
@@ -120,8 +192,8 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 0.1 | flexString1Label | flexString1Label | String | 128 | Label describing flexString1. |
 | 0.1 | flexString2 | flexString2 | String | 1023 | Flexible string field 2. |
 | 0.1 | flexString2Label | flexString2Label | String | 128 | Label describing flexString2. |
-| 0.1 | fname | filename | String | 1023 | File name (without path). |
-| 0.1 | fsize | fileSize | Integer |  | File size. |
+| 0.1 | fname | fileName | String | 1023 | File name (without path). |
+| 0.1 | fsize | fileSize | Integer/Long |  | File size. |
 | 0.1 | in | bytesIn | Integer/Long |  | Bytes transferred inbound. |
 | 0.1 | msg | message | String | 1023 | Additional message text. |
 | 0.1 | oldFileCreateTime | oldFileCreateTime | Timestamp |  | Creation time of the old file. |
@@ -131,7 +203,7 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 0.1 | oldFileName | oldFileName | String | 1023 | Old file name. |
 | 0.1 | oldFilePath | oldFilePath | String | 1023 | Old file path. |
 | 0.1 | oldFilePermission | oldFilePermission | String | 1023 | Permissions of the old file. |
-| 0.1 | oldFileSize | oldFileSize | Integer |  | Size of the old file. |
+| 0.1 | oldFileSize | oldFileSize | Integer/Long |  | Size of the old file. |
 | 0.1 | oldFileType | oldFileType | String | 1023 | Type of the old file. |
 | 0.1 | out | bytesOut | Integer/Long |  | Bytes transferred outbound. |
 | 0.1 | outcome | eventOutcome | String | 63 | Outcome such as success or failure. |
@@ -163,12 +235,13 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 1.2 | agentZoneKey | Agent Zone Key | Integer (64-bit) |  | ID of an agentZone reference. |
 | 1.2 | customerKey | Customer Key | Integer (64-bit) |  | ID of a customer reference. |
 | 1.2 | dTranslatedZoneKey | Destination Translated Zone Key | Integer (64-bit) |  | ID of a destinationTranslatedZone reference. |
+| 1.2 | destinationTranslatedZoneKey | DestinationTranslatedZoneKey | Integer (64-bit) |  | Name of dTranslatedZoneKey in revision 26. |
 | 1.2 | dZoneKey | Destination Zone Key | Integer (64-bit) |  | ID of a destinationZone reference. |
 | 1.2 | deviceTranslatedZoneKey | Device Translated Zone Key | Integer (64-bit) |  | ID of a deviceTranslatedZone reference. |
 | 1.2 | deviceZoneKey | Device Zone Key | Integer (64-bit) |  | ID of a deviceZone reference. |
 | 1.2 | sTranslatedZoneKey | Source Translated Zone Key | Integer (64-bit) |  | ID of a sourceTranslatedZone reference. |
 | 1.2 | sZoneKey | Source Zone Key | Integer (64-bit) |  | ID of a sourceZone reference. |
-| 1.2 | reportedDuration | Reported Duration | String (64-bit signed) |  | Duration in milliseconds. |
+| 1.2 | reportedDuration | Reported Duration | Integer (64-bit) |  | Duration in milliseconds. |
 | 1.2 | reportedResourceGroupName | Reported Resource Group Name | String | 128 | Resource group name. |
 | 1.2 | reportedResourceID | Reported Resource ID | String | 256 | Resource ID. |
 | 1.2 | reportedResourceName | Reported Resource Name | String | 64 | Resource name. |
@@ -176,8 +249,14 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 1.2 | frameworkName | Framework Name | String | 256 | Name of the framework used for threatAttackID. |
 | 1.2 | threatActor | Threat Actor | String | 40 | Associated threat actor. |
 | 1.2 | threatAttackID | Threat Attack ID | String | 32 | Threat/attack identifier in the referenced framework. |
+| 1.2 | parserVersion | Parser Version | String | 8 | Release date (DD-MM-YY) of the parser file that read the event. |
+| 1.2 | parserIdentifier | Parser Identifier | String | 36 | ID of the parser file that read the event. |
 
 ## Event Consumers
+
+Set by the receiving side. A producer must not send them; carry the value in a
+custom field with a label instead, as the bundled mappings do with the original
+line (`cs1Label=rawEvent`).
 
 | CEF Version | Key | Full Name | Data Type | Length | Meaning |
 | --- | --- | --- | --- | --- | --- |
@@ -216,20 +295,3 @@ CEF:0|Symantec|Threat Isolation|1.0|Network Request|Network Request|6|rt=Jun 03 
 | 0.1 | sourceTranslatedZoneURI | sourceTranslatedZoneURI | String | 2048 | URI of the source translated zone. |
 | 0.1 | sourceZoneExternalID | sourceZoneExternalID | String | 200 | Source zone external ID. |
 | 0.1 | sourceZoneURI | sourceZoneURI | String | 2048 | Source zone URI. |
-| 1.2 | agentTranslatedZoneKey | Agent Translated Zone Key | Integer (64-bit) |  | ID of an agentTranslatedZone reference. |
-| 1.2 | agentZoneKey | Agent Zone Key | Integer (64-bit) |  | ID of an agentZone reference. |
-| 1.2 | customerKey | Customer Key | Integer (64-bit) |  | ID of a customer reference. |
-| 1.2 | dTranslatedZoneKey | Destination Translated Zone Key | Integer (64-bit) |  | ID of a destinationTranslatedZone reference. |
-| 1.2 | dZoneKey | Destination Zone Key | Integer (64-bit) |  | ID of a destinationZone reference. |
-| 1.2 | deviceTranslatedZoneKey | Device Translated Zone Key | Integer (64-bit) |  | ID of a deviceTranslatedZone reference. |
-| 1.2 | deviceZoneKey | Device Zone Key | Integer (64-bit) |  | ID of a deviceZone reference. |
-| 1.2 | sTranslatedZoneKey | Source Translated Zone Key | Integer (64-bit) |  | ID of a sourceTranslatedZone reference. |
-| 1.2 | sZoneKey | Source Zone Key | Integer (64-bit) |  | ID of a sourceZone reference. |
-| 1.2 | reportedDuration | Reported Duration | String (64-bit signed) |  | Duration in milliseconds. |
-| 1.2 | reportedResourceGroupName | Reported Resource Group Name | String | 128 | Resource group name. |
-| 1.2 | reportedResourceID | Reported Resource ID | String | 256 | Resource identifier. |
-| 1.2 | reportedResourceName | Reported Resource Name | String | 64 | Resource name. |
-| 1.2 | reportedResourceType | Reported Resource Type | String | 64 | Resource type. |
-| 1.2 | frameworkName | Framework Name | String | 256 | Framework name for threatAttackID. |
-| 1.2 | threatActor | Threat actor | String | 40 | Associated threat actor. |
-| 1.2 | threatAttackID | Threat Attack ID | String | 32 | Threat/attack identifier. |

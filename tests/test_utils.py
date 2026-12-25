@@ -6,6 +6,7 @@ import pytest
 
 from syslogcef.utils import (
     cef_escape,
+    cef_escape_header,
     convert_pri,
     ensure_tzaware,
     month_abbr_to_int,
@@ -16,7 +17,8 @@ from syslogcef.utils import (
 
 
 def test_cef_escape_special_characters():
-    assert cef_escape("a|b") == "a\\|b"
+    assert cef_escape("a|b") == "a|b"  # only the header needs it
+    assert cef_escape_header("a|b=c\\d") == "a\\|b=c\\\\d"
     assert cef_escape("a=b") == "a\\=b"
     assert cef_escape("a\\b") == "a\\\\b"
     assert cef_escape("a\nb") == "a\\nb"

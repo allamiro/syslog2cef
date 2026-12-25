@@ -384,6 +384,11 @@
       "scope": "consumer",
       "type": "str"
     },
+    "destinationTranslatedZoneKey": {
+      "len": 0,
+      "scope": "producer",
+      "type": "long"
+    },
     "destinationTranslatedZoneURI": {
       "len": 2048,
       "scope": "consumer",
@@ -574,6 +579,11 @@
       "scope": "producer",
       "type": "str"
     },
+    "dvcmac": {
+      "len": 0,
+      "scope": "producer",
+      "type": "mac"
+    },
     "dvcpid": {
       "len": 0,
       "scope": "producer",
@@ -672,7 +682,7 @@
     "fsize": {
       "len": 0,
       "scope": "producer",
-      "type": "int"
+      "type": "long"
     },
     "in": {
       "len": 0,
@@ -722,7 +732,7 @@
     "oldFileSize": {
       "len": 0,
       "scope": "producer",
-      "type": "int"
+      "type": "long"
     },
     "oldFileType": {
       "len": 1023,
@@ -736,6 +746,16 @@
     },
     "outcome": {
       "len": 63,
+      "scope": "producer",
+      "type": "str"
+    },
+    "parserIdentifier": {
+      "len": 36,
+      "scope": "producer",
+      "type": "str"
+    },
+    "parserVersion": {
+      "len": 8,
       "scope": "producer",
       "type": "str"
     },

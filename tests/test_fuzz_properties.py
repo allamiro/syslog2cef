@@ -33,8 +33,10 @@ hypothesis = pytest.importorskip("hypothesis")
 
 from hypothesis import given, settings, strategies as st  # noqa: E402
 
-from syslogcef import convert_line  # noqa: E402
+from syslogcef import convert_line, normalize_event, parse_syslog  # noqa: E402
 from syslogcef import adaptive  # noqa: E402
+from syslogcef.api import _guess_mapping  # noqa: E402
+from syslogcef.cef import MappingResolver  # noqa: E402
 from syslogcef.validation import CEFValidationError  # noqa: E402
 
 # Profiles are registered centrally in conftest.py (a 2s deadline so a
@@ -61,8 +63,8 @@ line_text = st.text(
 )
 
 
-def split_unescaped_pipes(record: str) -> list:
-    """Split a CEF record on pipes, honouring backslash escapes."""
+def split_unescaped_pipes(record: str, limit: int = -1) -> list:
+    """Split a CEF record on (at most ``limit``) pipes, honouring escapes."""
     parts, cur, i = [], [], 0
     while i < len(record):
         ch = record[i]
@@ -71,7 +73,7 @@ def split_unescaped_pipes(record: str) -> list:
             cur.append(record[i + 1])
             i += 2
             continue
-        if ch == "|":
+        if ch == "|" and len(parts) != limit:
             parts.append("".join(cur))
             cur = []
             i += 1
@@ -83,10 +85,9 @@ def split_unescaped_pipes(record: str) -> list:
 
 
 def assert_valid_cef(cef: str) -> None:
-    parts = split_unescaped_pipes(cef)
-    # The renderer escapes pipes in header AND extension values, so a
-    # correct record has exactly 8 parts (7 header + 1 extension chunk);
-    # any extra unescaped pipe anywhere is an escaping regression.
+    # Extension values may hold pipes, so stop after the seventh.
+    # test_header_values_escape_pipes covers pipes in header values.
+    parts = split_unescaped_pipes(cef, 7)
     assert len(parts) == 8, f"{len(parts)} pipe-separated parts, expected 8"
     # Positional checks so a shifted header cannot hide: the version slot
     # must be exactly CEF:0 and the severity slot must be numeric.
@@ -101,6 +102,19 @@ def assert_valid_cef(cef: str) -> None:
         )
     for field in parts[:7]:
         assert "\r" not in field and "\n" not in field, "CR/LF in CEF header"
+
+
+def _header(line: str) -> dict:
+    event = normalize_event(parse_syslog(line))
+    return MappingResolver(_guess_mapping(event)).resolve_header(event.as_field_dict())
+
+
+@given(seed=st.sampled_from(["", *SEEDS]), pos=st.integers(0, 200), junk=line_text)
+def test_header_values_escape_pipes(seed, pos, junk):
+    # An unescaped pipe in a header value would forge a header field.
+    line = seed[:pos] + "|" + junk + seed[pos:]
+    for name, value in _header(line).items():
+        assert len(split_unescaped_pipes(value)) == 1, f"unescaped pipe in {name}: {value!r}"
 
 
 @given(line=line_text)

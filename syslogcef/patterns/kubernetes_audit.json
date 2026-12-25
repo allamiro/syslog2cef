@@ -36,6 +36,66 @@
           }
         }
       ]
+    },
+    {
+      "name": "kubernetes_audit_azure",
+      "description": "Kubernetes API server audit events from Azure.",
+      "match": "msg",
+      "contains": [
+        "\"kube-audit",
+        "\"audit.k8s.io/"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"kube-audit)(?=.{0,20000}\"log\" ?: ?\\{)",
+      "format": "json",
+      "fields": {
+        "src": "properties.log.sourceIPs.0",
+        "suser": "properties.log.user.username",
+        "event_code": "properties.log.verb",
+        "event_name": [
+          "properties.log.objectRef.resource",
+          "properties.log.verb"
+        ],
+        "request": "properties.log.requestURI",
+        "outcome": "properties.log.responseStatus.code",
+        "requestClientApplication": "properties.log.userAgent",
+        "reason": "properties.log.responseStatus.reason"
+      },
+      "vendor": "Kubernetes",
+      "product": "Audit",
+      "examples": [
+        {
+          "line": "{\"category\":\"kube-audit-admin\",\"properties\":{\"log\":{\"kind\":\"Event\",\"apiVersion\":\"audit.k8s.io/v1\",\"verb\":\"update\",\"requestURI\":\"/apis/leases/a\",\"sourceIPs\":[\"192.0.2.10\"],\"user\":{\"username\":\"alice\"},\"objectRef\":{\"resource\":\"leases\"},\"responseStatus\":{\"code\":200}}}}",
+          "expect": {
+            "src": "192.0.2.10",
+            "suser": "alice",
+            "outcome": 200,
+            "event_code": "update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "kubernetes_audit_azure_text",
+      "description": "Kubernetes API server audit events from Azure, with the event as a string.",
+      "match": "msg",
+      "contains": [
+        "\"kube-audit",
+        "\\\"audit.k8s.io/"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"kube-audit)(?=.{0,20000}?\"log\" ?: ?\"\\{\\\\\"kind\\\\\":\\\\\"Event\\\\\",\\\\\"apiVersion\\\\\":\\\\\"audit\\.k8s\\.io/)(?=.{0,20000}?,\\\\\"sourceIPs\\\\\":\\[\\\\\"(?P<src>[0-9A-Fa-f:.]{2,45})\\\\\")(?=(?:.{0,20000}?,\\\\\"user\\\\\":\\{\\\\\"username\\\\\":\\\\\"(?P<suser>[^\"\\\\]{1,256})\\\\\")?)(?=(?:.{0,20000}?,\\\\\"verb\\\\\":\\\\\"(?P<event_code>[a-z]{1,32})\\\\\")?)(?=(?:.{0,20000}?[,{]\\\\\"code\\\\\":(?P<outcome>\\d{3})\\})?)",
+      "vendor": "Kubernetes",
+      "product": "Audit",
+      "examples": [
+        {
+          "line": "{\"category\":\"kube-audit\",\"properties\":{\"log\":\"{\\\"kind\\\":\\\"Event\\\",\\\"apiVersion\\\":\\\"audit.k8s.io/v1\\\",\\\"requestURI\\\":\\\"/apis/leases/a\\\",\\\"verb\\\":\\\"update\\\",\\\"user\\\":{\\\"username\\\":\\\"alice\\\"},\\\"sourceIPs\\\":[\\\"192.0.2.10\\\"],\\\"responseStatus\\\":{\\\"code\\\":200}}\",\"stream\":\"stdout\"}}",
+          "expect": {
+            "src": "192.0.2.10",
+            "suser": "alice",
+            "outcome": 200,
+            "event_code": "update"
+          }
+        }
+      ]
     }
   ]
 }

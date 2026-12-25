@@ -52,6 +52,89 @@
           }
         }
       ]
+    },
+    {
+      "name": "trellix_epo_export",
+      "description": "Trellix ePolicy Orchestrator events with the names of the database.",
+      "match": "msg",
+      "contains": [
+        "\"EPOEvents."
+      ],
+      "regex": "^\\{(?=.{0,20000}\"EPOEvents\\.\\w{1,64}\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "EPOEvents.SourceIPV6",
+        "spt": "EPExtendedEvent.SourcePort",
+        "dst": "EPOEvents.TargetIPV6",
+        "dpt": "EPOEvents.TargetPort",
+        "suser": "EPOEvents.SourceUserName",
+        "duser": "EPOEvents.TargetUserName",
+        "shost": "EPOEvents.SourceHostName",
+        "dhost": "EPOEvents.TargetHostName",
+        "proto": "EPOEvents.TargetProtocol",
+        "act": "EPOEvents.ThreatActionTaken",
+        "event_code": "EPOEvents.ThreatEventID",
+        "event_name": "EPOEvents.ThreatName",
+        "fname": "EPOEvents.TargetFileName"
+      },
+      "vendor": "Trellix",
+      "product": "ePolicy Orchestrator",
+      "examples": [
+        {
+          "line": "{\"EPOEvents.ThreatEventID\":1095,\"EPOEvents.ThreatName\":\"Rule 1\",\"EPOEvents.SourceIPV6\":\"0:0:0:0:0:FFFF:C000:020B\",\"EPOEvents.TargetIPV6\":\"0:0:0:0:0:FFFF:C633:6414\",\"EPOEvents.TargetPort\":445,\"EPOEvents.TargetHostName\":\"srv1\"}",
+          "expect": {
+            "src": "0:0:0:0:0:FFFF:C000:020B",
+            "dst": "0:0:0:0:0:FFFF:C633:6414",
+            "dpt": 445,
+            "dhost": "srv1",
+            "event_code": 1095
+          }
+        }
+      ]
+    },
+    {
+      "name": "trellix_epo_cloud",
+      "description": "Trellix ePolicy Orchestrator (cloud) events.",
+      "match": "msg",
+      "contains": [
+        "\"MVEvents\"",
+        "\"attributes\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"type\" ?: ?\"MVEvents\")",
+      "format": "json",
+      "fields": {
+        "src": [
+          "attributes.sourceipv4",
+          "attributes.sourceipv6"
+        ],
+        "dst": [
+          "attributes.targetipv4",
+          "attributes.targetipv6"
+        ],
+        "dpt": "attributes.targetport",
+        "suser": "attributes.sourceusername",
+        "duser": "attributes.targetusername",
+        "shost": "attributes.sourcehostname",
+        "dhost": "attributes.targethostname",
+        "proto": "attributes.targetprotocol",
+        "act": "attributes.threatactiontaken",
+        "event_code": "attributes.threateventid",
+        "event_name": "attributes.threatname",
+        "fname": "attributes.targetfilename"
+      },
+      "vendor": "Trellix",
+      "product": "ePolicy Orchestrator",
+      "examples": [
+        {
+          "line": "{\"id\":\"0102be3a\",\"type\":\"MVEvents\",\"attributes\":{\"sourceipv4\":\"192.0.2.12\",\"targetipv4\":\"198.51.100.15\",\"targetusername\":\"root\",\"threateventid\":1119,\"threatname\":\"Update\"}}",
+          "expect": {
+            "src": "192.0.2.12",
+            "dst": "198.51.100.15",
+            "duser": "root",
+            "event_code": 1119
+          }
+        }
+      ]
     }
   ]
 }

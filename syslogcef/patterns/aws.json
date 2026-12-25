@@ -321,6 +321,36 @@
           }
         }
       ]
+    },
+    {
+      "name": "aws_vpc_flow_v3",
+      "description": "AWS VPC flow logs with the fields of version 3.",
+      "match": "msg",
+      "contains": [
+        "eni-",
+        "vpc-"
+      ],
+      "regex": "^\\d vpc-\\w{8,17} subnet-\\w{8,17} (?:i-\\w{8,17}|-) eni-\\w{8,17} \\d{12} IPv[46] (?P<src>[0-9A-Fa-f:.]{2,45}) (?P<dst>[0-9A-Fa-f:.]{2,45}) (?P<spt>\\d{1,5}) (?P<dpt>\\d{1,5}) [0-9A-Fa-f:.]{2,45} [0-9A-Fa-f:.]{2,45} (?P<proto>\\d{1,3}) \\d{1,20} \\d{1,20} \\d{8,10} \\d{8,10} (?P<act>ACCEPT|REJECT)(?: |$)",
+      "values": {
+        "act": {
+          "ACCEPT": "permitted",
+          "REJECT": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "VPC Flow Logs",
+      "examples": [
+        {
+          "line": "3 vpc-abcdefab012345678 subnet-aaaaaaaa012345678 i-01234567890123456 eni-1235b8ca123456789 123456789010 IPv4 192.0.2.156 10.0.0.62 43416 5001 192.0.2.156 10.0.0.62 6 568 8 1766848875 1766848933 ACCEPT 2 OK",
+          "expect": {
+            "src": "192.0.2.156",
+            "dst": "10.0.0.62",
+            "spt": 43416,
+            "dpt": 5001,
+            "act": "permitted"
+          }
+        }
+      ]
     }
   ]
 }

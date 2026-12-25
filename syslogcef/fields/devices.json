@@ -258,6 +258,14 @@
       [
         "_BLOCKED",
         "denied"
+      ],
+      [
+        "_LOGIN_FAILED",
+        "denied"
+      ],
+      [
+        "_AUTH_FAILURE",
+        "denied"
       ]
     ]
   },
@@ -319,9 +327,11 @@
     "remote_name": [
       "Remote Host Name"
     ],
-    "address": [
-      "IP Address",
+    "source": [
       "Source IP"
+    ],
+    "address": [
+      "IP Address"
     ],
     "user": [
       "User Name",
@@ -359,7 +369,8 @@
     "suser": [
       "UserName",
       "User-Name",
-      "AdminName"
+      "AdminName",
+      "User"
     ],
     "reason": "FailureReason",
     "app_name": "Protocol",

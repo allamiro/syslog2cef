@@ -61,6 +61,26 @@
           }
         }
       ]
+    },
+    {
+      "name": "vmware_esxi_secret",
+      "description": "VMware ESXi host services, access with the shared secret.",
+      "match": "msg",
+      "contains": [
+        "Shared secret from "
+      ],
+      "regex": "^(?:info|warning|error|verbose) \\w{1,32}\\[\\w{1,16}\\] \\[[^\\[\\]]{1,256}\\] Shared secret from (?P<src>[0-9A-Fa-f:.]{2,45}) logged in as (?P<requestClientApplication>\\S{1,128})",
+      "vendor": "VMware",
+      "product": "ESXi",
+      "examples": [
+        {
+          "line": "info vsansystem[21254123] [vSAN@6876 sub=AccessChecker opId=011a11e2-7123] Shared secret from 192.0.2.1 logged in as VMware-client/6.5.0",
+          "expect": {
+            "src": "192.0.2.1",
+            "requestClientApplication": "VMware-client/6.5.0"
+          }
+        }
+      ]
     }
   ]
 }

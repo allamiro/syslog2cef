@@ -163,8 +163,7 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
 
     _derive_common_fields(normalized)
     login = is_login_program(normalized.app)
-    if not login:
-        _derive_firewall_fields(normalized)
+    _derive_firewall_fields(normalized, login)
     _derive_device_host(normalized)
     proto = normalized.kv.get("proto")
     # Set even when empty, so that "proto_name=" in the message never shows.
@@ -224,12 +223,15 @@ def _captured_names(event: NormalizedEvent) -> FrozenSet[str]:
     return frozenset(names)
 
 
-def _derive_firewall_fields(event: NormalizedEvent) -> None:
-    device = read_device(event.source_hint, event.app, event.msg.lstrip(), event.raw.lstrip())
+def _derive_firewall_fields(event: NormalizedEvent, login: bool) -> None:
+    # The message of a login program holds names that anyone may type; only
+    # the structured data next to it is the device's own.
+    msg = "" if login else event.msg.lstrip()
+    device = None if login else read_device(event.source_hint, event.app, msg, event.raw.lstrip())
     if device is not None:
         event.vendor, fields = device[0], tidy(device[1])
     else:
-        found = read_firewall(event.app, event.msgid, event.sd, event.msg.lstrip())
+        found = read_firewall(event.app, event.msgid, event.sd, msg)
         if found is None:
             return
         event.vendor, fields = found
@@ -333,6 +335,7 @@ def _name_fortinet_ends(kv: Dict[str, str]) -> None:
     for name, other in (
         ("srcip", "remip"), ("srcport", "remport"), ("dstip", "locip"), ("dstport", "locport"),
         ("srcip", "client_ip"), ("dstip", "dst_ip"),  # FortiMail
+        ("srcip", "src"), ("srcip", "remote_ip"), ("srcport", "remote_port"),  # FortiMail, FortiManager
     ):
         if kv.get(other):
             kv.setdefault(name, kv[other])

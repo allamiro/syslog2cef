@@ -1,6 +1,52 @@
 {
   "patterns": [
     {
+      "name": "netskope_web_client",
+      "description": "Netskope web transactions that state the client behind the tunnel.",
+      "match": "msg",
+      "contains": [
+        "\"x-cs-src-ip\"",
+        "\"c-ip\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"c-ip\" ?:)(?=.{0,20000}\"x-cs-src-ip\" ?: ?\"[0-9A-Fa-f])",
+      "format": "json",
+      "fields": {
+        "src": "x-cs-src-ip",
+        "dst": [
+          "x-cs-dst-ip",
+          "s-ip"
+        ],
+        "dpt": [
+          "x-cs-dst-port",
+          "cs-uri-port"
+        ],
+        "dhost": "cs-host",
+        "duser": "cs-username",
+        "requestMethod": "cs-method",
+        "request": "cs-uri",
+        "outcome": "sc-status",
+        "out": "cs-bytes",
+        "in": "sc-bytes",
+        "spt": "x-cs-src-port",
+        "sourceTranslatedAddress": "c-ip"
+      },
+      "vendor": "Netskope",
+      "product": "Web Transactions",
+      "examples": [
+        {
+          "line": "{\"c-ip\":\"198.51.100.20\",\"cs-host\":\"www.example.com\",\"cs-method\":\"GET\",\"cs-uri\":\"/\",\"cs-uri-port\":\"443\",\"cs-username\":\"alice@example.com\",\"s-ip\":\"203.0.113.9\",\"sc-status\":\"200\",\"x-cs-src-ip\":\"10.0.0.19\",\"x-cs-src-port\":\"50123\",\"x-cs-dst-ip\":\"203.0.113.9\",\"x-cs-dst-port\":\"443\"}",
+          "expect": {
+            "src": "10.0.0.19",
+            "spt": 50123,
+            "dst": "203.0.113.9",
+            "dpt": 443,
+            "duser": "alice@example.com",
+            "sourceTranslatedAddress": "198.51.100.20"
+          }
+        }
+      ]
+    },
+    {
       "name": "netskope_web",
       "description": "Netskope web transactions in JSON.",
       "match": "msg",

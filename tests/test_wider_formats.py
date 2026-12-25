@@ -1,5 +1,6 @@
 """Formats and wordings that lost the source address, or named no device."""
 
+import json
 import logging
 import re
 
@@ -54,6 +55,31 @@ CASES = {
     "dnsmasq_dhcp": (HEADER + f"dnsmasq-dhcp[7]: DHCPACK(br0) {SRC} {MAC} pc1", {"src": SRC}),
     "openvpn_tls": (HEADER + f"openvpn[7]: TLS Error: cannot locate HMAC in incoming packet from [AF_INET]{SRC}:4242", {"src": SRC, "spt": "4242"}),
     "audit_crypto": (f"type=CRYPTO_KEY_USER msg=audit(1798107072.1:7): pid=7 uid=0 msg='op=destroy kind=session fp=? laddr={DST} lport=22 exe=\"/usr/sbin/sshd\" hostname=? addr={SRC} rport=4242 terminal=? res=success'", {"src": SRC, "dst": DST}),
+    "haproxy_no_header": (f"haproxy[7]: {SRC}:4242 [24/Dec/2026:10:11:12.443] fnt bck/srv1 0/0/5007 212 -- 0/0/0/0/3 0/0", {"src": SRC, "spt": "4242"}),
+    "access_after_columns": (HEADER + f'web[7]: 2026-12-24 10:11:12 | INFO | {SRC} - bob [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 200 7', {"src": SRC, "suser": "bob"}),
+    "access_without_status": (f'{SRC} - - [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" - - "-" "-" 27 "-" "-" 0ms', {"src": SRC, "requestMethod": "GET"}),
+    "dhcpv6_lease": (HEADER + "dhcpd[7]: Reply NA: address 2001:db8::7 to client with duid 00:02 iaid = 7 valid for 7200 seconds", {"c6a2": "2001:db8::7"}),
+    "dhcpv6_pool": (HEADER + "dhcpd[7]: Picking pool address 2001:db8::7", {"c6a2": "2001:db8::7"}),
+    "dhcpv6_reused": (HEADER + "dhcpd[7]: Reusing lease for: 2001:db8::7, age 265 secs < 25%, sending shortened lifetimes", {"c6a2": "2001:db8::7"}),
+    "audit_group": (f"type=ADD_GROUP msg=audit(1798107072.1:7): pid=7 uid=0 msg='op=adding group id=1004 exe=\"/usr/sbin/groupadd\" hostname=h addr={SRC} terminal=pts/2 res=success'", {"src": SRC}),
+    "sshd_trailing_space": (HEADER + f"sshd[7]: Connection closed by authenticating user bob {SRC} port 4242 [preauth] ", {"src": SRC, "spt": "4242", "duser": "bob"}),
+    # Products that were known in another layout
+    "asa_without_colon": (HEADER + f"%ASA-6-302016 Teardown UDP connection 40 for outside:{SRC}/500 to inside:{DST}/500 duration 0:02:02 bytes 1416", {"vendor": "Cisco", "src": SRC, "dst": DST, "dpt": "500"}),
+    "ngips": (f"2026-12-24T10:11:12Z fp1 Alerts %NGIPS-0-430003: DeviceUUID: 1c8f, AccessControlRuleAction: Allow, SrcIP: {SRC}, DstIP: {DST}, SrcPort: 4242, DstPort: 80, Protocol: tcp", {"vendor": "Cisco", "src": SRC, "spt": "4242", "dst": DST, "dpt": "80"}),
+    "ftd_without_id": (HEADER + f"ftd[7]: ApplicationProtocol: http, Client: webserver, DstIP: {DST}, SrcIP: {SRC}, Message: x", {"src": SRC, "dst": DST}),
+    "ap_disjoin": (f"<189>7: Dec 24 10:11:12.173 UTC: %CAPWAPAC_SMGR_TRACE_MESSAGE-5-AP_JOIN_DISJOIN: Chassis 1 R0/4: wncd: AP Event: AP Name: ap1 Mac: 0200.0000.0017 Session-IP: {SRC}[5256] {DST}[5246] Disjoined AP Auth Failure", {"vendor": "Cisco", "src": SRC, "spt": "5256", "dst": DST, "dpt": "5246"}),
+    "ap_balanced": (f"<189>7: Dec 24 10:11:12.173 UTC: %LOADBALANCE_TRACE_MESSAGE-5-LB_LOG_MSG: Chassis 2 R0/0: wncmgrd: Loadbalancer Log : AP ( {SRC} ) : Loadbalancer algorithm assigned Instance (5) for site tag (a)", {"src": SRC}),
+    "ise_second_part": (HEADER + f"CISE_Failed_Attempts 0000076157 2 1 ConfigVersionId=1567, FailureReason=20977 Subject not found, UserName=bob, IpAddress={SRC}, Step=5418,", {"vendor": "Cisco", "src": SRC, "suser": "bob", "act": "denied"}),
+    "junos_sshd": (f'<37>1 2026-12-24T10:11:12Z srx1 sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.40 username="bob" source-address="{SRC}"]', {"vendor": "Juniper Networks", "src": SRC, "suser": "bob", "act": "denied", "dvchost": "srx1"}),
+    "junos_snmpd": (f'<37>1 2026-12-24T10:11:12Z srx1 snmpd 7 SNMPD_AUTH_FAILURE [junos@2636.1.1.1.2.40 function-name="nsa_log_community" source-address="{SRC}" destination-address="{DST}"]', {"src": SRC, "dst": DST, "act": "denied"}),
+    "junos_tunnel_out": (f'<30>1 2026-12-24T10:11:12Z srx1 kmd 7 KMD_PM_SA_ESTABLISHED [junos@2636.1.1.1.2.40 local-address="{SRC}" remote-address="{DST}" argument1="outbound"]', {"src": SRC, "dst": DST}),
+    "junos_tunnel_in": (f'<30>1 2026-12-24T10:11:12Z srx1 kmd 7 KMD_PM_SA_ESTABLISHED [junos@2636.1.1.1.2.40 local-address="{DST}" remote-address="{SRC}" argument1="inbound"]', {"src": SRC, "dst": DST}),
+    "pan_dash": (f"Dec 24 10:11:12 pa1 - 1,2026/12/24 10:11:12,0070,TRAFFIC,end,2561,2026/12/24 10:11:12,{SRC},{DST},0.0.0.0,0.0.0.0,rule1,,,ssl,vsys1,trust,untrust,e1,e2,fwd,2026/12/24 10:11:12,1,1,4242,443,0,0,0x0,tcp,allow,1", {"vendor": "Palo Alto Networks", "src": SRC, "dst": DST, "dvchost": "pa1"}),
+    "fortimail_src": (f'<190>date=2026-12-24,time=10:11:12.246,device_id=FEVM02TM23000064,log_id=0400003064,type=virus,subtype=infected,pri=information,from="a@example.com",to="b@example.com",src={SRC},msg="x"', {"vendor": "Fortinet", "src": SRC}),
+    "fortimanager": (f'<185>date=2026-12-24 time=10:11:12 tz="+0200" devname=fmg1 device_id=FMG123TZ13111111 log_id=0001010014 type=event subtype=system pri=alert user="bob" msg="x" remote_ip="{SRC}" remote_port=4242', {"vendor": "Fortinet", "src": SRC, "spt": "4242"}),
+    "sep_risk": (f"Potential risk found,Computer name: pc1,IP Address: {DST},Detection type: Heuristic,Risk name: Trojan.Gen.2,Actual action: Left alone,Event time: 2026-12-24 10:11:12,User: bob,Source computer: pc2,Source IP: {SRC}", {"vendor": "Symantec", "src": SRC, "suser": "bob"}),
+    "sep_level": (f"2026-12-24 10:11:12,Critical,srv1,Event Description: [SID: 20521] Web Attack: x blocked,Local Host IP: {SRC},Remote Host IP: {DST},Outbound,TCP,Begin: 2026-12-24 10:11:12,Local Port: 4242,Remote Port: 80", {"vendor": "Symantec", "src": SRC, "spt": "4242", "dst": DST, "dpt": "80"}),
+    "duo_port": ('{"access_device":{"ip":"2001:db8::1#4242"},"result":"denied"}', {"c6a2": "2001:db8::1", "spt": "4242"}),
     "json_list_of_one": ('{"src_ip":["%s"],"dst_ip":["%s"]}' % (SRC, DST), {"src": SRC, "dst": DST}),
 }
 
@@ -89,3 +115,30 @@ def test_meraki_times(epoch, milliseconds):
     event = parse_syslog(f"<134>1 {epoch} MX60 flows src={SRC} dst={DST} mac={MAC} protocol=udp")
     assert event.source_hint == "meraki"
     assert round(event.ts.timestamp() * 1000) == milliseconds
+
+
+# A stranger chose a part of these messages: it must not become the source.
+KUBE = json.dumps({"category": "kube-audit", "properties": {"log": json.dumps({
+    "kind": "Event", "apiVersion": "audit.k8s.io/v1", "requestURI": '/a?x=,"sourceIPs":["203.0.113.66"],"code":200}', "verb": "get",
+    "user": {"username": 'bob","sourceIPs":["203.0.113.66"]'}, "sourceIPs": [SRC], "responseStatus": {"code": 403}}, separators=(",", ":"))}})
+
+
+@pytest.mark.parametrize("line, src", [
+    (KUBE, SRC),
+    ("2026-12-24 5:58:55,832 | bob | Admin | 203.0.113.66 | x | LICENSE | ROTATE | - x |  | " + SRC + " | - | LOGIN | FAILED | - Login failed", None),
+    (f'<190>2026-12-24 10:11:12.830 +0100  waf1 TR {DST} 443 {SRC} 4242 "-" 203.0.113.66 1 GET TLSv1.3 www.example.com HTTP/1.1 200 16002', SRC),
+    (HEADER + f"sshd[7]: Invalid user bob from 203.0.113.66 port 1 from {SRC} port 4242 ", SRC),
+    (f'<37>1 2026-12-24T10:11:12Z srx1 sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.40 username="bob\\" source-address=\\"203.0.113.66" source-address="{SRC}"] '
+     "1,2026/12/24 10:11:12,0070,TRAFFIC,end,2561,2026/12/24 10:11:12,203.0.113.66,203.0.113.9,0.0.0.0,0.0.0.0,r,,,ssl", SRC),
+    (HEADER + f'httpd[7]: {SRC} - a | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', SRC),
+    (HEADER + f'httpd[7]: {SRC} - {"a" * 100} {"b" * 90}|{"c" * 100} | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', None),
+    (HEADER + 'httpd[7]: pc7.example.com - a | 203.0.113.66 - b [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 401 7', None),
+    ('{"c-ip":"%s","x-c-country":"US","x-cs-src-ip":"-","cs-uri":"/?x-cs-src-ip=203.0.113.66"}' % SRC, SRC),
+], ids=["kubernetes", "ping_federate", "barracuda", "sshd", "junos", "login_name", "long_login_name", "client_name", "netskope"])
+def test_a_stranger_does_not_choose_the_source(line, src):
+    assert fields(line).get("src") == src
+
+
+def test_junos_programs_are_not_called_a_firewall():
+    line = f'<37>1 2026-12-24T10:11:12Z sw1 sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.40 username="bob" source-address="{SRC}"]'
+    assert convert_line(line).startswith("CEF:0|Juniper Networks|Junos|auto|junos.SSHD_LOGIN_FAILED|")

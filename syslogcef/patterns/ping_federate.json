@@ -1,0 +1,26 @@
+{
+  "patterns": [
+    {
+      "name": "ping_federate_admin",
+      "description": "PingFederate administrator audit log.",
+      "match": "msg",
+      "contains": [
+        " | - "
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d{1,2}:\\d\\d:\\d\\d,\\d{3} \\| (?P<suser>[^|]{1,256}?) \\| [^|]{0,1024} \\| (?P<src>[0-9A-Fa-f:.]{2,45}) \\| [^|]{0,128} \\| (?P<cat>[A-Z][A-Z_]{1,63}) \\| (?P<event_code>[A-Z][A-Z_]{1,63}) \\| - (?P<event_name>[^|]{0,1024})$",
+      "vendor": "Ping Identity",
+      "product": "PingFederate",
+      "examples": [
+        {
+          "line": "2026-12-24 5:58:55,832 | alice | UserAdmin,Admin | 192.0.2.142 | A-rBnNPcJffx | LICENSE | ROTATE | - Login was successful",
+          "expect": {
+            "src": "192.0.2.142",
+            "suser": "alice",
+            "event_code": "ROTATE",
+            "cat": "LICENSE"
+          }
+        }
+      ]
+    }
+  ]
+}

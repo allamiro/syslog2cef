@@ -29,6 +29,17 @@ NAMES = {
     "repeated": "message repeated 2 times: [ Failed password for root from 192.0.2.66 port 1 ssh2]",
     "pfsense": "/index.php: Successful login for user 'admin' from: 192.0.2.66 (Local Database)",
     "apache": "[Fri Oct 08 17:08:41.203277 2026] [core:error] [pid 7] [client 192.0.2.66:14532] AH00126: x",
+    "palo_alto_dash": "- 1,2026/12/24 10:11:12,0070,TRAFFIC,end,2561,2026/12/24 10:11:12,192.0.2.66,203.0.113.9,0.0.0.0,0.0.0.0,r,,,ssl,vsys1,a,b",
+    "symantec_risk": "Virus found,Computer name: pc1,IP Address: 192.0.2.66,Risk name: x,Actual action: Left alone",
+    "cisco_no_colon": "%ASA-6-302016 Teardown UDP connection 40 for outside:192.0.2.66/500 to inside:203.0.113.9/500 duration 0:02:02 bytes 1416",
+    "firepower": "%NGIPS-0-430003: SrcIP: 192.0.2.66, DstIP: 203.0.113.9",
+    "aruba_cx": "Event|2410|LOG_ERR|OSPFv2|-|Duplicate router-id for vlan10 from source 192.0.2.66",
+    "ping_federate": "2026-12-24 5:58:55,832 | a | Admin | 192.0.2.66 | x | LICENSE | ROTATE | - Login was successful",
+    "exchange": "2026-12-24T10:11:12.957Z,3422ea93-768f-4cd4-8b0c-578038deb0b2,15,1,2507,35,,Mapi,m,/,,Negotiate,true,a,b,,c,192.0.2.66,EX1,200,200,,POST,Proxy",
+    "vpc_flow": "3 vpc-abcdefab012345678 subnet-aaaaaaaa012345678 - eni-1235b8ca123456789 123456789010 IPv4 192.0.2.66 10.0.0.62 43416 5001 192.0.2.66 10.0.0.62 6 568 8 1766848875 1766848933 ACCEPT 2 OK",
+    "esxi_secret": "info vsansystem[2] [vSAN@6876 sub=AccessChecker] Shared secret from 192.0.2.66 logged in as x",
+    "cisco_esa": "Error in https connection from host 192.0.2.66 port 50123 - [Errno 54] Connection reset by peer",
+    "veeam": '[WRN] [categoryId=0 instanceId=44006 SourceIpAddress="192.0.2.66" VbrHostName="vbr1" Version="1" Description="x"]',
 }
 MESSAGES = {
     "sshd": "sshd[7]: Failed password for invalid user {} from 198.51.100.9 port 4242 ssh2",

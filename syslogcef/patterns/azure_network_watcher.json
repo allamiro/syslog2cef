@@ -1,0 +1,39 @@
+{
+  "patterns": [
+    {
+      "name": "azure_nsg_flow",
+      "description": "Azure network security group flow logs with one flow in the record.",
+      "match": "msg",
+      "contains": [
+        "\"NetworkSecurityGroupFlowEvent\"",
+        "\"flowTuples\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"NetworkSecurityGroupFlowEvent\")(?!.{0,20000}\"flowTuples\".{0,20000}\"flowTuples\")(?=.{0,20000}?\"flowTuples\" ?: ?\\[ ?\"\\d{10},(?P<src>[0-9A-Fa-f:.]{2,45}),(?P<dst>[0-9A-Fa-f:.]{2,45}),(?P<spt>\\d{1,5}),(?P<dpt>\\d{1,5}),(?P<proto>[TU]),[IO],(?P<act>[AD])(?:,[\\dBCE,]{0,64})?\" ?\\])(?=(?:.{0,20000}?\"rule\" ?: ?\"(?P<event_name>[^\"]{1,128})\")?)",
+      "values": {
+        "proto": {
+          "T": "TCP",
+          "U": "UDP"
+        },
+        "act": {
+          "A": "permitted",
+          "D": "denied"
+        }
+      },
+      "vendor": "Microsoft",
+      "product": "Azure Network Watcher",
+      "examples": [
+        {
+          "line": "{\"category\":\"NetworkSecurityGroupFlowEvent\",\"properties\":{\"Version\":2,\"flows\":[{\"rule\":\"AllowOut\",\"flows\":[{\"mac\":\"000D3AF87856\",\"flowTuples\":[\"1766110379,192.0.2.4,198.51.100.1,59932,443,T,O,A,E,1,66,1,66\"]}]}]}}",
+          "expect": {
+            "src": "192.0.2.4",
+            "dst": "198.51.100.1",
+            "dpt": 443,
+            "proto": "TCP",
+            "act": "permitted",
+            "event_name": "AllowOut"
+          }
+        }
+      ]
+    }
+  ]
+}

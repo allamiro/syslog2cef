@@ -1,0 +1,41 @@
+{
+  "patterns": [
+    {
+      "name": "sublime_security_audit",
+      "description": "Sublime Security audit events.",
+      "match": "msg",
+      "contains": [
+        "\"microsoft_oauth_user_id\"",
+        "\"created_by\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"created_by\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "data.request.ip",
+        "suser": [
+          "created_by.email_address",
+          "created_by.id"
+        ],
+        "requestMethod": "data.request.method",
+        "request": "data.request.path",
+        "requestClientApplication": "data.request.user_agent",
+        "event_code": "type",
+        "event_name": "type",
+        "externalId": "id"
+      },
+      "vendor": "Sublime Security",
+      "product": "Audit",
+      "examples": [
+        {
+          "line": "{\"id\":\"26704b44\",\"type\":\"message_group.search\",\"created_at\":\"2026-12-24T10:11:12Z\",\"data\":{\"request\":{\"path\":\"/v1/messages/groups/search\",\"method\":\"GET\",\"ip\":\"192.0.2.142\",\"user_agent\":\"curl/8\"}},\"created_by\":{\"id\":\"6e6eca05\",\"email_address\":\"alice@example.com\",\"google_oauth_user_id\":\"\",\"microsoft_oauth_user_id\":\"\"}}",
+          "expect": {
+            "src": "192.0.2.142",
+            "suser": "alice@example.com",
+            "requestMethod": "GET",
+            "event_code": "message_group.search"
+          }
+        }
+      ]
+    }
+  ]
+}

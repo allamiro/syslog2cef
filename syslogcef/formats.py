@@ -9,6 +9,7 @@ A pattern file entry with a ``format`` key uses one of these::
      "vendor": "Acme", "product": "WAF"}
 
 ``json``  names are keys, or paths such as ``client.ip`` and ``peers.0.ip``.
+          The last key may hold dots itself: ``output_fields.fd.name``.
 ``kv``    names are keys; ``pair_separator`` and ``value_separator`` adapt it.
 ``csv``   names are column numbers counted from 1, or names from ``columns``.
 
@@ -59,9 +60,13 @@ def _scalar(value: Any) -> Optional[str]:
 def _json_path(data: Any, path: str) -> Optional[str]:
     if isinstance(data, dict) and path in data:
         return _scalar(data[path])
-    for key in path.split("."):
+    keys = path.split(".")
+    for index, key in enumerate(keys):
         if isinstance(data, dict):
-            data = data.get(key)
+            if key not in data:
+                # A name may hold dots itself: "output_fields": {"fd.cip": ...}
+                return _scalar(data.get(".".join(keys[index:])))
+            data = data[key]
         elif isinstance(data, list) and key.isdecimal() and len(key) < 4 and int(key) < len(data):
             data = data[int(key)]
         else:

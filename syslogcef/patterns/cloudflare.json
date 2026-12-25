@@ -1,0 +1,119 @@
+{
+  "patterns": [
+    {
+      "name": "cloudflare_network_analytics",
+      "description": "Cloudflare Logpush, network analytics.",
+      "match": "msg",
+      "contains": [
+        "\"IPSourceAddress\"",
+        "\"MitigationSystem\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"IPSourceAddress\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "IPSourceAddress",
+        "spt": "SourcePort",
+        "dst": "IPDestinationAddress",
+        "dpt": "DestinationPort",
+        "proto": "IPProtocolName",
+        "act": [
+          "Verdict",
+          "Outcome"
+        ],
+        "event_code": "MitigationSystem",
+        "reason": [
+          "MitigationReason",
+          "AttackVector"
+        ],
+        "destinationDnsDomain": "DNSQueryName"
+      },
+      "values": {
+        "act": {
+          "drop": "denied",
+          "pass": "permitted"
+        }
+      },
+      "vendor": "Cloudflare",
+      "product": "Network Analytics",
+      "examples": [
+        {
+          "line": "{\"Datetime\":\"2026-12-24T10:11:12Z\",\"ColoCode\":\"FRA\",\"IPSourceAddress\":\"192.0.2.44\",\"SourcePort\":45497,\"IPDestinationAddress\":\"198.51.100.42\",\"DestinationPort\":27015,\"IPProtocolName\":\"UDP\",\"MitigationSystem\":\"magic-firewall\",\"Outcome\":\"drop\",\"Verdict\":\"drop\"}",
+          "expect": {
+            "src": "192.0.2.44",
+            "spt": 45497,
+            "dst": "198.51.100.42",
+            "dpt": 27015,
+            "proto": "UDP",
+            "act": "denied",
+            "event_code": "magic-firewall"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_dex_traceroute",
+      "description": "Cloudflare Logpush, traceroute tests of a device.",
+      "match": "msg",
+      "contains": [
+        "\"TracerouteSourceIPAddress\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"TracerouteSourceIPAddress\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "TracerouteSourceIPAddress",
+        "dst": "TracerouteDestinationIPAddress",
+        "dhost": "TracerouteDestinationHostname",
+        "proto": "TracerouteProtocol",
+        "suser": "UserEmail",
+        "outcome": "TracerouteStatus",
+        "event_code": "TestType"
+      },
+      "vendor": "Cloudflare",
+      "product": "Digital Experience Monitoring",
+      "examples": [
+        {
+          "line": "{\"DeviceID\":\"1b2c3d4e\",\"TestType\":\"traceroute\",\"TracerouteSourceIPAddress\":\"192.0.2.55\",\"TracerouteDestinationIPAddress\":\"198.51.100.40\",\"TracerouteDestinationHostname\":\"api.example.com\",\"TracerouteProtocol\":\"icmp\",\"TracerouteStatus\":\"destinationReached\",\"UserEmail\":\"alice@example.com\"}",
+          "expect": {
+            "src": "192.0.2.55",
+            "dst": "198.51.100.40",
+            "dhost": "api.example.com",
+            "suser": "alice@example.com",
+            "outcome": "destinationReached"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_dex_device",
+      "description": "Cloudflare Logpush, state of a device.",
+      "match": "msg",
+      "contains": [
+        "\"DeviceRegistrationID\"",
+        "\"WarpColoCode\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"DeviceRegistrationID\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "ISPIPv4Address",
+          "ISPIPv6Address",
+          "DeviceIPv4Address",
+          "DeviceIPv6Address"
+        ],
+        "outcome": "Status",
+        "externalId": "DeviceID"
+      },
+      "vendor": "Cloudflare",
+      "product": "Digital Experience Monitoring",
+      "examples": [
+        {
+          "line": "{\"DeviceID\":\"1b2c3d4e\",\"DeviceRegistrationID\":\"2c3d4e5f\",\"DeviceIPv4Address\":\"192.0.2.33\",\"ISPIPv4Address\":\"198.51.100.90\",\"Status\":\"connected\",\"WarpColoCode\":\"FRA\"}",
+          "expect": {
+            "src": "198.51.100.90",
+            "outcome": "connected"
+          }
+        }
+      ]
+    }
+  ]
+}

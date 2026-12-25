@@ -31,11 +31,11 @@ def _plain(address: Optional[str]) -> Optional[str]:
 
 
 def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
-    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80`` or an address alone."""
+    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80``, ``2001:db8::1#80`` or an address alone."""
     text = text.strip()
     if is_ip(text.strip("[]")):
         return _plain(text.strip("[]")), None
-    host, _, port = text.rpartition(":")
+    host, _, port = text.rpartition("#" if "#" in text else ":")
     host = host.strip("[]")
     return (_plain(host), port) if port.isdigit() and is_ip(host) else (None, None)
 
@@ -49,12 +49,12 @@ _ACCESS_COLUMN_RE = re.compile(r"[^\"\[\]|]{0,120}\| ?")
 _ACCESS_RE = re.compile(
     rf"(?:[^\s\"\[\]]{{0,255}}[A-Za-z][^\s\"\[\]]{{0,255}} )?(?P<src>{_IP}) "
     rf"(?:(?P<behind>{_IP}) )?\S{{1,64}} (?P<suser>(?:[^\"\\]|\\.){{1,8192}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}[: ][^\]]{{8,24}}\] "
-    r"\"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,16384})(?: HTTP/[\d.]{1,4})?|(?:[^\"\\]|\\.){0,16384})\" (?P<outcome>\d{3})(?!\d)"
+    r"\"(?:(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,16384})(?: HTTP/[\d.]{1,4})?|(?:[^\"\\]|\\.){0,16384})\" (?:(?P<outcome>\d{3})(?!\d)|- )"
 )
 _NGINX_ERROR_RE = re.compile(r"(?:\d{4}/\d\d/\d\d \d\d:\d\d:\d\d )?\[(?:debug|info|notice|warn|error|crit|alert|emerg)\] \d{1,10}#\d{1,10}: ")
 _NGINX_CLIENT_RE = re.compile(rf", client: (?P<src>{_IP})(?=,|$)")
 _NGINX_REQUEST_RE = re.compile(r", request: \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})")
-_HAPROXY_RE = re.compile(rf"(?P<src>{_IP}):(?P<spt>\d{{1,5}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}:[\d:.]{{8,16}}\] ")
+_HAPROXY_RE = re.compile(rf"(?:haproxy\[\d{{1,10}}\]: )?(?P<src>{_IP}):(?P<spt>\d{{1,5}}) \[\d\d/[A-Z][a-z]{{2}}/\d{{4}}:[\d:.]{{8,16}}\] ")
 _HAPROXY_CONNECT_RE = re.compile(rf"Connect from (?P<src>{_IP}):(?P<spt>\d{{1,5}}) to (?P<dst>{_IP}):(?P<dpt>\d{{1,5}}) \([^()\s]{{1,255}}/(?:HTTP|TCP)\)$")
 _HAPROXY_REQUEST_RE = re.compile(r" (?P<outcome>\d{3}) \d{1,12} .{0,512}? \"(?P<requestMethod>[A-Z]{3,16}) (?P<request>[^\s\"]{1,4096})", re.DOTALL)
 
@@ -169,6 +169,7 @@ _DHCP_RE = re.compile(
 
 
 _DHCPV6_RE = re.compile(rf"[A-Z][a-z-]{{2,20}} message from (?P<src>{_IP}) port \d{{1,5}}(?=,|$)|Sending [A-Z][a-z-]{{2,20}} to (?P<dst>{_IP}) port \d{{1,5}}$")
+_DHCPV6_LEASE_RE = re.compile(rf"(?:Picking pool address|Reusing lease for:|(?:Advertise|Reply) [NT]A: address) (?P<src>{_IP})(?=,|$| to client )")
 _DNSMASQ_DHCP_RE = re.compile(rf"(?:\d{{1,10}} )?DHCP[A-Z]{{3,12}}\([^()\s]{{1,64}}\) (?:(?P<src>{_IPV4}) )?(?P<smac>[0-9A-Fa-f]{{2}}(?::[0-9A-Fa-f]{{2}}){{5}})(?!\S)")
 
 
@@ -177,7 +178,7 @@ def _names(app: str, msg: str) -> Optional[Fields]:
         match = _DNSMASQ_DHCP_RE.match(msg)
         return match.groupdict() if match else None
     if app.startswith("dhcpd"):
-        match = _DHCPV6_RE.match(msg)
+        match = _DHCPV6_RE.match(msg) or _DHCPV6_LEASE_RE.match(msg)
         if match:
             return match.groupdict()
         match = _DHCP_RE.match(msg)
@@ -329,7 +330,7 @@ def _audit(app: str, msg: str) -> Optional[Fields]:
     elif kind.startswith("CRYPTO_"):
         fields["src"], fields["spt"] = _plain(pairs.get("addr")), pairs.get("rport")
         fields["dst"], fields["dpt"] = _plain(pairs.get("laddr")), pairs.get("lport")
-    elif kind.startswith(("USER_", "CRED_")):
+    elif kind.startswith(("USER_", "CRED_", "ADD_", "DEL_", "GRP_")):
         fields["src"] = _plain(pairs.get("addr"))
         account = pairs.get("acct", "")
         if account.startswith('"'):
@@ -486,8 +487,9 @@ def read(app: Optional[str], msg: str, raw: str) -> Optional[Fields]:
     for names, reader in _READERS:
         if program.startswith(names):
             return reader(program, msg) or {}
-    if program == "SFIMS":
-        # Firepower Management Center writes the events FTD does.
+    if program in ("SFIMS", "ftd"):
+        # Firepower Management Center writes the events FTD does, and some
+        # releases of FTD leave the message ID out.
         return dict(from_ftd_event(msg))
     if is_access_log(msg):
         # Before the rules below: a URL may hold "audit(1.1:1):" too.

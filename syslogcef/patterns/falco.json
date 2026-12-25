@@ -1,0 +1,42 @@
+{
+  "patterns": [
+    {
+      "name": "falco",
+      "description": "Falco alerts in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"output_fields\"",
+        "\"rule\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"output_fields\" ?: ?\\{)",
+      "format": "json",
+      "fields": {
+        "src": "output_fields.fd.cip",
+        "spt": "output_fields.fd.cport",
+        "dst": "output_fields.fd.sip",
+        "dpt": "output_fields.fd.sport",
+        "proto": "output_fields.fd.l4proto",
+        "suser": "output_fields.user.name",
+        "sproc": "output_fields.proc.name",
+        "shost": "hostname",
+        "event_code": "rule",
+        "event_name": "rule"
+      },
+      "vendor": "Falco",
+      "product": "Falco",
+      "examples": [
+        {
+          "line": "{\"hostname\":\"node1\",\"output\":\"10:11:12.089: Notice Unexpected connection\",\"priority\":\"Notice\",\"rule\":\"Unexpected inbound connection source\",\"source\":\"syscall\",\"output_fields\":{\"fd.cip\":\"192.0.2.56\",\"fd.cport\":5400,\"fd.sip\":\"198.51.100.12\",\"fd.sport\":22,\"fd.l4proto\":\"tcp\",\"proc.name\":\"sshd\",\"user.name\":\"root\"}}",
+          "expect": {
+            "src": "192.0.2.56",
+            "spt": 5400,
+            "dst": "198.51.100.12",
+            "dpt": 22,
+            "suser": "root",
+            "event_name": "Unexpected inbound connection source"
+          }
+        }
+      ]
+    }
+  ]
+}

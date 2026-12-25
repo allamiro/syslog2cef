@@ -305,7 +305,8 @@ _SEP_FLOW_RE = re.compile(r",(?:(TCP|UDP|ICMP|IP|ETHERNET|OTHERS),)?(Inbound|Out
 
 # The same text without its syslog tag: the computer, then a list of names, or
 # what application control did.
-_SEP_BARE_RE = re.compile(r"(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,[A-Z][a-z]{1,15},)?[\w.-]{1,255},(?:Event Description: |Local Host(?: IP)?: )")
+_SEP_BARE_RE = re.compile(r"(?:(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,)?[A-Z][a-z]{1,15},)?[\w.-]{1,255},(?:Event Description: |Local Host(?: IP)?: )"
+    r"|(?:Virus|Security risk|Potential risk) found,(?:Computer name|IP Address): ")
 _SEP_CONTROL_RE = re.compile(r"[\w.-]{1,255},(?P<src>\d{1,3}(?:\.\d{1,3}){3}),(?P<act>Blocked|Allowed|Continue|Terminated),(?P<name>[^,]{0,512}),.{0,512}?,?Begin: \d{4}-", re.DOTALL)
 
 
@@ -333,7 +334,7 @@ def _read_sep(app: Optional[str], msg: str) -> Optional[Fields]:
         "suser": values.get("user"), "rule": values.get("rule"), "threat": values.get("threat"),
         "fname": values.get("application"), "act": _verdict(values.get("action", "")) or values.get("action"),
     }
-    local = {"src": values.get("local") or values.get("address"), "spt": values.get("local_port"),
+    local = {"src": values.get("source") or values.get("local") or values.get("address"), "spt": values.get("local_port"),
              "smac": _mac(values.get("local_mac")), "shost": values.get("local_name")}
     remote = {"src": values.get("remote"), "spt": values.get("remote_port"),
               "smac": _mac(values.get("remote_mac")), "shost": values.get("remote_name")}
@@ -364,17 +365,20 @@ _ISE_RE = re.compile(
     r"(?:(?P<category>CISE_\w{1,64}):? )?(?:\d{10} \d{1,3} \d{1,3} )?(?:\d{4}-\d\d-\d\d )?[\d:.]{5,16} [+-]\d\d:?\d\d \d{10} "
     r"(?P<code>\d{5}|\d{4}) (?P<level>[A-Z]{4,8})\s+(?P<name>[^,]{1,256})"
 )
+# A long message comes in parts; only the first says what happened.
+_ISE_PART_RE = re.compile(r"(?:(?P<category>CISE_\w{1,64}):? )?\d{10} \d{1,3} [1-9]\d{0,2} (?=[A-Za-z][\w -]{0,63}=)")
 _ISE_LOGIN_RE = re.compile(r"(?P<result>Accepted|Failed) \S{1,32} for (?:invalid user )?(?P<suser>\S{1,256}) from (?P<src>[0-9A-Fa-f:.]{2,45}) port (?P<spt>\d{1,5}) ssh2$")
 _ISE_PAIR_RE = re.compile(r",\s*(?P<key>[A-Za-z][\w -]{0,63})=(?P<value>(?:\\.|[^,\\])*)")
 
 
 def _read_ise(app: Optional[str], msg: str) -> Optional[Fields]:
-    match = _ISE_RE.match(msg)
+    match = _ISE_RE.match(msg) or _ISE_PART_RE.match(msg)
     category = (match and match.group("category")) or app or ""
     if match is None or not category.startswith("CISE_"):
         return None
     pairs: Dict[str, str] = {}
-    for pair in _ISE_PAIR_RE.finditer(msg, match.end()):
+    part = match.re is _ISE_PART_RE
+    for pair in _ISE_PAIR_RE.finditer(f",{msg[match.end():]}" if part else msg, 0 if part else match.end()):
         pairs.setdefault(pair.group("key"), pair.group("value").strip())
     station = pairs.get("Calling-Station-ID", "")
     # The first name that holds an address, not the first with a value: a
@@ -382,7 +386,7 @@ def _read_ise(app: Optional[str], msg: str) -> Optional[Fields]:
     names = _DEVICES["cisco_ise"]
     fields = pick({key: value for key, value in pairs.items() if key not in names["src"] or is_ip(value)}, names)
     fields.update({
-        "event_code": match.group("code"), "event_name": match.group("name"), "cat": category,
+        "event_code": "part" if part else match.group("code"), "event_name": category if part else match.group("name"), "cat": category,
         "act": "permitted" if "Passed" in category else "denied" if "Failed" in category else None, "smac": _mac(station),
     })
     login = _ISE_LOGIN_RE.match(pairs.get("OperationMessageText", ""))
@@ -465,6 +469,7 @@ _READERS: Tuple[Tuple[str, str, Callable[[Optional[str], str], Optional[Fields]]
     ("symantec_ep", "SymantecServer", _read_sep),
     ("symantec_ep", "Remote Host IP: ", _read_sep),
     ("symantec_ep", "Begin: ", _read_sep),
+    ("symantec_ep", " found,", _read_sep),
     ("cisco_ise", ", ", _read_ise),
 )
 

@@ -8,7 +8,7 @@
         "[categoryId=",
         "VbrHostName=\""
       ],
-      "regex": "^\\[categoryId=\\d{1,8} instanceId=(?P<event_code>\\d{1,10}) (?:.{0,4000}? Endpoint=\"(?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}):(?P<spt>\\d{1,5})\" )?",
+      "regex": "^(?:\\[[A-Z]{3,5}\\] )?\\[categoryId=\\d{1,8} instanceId=(?P<event_code>\\d{1,10}) (?:.{0,4000}? Endpoint=\"\\[?(?P<src>[0-9A-Fa-f:.]{2,45})\\]?:(?P<spt>\\d{1,5})\" )?",
       "format": "kv",
       "fields": {
         "src": "SourceIpAddress",
@@ -30,6 +30,20 @@
           "expect": {
             "src": "198.51.100.20",
             "spt": 56164
+          }
+        },
+        {
+          "line": "[WRN] [categoryId=0 instanceId=44006 SourceIpAddress=\"198.51.100.13\" FriendlyName=\"EXAMPLE\\alice\" VbrHostName=\"vbr1\" Version=\"1\" Description=\"Access to the resource was denied.\"]",
+          "expect": {
+            "src": "198.51.100.13",
+            "event_code": 44006
+          }
+        },
+        {
+          "line": "[categoryId=0 instanceId=40205 UserName=\"EXAMPLE\\alice\" Endpoint=\"[2001:db8::1]:52182\" VbrHostName=\"vbr1\" Version=\"1\" Description=\"Invalid MFA code has been entered.\"]",
+          "expect": {
+            "src": "2001:db8::1",
+            "spt": 52182
           }
         }
       ]

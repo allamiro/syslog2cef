@@ -545,7 +545,7 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 
 | `format` | What `fields` holds | Options, in the object form |
 |---|---|---|
-| `"json"` | a key, or a path: `client.ip`, `peers.0.ip` | |
+| `"json"` | a key, or a path: `client.ip`, `peers.0.ip`; the last key may hold dots itself: `output_fields.fd.name` | |
 | `"kv"` | a key of the `key=value` pairs | `pair_separator` (default: white space), `value_separator` (default `=`) |
 | `"csv"` | a column number, counted from 1, or a name from `columns` | `delimiter` (default `,`), `columns` |
 

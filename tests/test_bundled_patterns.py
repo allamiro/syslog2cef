@@ -116,3 +116,17 @@ def test_the_fraction_of_an_epoch_belongs_to_the_time():
     record = convert_line(SQUID)
     assert "rt=1798107072899" in record
     assert "msg=16867 192.0.2.111 TCP_TUNNEL/200" in record
+
+
+JSON_EXAMPLES = [
+    (entry["name"], example["line"][:example["line"].index("{")], json.loads(example["line"][example["line"].index("{"):]), example["expect"])
+    for _, entry in PATTERNS for example in entry["examples"] if example["line"].endswith("}")
+]
+
+
+@pytest.mark.parametrize("separators", [(",", ":"), (", ", ": "), (" , ", " : ")], ids=["compact", "spaces", "wide"])
+@pytest.mark.parametrize("name, before, record, expect", JSON_EXAMPLES, ids=[example[0] for example in JSON_EXAMPLES])
+def test_white_space_in_json_does_not_matter(name, before, record, expect, separators):
+    event = normalize_event(parse_syslog(before + json.dumps(record, separators=separators)))
+    assert event.bundled_pattern == name
+    assert {key: str(event.as_field_dict().get(key)) for key in expect} == {key: str(value) for key, value in expect.items()}

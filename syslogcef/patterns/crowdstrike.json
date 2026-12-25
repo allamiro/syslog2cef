@@ -92,7 +92,7 @@
       "description": "CrowdStrike Falcon detections and audit events.",
       "match": "msg",
       "contains": [
-        "\",\""
+        ":"
       ],
       "regex": "^\\{(?=.{0,20000}\"(?:customerIDString|CustomerIdString|FalconHostLink)\")",
       "format": "json",

@@ -1,5 +1,5 @@
 syslog2cef (0.11.0-1) unstable; urgency=medium
 
-  * Initial release. (Closes: #ITP)
+  * Initial release. (Closes: #1159239)
 
  -- Tamir Suliman <allamiro@gmail.com>  Sat, 26 Dec 2026 21:00:00 +0100

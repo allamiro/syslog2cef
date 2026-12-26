@@ -27,8 +27,6 @@ release tag it also signs the source package with the release key and uploads it
 to [mentors.debian.net](https://mentors.debian.net). The account there must have
 the public key, [RPM-GPG-KEY-syslogcef](../../rpm/RPM-GPG-KEY-syslogcef).
 
-Nothing is uploaded while `debian/changelog` has `#ITP` in place of a bug number.
-
 mentors.debian.net is where a Debian developer, the sponsor, takes a package from.
 The step from there into Debian is always made by a person of Debian. After some
 uploads without corrections the maintainer can ask for the right to upload to
@@ -36,13 +34,13 @@ Debian directly ([Debian Maintainer](https://wiki.debian.org/DebianMaintainer)).
 
 ## First submission, once
 
-1. **Report the intent to package (ITP).** Send [itp.txt](itp.txt) as a plain
-   text mail to `submit@bugs.debian.org`. The answer has the bug number.
-2. Put the number in `debian/changelog` in place of `ITP`:
-   `Initial release. (Closes: #1234567)`, and merge it.
-3. **Upload:** run the workflow "Debian package" from `main` with "Sign and
+The intent to package (ITP) is Debian bug
+[#1159239](https://bugs.debian.org/1159239). `debian/changelog` closes it with the
+first version that enters Debian.
+
+1. **Upload:** run the workflow "Debian package" from `main` with "Sign and
    upload" checked. A mail from mentors.debian.net confirms the upload.
-4. **Ask for a sponsor.** The page of the package on mentors.debian.net has a
+2. **Ask for a sponsor.** The page of the package on mentors.debian.net has a
    filled-in request (RFS). Send it to `submit@bugs.debian.org`, and turn on
    "Needs a sponsor".
 

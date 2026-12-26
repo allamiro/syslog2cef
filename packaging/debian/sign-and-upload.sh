@@ -11,10 +11,6 @@ cd "$1"
 shift
 changes=(syslog2cef_*_source.changes)
 
-if grep -q '#ITP' "${changes[0]}"; then
-    echo "::notice::Not uploaded: debian/changelog has no ITP bug number yet."
-    exit 0
-fi
 if [ "${GITHUB_REF_TYPE:-}" = tag ] && ! grep -qE "^Version: ${GITHUB_REF_NAME#v}-" "${changes[0]}"; then
     echo "::error::debian/changelog has no entry for $GITHUB_REF_NAME."
     exit 1

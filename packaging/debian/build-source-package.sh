@@ -23,13 +23,6 @@ TREE="$WORK/syslog2cef-$UPSTREAM"
 REF="v$UPSTREAM"
 git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/$REF" >/dev/null || REF=HEAD
 
-# The number of the ITP bug is known only after the first report to Debian.
-LINTIAN=(-EviIL +pedantic --fail-on "error,warning")
-if grep -q '#ITP' "$PACKAGING/changelog"; then
-    echo "Put the number of the ITP bug in debian/changelog before the upload." >&2
-    LINTIAN+=(--suppress-tags "initial-upload-closes-no-bugs,wrong-bug-number-in-closes")
-fi
-
 # gzip -n leaves the time out, so the same tag always gives the same file.
 git -C "$REPO_ROOT" archive --format=tar --prefix="syslog2cef-$UPSTREAM/" "$REF" \
     | gzip -9n > "$WORK/syslog2cef_$UPSTREAM.orig.tar.gz"
@@ -40,4 +33,4 @@ cd "$TREE"
 dpkg-buildpackage --build=source --unsigned-source --unsigned-changes -sa
 dpkg-buildpackage --build=binary --unsigned-changes
 cp "$WORK"/syslog2cef_"$UPSTREAM"* "$OUTDIR/"
-lintian "${LINTIAN[@]}" "$WORK"/syslog2cef_*.changes | tee "$OUTDIR/lintian.txt"
+lintian -EviIL +pedantic --fail-on error,warning "$WORK"/syslog2cef_*.changes | tee "$OUTDIR/lintian.txt"

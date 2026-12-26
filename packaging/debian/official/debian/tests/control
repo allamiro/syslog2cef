@@ -1,0 +1,7 @@
+Tests: convert
+Depends: @
+Restrictions: allow-stderr
+
+Tests: upstream
+Depends: @, python3-hypothesis, python3-pytest
+Restrictions: allow-stderr

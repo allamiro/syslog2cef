@@ -1,0 +1,20 @@
+syslog2cef for Debian
+=====================
+
+The command is called syslogcef.
+
+The service is not started after the installation, because it first needs to
+know what to convert. Set INPUT_FILE in /etc/syslogcef/syslogcef.conf, then run:
+
+    systemctl enable --now syslogcef
+
+The default, /var/log/syslog, exists only when a syslog daemon such as rsyslog
+is installed. Without one, syslogcef can receive messages from the network or
+convert what journalctl prints:
+
+    journalctl -o json | syslogcef
+
+For several inputs, copy /etc/syslogcef/conf.d/example.conf.sample to
+/etc/syslogcef/conf.d/NAME.conf and start syslogcef@NAME.
+
+To send events to Kafka, install python3-kafka.

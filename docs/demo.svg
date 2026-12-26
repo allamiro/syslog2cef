@@ -1,74 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="300" viewBox="0 0 880 300" role="img" aria-label="syslog2cef demo: converting syslog to CEF in different ways" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">
-  <defs>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#818cf8"/>
-    </linearGradient>
-  </defs>
-
-  <!-- terminal window -->
-  <rect x="2" y="2" width="876" height="296" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="4"/>
-  <rect x="2" y="2" width="876" height="38" rx="16" fill="#1e293b"/>
-  <rect x="2" y="22" width="876" height="18" fill="#1e293b"/>
-  <circle cx="28" cy="21" r="6.5" fill="#f87171"/>
-  <circle cx="50" cy="21" r="6.5" fill="#fbbf24"/>
-  <circle cx="72" cy="21" r="6.5" fill="#34d399"/>
-  <text x="440" y="26" font-size="14" fill="#94a3b8" text-anchor="middle">syslog2cef — demo</text>
-
-  <!-- ============ scene 1: pipe a Cisco ASA line ============ -->
-  <g opacity="0">
-    <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-      keyTimes="0;0.01;0.30;0.325;1" values="0;1;1;0;0"/>
-    <text x="30" y="80" font-size="14"><tspan fill="#34d399">$</tspan><tspan fill="#e2e8f0" dx="8">echo '&lt;166&gt;Jan  1 12:34:56 fw1 %ASA-6-302013: Built inbound src=10.0.0.1 dst=10.0.0.2' | syslogcef</tspan></text>
-    <g opacity="0">
-      <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-        keyTimes="0;0.05;0.30;0.325;1" values="0;1;1;0;0"/>
-      <text x="30" y="118" font-size="14"><tspan fill="url(#accent)" font-weight="bold">CEF:0</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Cisco</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">ASA</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">auto</tspan><tspan fill="#475569">|</tspan><tspan fill="#34d399">asa.ASA-6-302013</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">Built inbound...</tspan><tspan fill="#475569">|</tspan><tspan fill="#f87171">2</tspan><tspan fill="#475569">|</tspan></text>
-      <text x="60" y="140" font-size="14" fill="#e2e8f0">src=10.0.0.1 dst=10.0.0.2 event_code=ASA-6-302013 msg=Built inbound...</text>
-      <text x="30" y="180" font-size="13" fill="#64748b"># auto-detected: RFC3164 + Cisco mapping, severity 6 -&gt; CEF 2, headers escaped</text>
-    </g>
-  </g>
-
-  <!-- ============ scene 2: Fortinet key=value file ============ -->
-  <g opacity="0">
-    <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-      keyTimes="0;0.33;0.34;0.63;0.655;1" values="0;0;1;1;0;0"/>
-    <text x="30" y="80" font-size="14"><tspan fill="#34d399">$</tspan><tspan fill="#e2e8f0" dx="8">syslogcef fortigate.log --output events.cef &amp;&amp; head -1 events.cef</tspan></text>
-    <g opacity="0">
-      <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-        keyTimes="0;0.33;0.38;0.63;0.655;1" values="0;0;1;1;0;0"/>
-      <text x="30" y="118" font-size="14"><tspan fill="url(#accent)" font-weight="bold">CEF:0</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Fortinet</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">FortiGate</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">auto</tspan><tspan fill="#475569">|</tspan><tspan fill="#34d399">fortinet.0102043014</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">...</tspan><tspan fill="#475569">|</tspan><tspan fill="#f87171">3</tspan><tspan fill="#475569">|</tspan></text>
-      <text x="60" y="140" font-size="14" fill="#e2e8f0">dvchost=testswitch3 src=10.1.1.1 dst=10.2.2.2 act=login cat=event</text>
-      <text x="30" y="180" font-size="13" fill="#64748b"># key=value streams (Fortinet, Sophos) parse without any configuration</text>
-    </g>
-  </g>
-
-  <!-- ============ scene 3: tail multiple files as a pipeline ============ -->
-  <g opacity="0">
-    <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-      keyTimes="0;0.66;0.67;0.985;1" values="0;0;1;1;0"/>
-    <text x="30" y="80" font-size="14"><tspan fill="#34d399">$</tspan><tspan fill="#e2e8f0" dx="8">syslogcef /var/log/asa.log /var/log/messages --tail</tspan></text>
-    <g opacity="0">
-      <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-        keyTimes="0;0.66;0.71;0.985;1" values="0;0;1;1;0"/>
-      <text x="30" y="118" font-size="14"><tspan fill="url(#accent)" font-weight="bold">CEF:0</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Cisco</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">ASA</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">auto</tspan><tspan fill="#475569">|</tspan><tspan fill="#34d399">asa.ASA-6-305011</tspan><tspan fill="#475569">|...|</tspan><tspan fill="#f87171">2</tspan><tspan fill="#475569">|</tspan><tspan fill="#e2e8f0">src=172.31.98.44</tspan></text>
-    </g>
-    <g opacity="0">
-      <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-        keyTimes="0;0.66;0.76;0.985;1" values="0;0;1;1;0"/>
-      <text x="30" y="140" font-size="14"><tspan fill="url(#accent)" font-weight="bold">CEF:0</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Linux</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Syslog</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">auto</tspan><tspan fill="#475569">|</tspan><tspan fill="#34d399">linux.syslog</tspan><tspan fill="#475569">|...|</tspan><tspan fill="#f87171">2</tspan><tspan fill="#475569">|</tspan><tspan fill="#e2e8f0">msg=Accepted publickey for root</tspan></text>
-    </g>
-    <g opacity="0">
-      <animate attributeName="opacity" dur="21s" repeatCount="indefinite"
-        keyTimes="0;0.66;0.81;0.985;1" values="0;0;1;1;0"/>
-      <text x="30" y="162" font-size="14"><tspan fill="url(#accent)" font-weight="bold">CEF:0</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">Cisco</tspan><tspan fill="#475569">|</tspan><tspan fill="#fbbf24">IOS</tspan><tspan fill="#475569">|</tspan><tspan fill="#94a3b8">auto</tspan><tspan fill="#475569">|</tspan><tspan fill="#34d399">ios.SEC-6-IPACCESSLOGRP</tspan><tspan fill="#475569">|...|</tspan><tspan fill="#f87171">2</tspan><tspan fill="#475569">|</tspan><tspan fill="#e2e8f0">src=198.51.100.197</tspan></text>
-      <text x="30" y="200" font-size="13" fill="#64748b"># both files tailed concurrently; same pipeline runs as a systemd/OpenRC service</text>
-    </g>
-  </g>
-
-  <!-- prompt + blinking cursor, always visible at the bottom -->
-  <text x="30" y="256" font-size="14" fill="#34d399">$</text>
-  <rect x="48" y="243" width="10" height="17" fill="#38bdf8">
-    <animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/>
-  </rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="456" viewBox="0 0 1120 456" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef converting three log lines to CEF</title>
+<desc id="desc">A Cisco ASA denial, a refused Linux login and a FortiGate traffic log arrive one after the other. Each one becomes a CEF record with the vendor, the addresses, the ports, the user and the verdict in named fields.</desc>
+<style>text{font:17px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.on{fill:#1e293b;opacity:0}
+/* Without motion the picture shows the finished result. */
+@media (prefers-reduced-motion:no-preference){
+#in1{animation:in1 14s infinite}#out1{animation:out1 14s infinite}#on1{animation:on1 14s infinite}
+#in2{animation:in2 14s infinite}#out2{animation:out2 14s infinite}#on2{animation:on2 14s infinite}
+#in3{animation:in3 14s infinite}#out3{animation:out3 14s infinite}#on3{animation:on3 14s infinite}
+@keyframes in1{0%,2.86%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}6.07%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes out1{0%,10.71%{opacity:0;transform:translateY(-8px);animation-timing-function:cubic-bezier(.23,1,.32,1)}13.93%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes on1{0%,2.86%{opacity:0}4.29%,13.57%{opacity:1}17.14%,100%{opacity:0}}
+@keyframes in2{0%,24.29%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}27.50%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes out2{0%,32.14%{opacity:0;transform:translateY(-8px);animation-timing-function:cubic-bezier(.23,1,.32,1)}35.36%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes on2{0%,24.29%{opacity:0}25.71%,35.00%{opacity:1}38.57%,100%{opacity:0}}
+@keyframes in3{0%,45.71%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}48.93%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes out3{0%,53.57%{opacity:0;transform:translateY(-8px);animation-timing-function:cubic-bezier(.23,1,.32,1)}56.79%,91.43%{opacity:1;transform:none}94.29%,100%{opacity:0;transform:none}}
+@keyframes on3{0%,45.71%{opacity:0}47.14%,56.43%{opacity:1}60.00%,100%{opacity:0}}
+}</style>
+<rect x="1" y="1" width="1118" height="454" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+<path d="M2 40V15A13 13 0 0 1 15 2H1105A13 13 0 0 1 1118 15V40Z" fill="#1e293b"/>
+<circle cx="24" cy="21" r="6" fill="#f87171"/><circle cx="44" cy="21" r="6" fill="#fbbf24"/><circle cx="64" cy="21" r="6" fill="#34d399"/>
+<text x="560" y="26" text-anchor="middle" class="m" style="font-size:14px">syslogcef --listen udp:514</text>
+<text x="28" y="76" class="t" style="font-size:15px">Syslog in</text>
+<rect id="on1" class="on" x="14" y="86" width="1092" height="32" rx="6"/>
+<g id="in1"><text x="28" y="108"><tspan class="m">&lt;162&gt;</tspan>%ASA-2-106006: <tspan class="a">Deny</tspan> inbound UDP from <tspan class="s">198.51.100.7/5353</tspan> to <tspan class="d">192.0.2.2/53</tspan> on interface outside</text></g>
+<rect id="on2" class="on" x="14" y="120" width="1092" height="32" rx="6"/>
+<g id="in2"><text x="28" y="142"><tspan class="m">&lt;38&gt;</tspan>Dec 24 10:11:14 web1 sshd[2214]: <tspan class="a">Failed</tspan> password for <tspan class="u">root</tspan> from <tspan class="s">203.0.113.9</tspan> port <tspan class="s">52144</tspan> ssh2</text></g>
+<rect id="on3" class="on" x="14" y="154" width="1092" height="32" rx="6"/>
+<g id="in3"><text x="28" y="176"><tspan class="m">&lt;189&gt;</tspan>logid="0000000013" type="traffic" srcip=<tspan class="s">192.0.2.15</tspan> dstip=<tspan class="d">198.51.100.20</tspan> dstport=<tspan class="d">443</tspan> action="<tspan class="a">accept</tspan>"</text></g>
+<path d="M28 206H538M582 206H1092" stroke="#334155" stroke-width="1.5"/><path d="M551 201l9 10 9-10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="242" class="t" style="font-size:15px">CEF out</text>
+<g id="out1"><text x="28" y="274"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Cisco<tspan class="m">|</tspan>ASA<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>asa.ASA-2-106006<tspan class="m">|</tspan>%ASA-2-106006: Deny inbound UDP from …<tspan class="m">|</tspan>7<tspan class="m">|</tspan></text><text x="28" y="299"><tspan class="m">act=</tspan><tspan class="a">denied</tspan> <tspan class="m">proto=</tspan>UDP <tspan class="m">src=</tspan><tspan class="s">198.51.100.7</tspan> <tspan class="m">spt=</tspan><tspan class="s">5353</tspan> <tspan class="m">dst=</tspan><tspan class="d">192.0.2.2</tspan> <tspan class="m">dpt=</tspan><tspan class="d">53</tspan></text></g>
+<g id="out2"><text x="28" y="340"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Linux<tspan class="m">|</tspan>Syslog<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>linux.syslog<tspan class="m">|</tspan>Failed password for root from …<tspan class="m">|</tspan>2<tspan class="m">|</tspan></text><text x="28" y="365"><tspan class="m">act=</tspan><tspan class="a">denied</tspan> <tspan class="m">src=</tspan><tspan class="s">203.0.113.9</tspan> <tspan class="m">spt=</tspan><tspan class="s">52144</tspan> <tspan class="m">duser=</tspan><tspan class="u">root</tspan></text></g>
+<g id="out3"><text x="28" y="406"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Fortinet<tspan class="m">|</tspan>FortiGate<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>fortinet.0000000013<tspan class="m">|</tspan>logid="0000000013" type="traffic" …<tspan class="m">|</tspan>3<tspan class="m">|</tspan></text><text x="28" y="431"><tspan class="m">src=</tspan><tspan class="s">192.0.2.15</tspan> <tspan class="m">dst=</tspan><tspan class="d">198.51.100.20</tspan> <tspan class="m">dpt=</tspan><tspan class="d">443</tspan> <tspan class="m">act=</tspan><tspan class="a">accept</tspan> <tspan class="m">cat=</tspan>traffic</text></g>
 </svg>

@@ -22,7 +22,7 @@ syslogcef --listen udp:514 --send tcp://siem-b:514 &
 ```
 
 As a service, that is one file in `/etc/syslogcef/conf.d/` for each; see
-[Multiple pipelines](../README.md#multiple-pipelines-one-input-per-output).
+[Multiple pipelines](usage.md#multiple-pipelines-one-input-per-output).
 
 ## Speed
 

@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and uploads it to mentors.debian.net for review by Debian. The `.deb` of the
   GitHub releases does not change.
 
+### Changed
+
+- The README is short: installation, a first conversion, the recognized products
+  and links. Its reference parts are guides now: `docs/install.md`,
+  `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.
+- The animated picture shows three devices with the real output of the
+  converter. It stands still for people who switched motion off, and phones get
+  a narrow version.
+
 ### Fixed
 
 - The RPM packages of the COPR repository contain released code only. A change to

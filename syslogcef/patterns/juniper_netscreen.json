@@ -7,7 +7,7 @@
       "contains": [
         "NetScreen device_id="
       ],
-      "regex": "^(?:[\\w.-]{1,255}: )?NetScreen device_id=\\S{1,128} {1,4}(?:\\[[^\\[\\]]{1,64}\\])?system-\\w{1,16}-(?P<event_code>\\d{5})(?:\\([^()]{1,64}\\))?: Admin [Uu]ser \\\"?(?P<duser>[^\\s\\\"]{1,256})\\\"? (?P<act>logged in|logged out|has been (?:accepted|rejected))(?: [^\\s\\\"']{1,64}){1,8}? (?:from|at) (?P<src>[0-9A-Fa-f:.]{2,45}?)(?::(?P<spt>\\d{1,5}))?\\.?(?: \\([\\d: -]{8,24}\\))?\\s*$",
+      "regex": "^(?:[\\w.-]{1,255}: )?NetScreen device_id=\\S{1,128} {1,4}(?:\\[[^\\[\\]]{1,64}\\])?system-\\w{1,16}-(?P<event_code>\\d{5})(?:\\([^()]{1,64}\\))?: Admin [Uu]ser \\\"?(?P<duser>[^\\s\\\"]{1,256})\\\"? (?P<act>logged in|logged out|has been (?:accepted|rejected))(?: via the \\w{1,16} [Ss]erver at (?P<dst>\\d{1,3}(?:\\.\\d{1,3}){3}|[0-9A-Fa-f:]{2,39})|(?: [^\\s\\\"']{1,64}){1,8}? from (?:(?P<src>(?:[0-9A-Fa-f:]{2,30}:)?\\d{1,3}(?:\\.\\d{1,3}){3}|(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?![0-9A-Fa-f:]{0,45}:\\d{4,5}(?![0-9A-Fa-f:]))[0-9A-Fa-f:]{2,39}(?![0-9A-Fa-f:]))(?::(?P<spt>\\d{1,5}))?|[0-9A-Fa-f:]{2,45}))\\.?(?: \\([\\d: -]{8,24}\\))?\\s*$",
       "values": {
         "act": {
           "logged in": "permitted",
@@ -32,6 +32,7 @@
         {
           "line": "<133>fw1: NetScreen device_id=fw1  [Root]system-warning-00518: Admin user \"alice\" has been rejected via the Radius server at 198.51.100.8",
           "expect": {
+            "dst": "198.51.100.8",
             "duser": "alice",
             "act": "denied"
           }

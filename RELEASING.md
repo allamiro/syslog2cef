@@ -46,8 +46,10 @@ rebuilds the package for Fedora, EPEL 9/10, and CentOS Stream 9/10 on every
 push to `main` (a GitHub webhook, package source: this repository,
 `packaging/rpm/syslog2cef.spec`, rpkg method). Those builds generate the
 source tarball from the git checkout ([packaging/rpm/rpkg.macros](packaging/rpm/rpkg.macros)),
-so they do not wait for the sdist to reach PyPI and always package the
-pushed commit; nothing needs to be triggered by hand.
+so they do not wait for the sdist to reach PyPI; nothing needs to be triggered
+by hand. A push after a release packages the tag of that release again, never
+the unreleased commits. While a version has no tag, the pushed commit is
+packaged, so tag the merge commit of the version bump right away.
 
 ## One-Time Setup
 

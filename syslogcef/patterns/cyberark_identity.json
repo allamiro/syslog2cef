@@ -1,0 +1,45 @@
+{
+  "patterns": [
+    {
+      "name": "cyberark_identity_audit",
+      "description": "CyberArk Identity Security Platform (Idira) audit events.",
+      "match": "msg",
+      "contains": [
+        "\"auditCode\"",
+        "\"applicationCode\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"auditCode\" ?:)(?=.{0,20000}\"applicationCode\" ?:)(?=.{0,20000}\"tenantId\" ?:)(?=.{0,20000}\"actionType\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "customData.PAM.station_ip",
+          "source"
+        ],
+        "suser": "username",
+        "duser": [
+          "targetAccount",
+          "username"
+        ],
+        "dst": "target",
+        "event_code": "auditCode",
+        "event_name": "action",
+        "cat": "serviceName",
+        "externalId": "uuid"
+      },
+      "vendor": "CyberArk",
+      "product": "Identity Security Platform",
+      "examples": [
+        {
+          "line": "{\"uuid\":\"u1\",\"tenantId\":\"t1\",\"timestamp\":1798107072000,\"username\":\"alice@example.com\",\"applicationCode\":\"IDP\",\"auditCode\":\"IDP2005\",\"auditType\":\"Info\",\"action\":\"Login\",\"actionType\":\"Login\",\"serviceName\":\"Identity\",\"source\":\"192.0.2.30\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "suser": "alice@example.com",
+            "event_code": "IDP2005",
+            "event_name": "Login"
+          }
+        }
+      ]
+    }
+  ]
+}

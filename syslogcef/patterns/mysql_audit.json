@@ -1,0 +1,44 @@
+{
+  "patterns": [
+    {
+      "name": "mysql_audit",
+      "description": "MySQL Enterprise Audit log in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"connection_id\"",
+        "\"class\"",
+        "\"event\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"class\" ?: ?\"(?:audit|connection|general|table_access|query|message)\")(?=.{0,20000}\"event\" ?:)(?=.{0,20000}\"connection_id\" ?:)(?=.{0,20000}\"id\" ?:)(?=.{0,20000}\"timestamp\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "login.ip",
+        "duser": [
+          "login.user",
+          "account.user"
+        ],
+        "event_code": "event",
+        "event_name": "event",
+        "cat": "class",
+        "reason": [
+          "connection_data.status",
+          "general_data.status"
+        ]
+      },
+      "vendor": "Oracle",
+      "product": "MySQL",
+      "examples": [
+        {
+          "line": "{\"timestamp\":\"2026-12-24 10:11:12\",\"id\":0,\"class\":\"connection\",\"event\":\"connect\",\"connection_id\":12,\"account\":{\"user\":\"alice\",\"host\":\"pc1\"},\"login\":{\"user\":\"alice\",\"os\":\"\",\"ip\":\"192.0.2.30\",\"proxy\":\"\"},\"connection_data\":{\"connection_type\":\"ssl\",\"status\":1045}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "connect",
+            "cat": "connection",
+            "reason": "1045"
+          }
+        }
+      ]
+    }
+  ]
+}

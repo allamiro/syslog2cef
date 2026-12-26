@@ -443,21 +443,24 @@ configuration.
 ## Other products
 
 Products that need no code of their own are described by pattern files in
-[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
-Server error logs, Atlassian audit events (Cloud and Data Center), AWS
-(CloudTrail, WAF, Network Firewall, load balancers, CloudFront, Route 53 with
-its Resolver, VPC and transit gateway flow logs, GuardDuty, Security Hub), Azure
-Firewall, network security groups and virtual networks, Barracuda WAF, Blue Coat ProxySG, Box, Cisco
-Duo, Secure Email Gateway (web interface), Secure Endpoint, Stealthwatch and
-Umbrella, Claroty, Cloudflare Logpush (firewall, HTTP requests, Spectrum,
-Gateway, Access, audit, network analytics and device monitoring), CoreDNS,
-Cortex XDR, CrowdStrike Falcon, CyberArk Vault, ESET PROTECT, Exchange
-HttpProxy, F5 BIG-IP ASM, Falco, GitHub, Google Cloud (audit, DNS, firewall and
-flow logs) and Workspace, HashiCorp Vault, HPE Aruba CX, Infoblox (audit),
-Istio and Envoy, Jamf Pro, Juniper firewall filters, Keycloak, Kubernetes audit
-events (also from Azure), LastPass, Menlo Security, Microsoft Defender XDR,
-DHCP, Entra ID and IIS, Mimecast, ModSecurity, Mosquitto, Netskope, Nozomi
-Networks, Okta, osquery, pfSense web logins, PingDirectory, PingFederate,
+[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP Server
+error logs, Arista (Untangle) NG Firewall, Atlassian audit events (Cloud and
+Data Center), authentik, AWS (CloudTrail, WAF, Network Firewall, load
+balancers, CloudFront, Route 53 with its Resolver, VPC and transit gateway flow
+logs, GuardDuty, Security Hub), Azure Firewall, network security groups and
+virtual networks, Barracuda WAF, Blue Coat ProxySG, Box, Cisco Duo, Secure
+Email Gateway (web interface), Secure Endpoint, Stealthwatch and Umbrella,
+Claroty, Cloudflare Logpush (firewall, HTTP requests, Spectrum, Gateway,
+Access, audit, network analytics and device monitoring), CoreDNS, Cortex XDR,
+CrowdStrike Falcon, CyberArk Vault and Identity Security Platform, ESET
+PROTECT, Exchange HttpProxy, F5 BIG-IP ASM and Telemetry Streaming, Falco,
+GitHub, GitLab, Google Cloud (audit, DNS, firewall and flow logs) and
+Workspace, HashiCorp Vault, HPE Aruba CX, Infoblox (audit), Istio and Envoy,
+Ivanti (Pulse) Connect Secure, Jamf Pro, Juniper firewall filters, Keycloak,
+Kubernetes audit events (also from Azure), LastPass, Mattermost, Menlo
+Security, Microsoft Defender XDR, DHCP, Entra ID and IIS, Mimecast,
+ModSecurity, Mosquitto, MySQL Enterprise Audit, Netskope, Nozomi Networks,
+Okta, OpenCanary, osquery, pfSense web logins, PingDirectory, PingFederate,
 PingOne, Pleasant Password Server, PostgreSQL, Proofpoint on Demand, QNAP,
 SentinelOne, Slack, Snort and Suricata, Snowflake, Sophos Web Appliance, Squid,
 Stormshield, Sublime Security, Symantec Endpoint Security (cloud), Teleport,

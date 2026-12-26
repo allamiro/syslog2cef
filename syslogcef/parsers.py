@@ -90,6 +90,7 @@ RFC3164_RE = re.compile(
     r"(?:(?P<year>\d{4})\s+)?"
     rf"(?P<time>\d{{2}}:\d{{2}}:\d{{2}}){_LATE_YEAR}\s"
     rf"(?:(?P<priority_word>{_PRIORITY_WORD})\s+)?"
+    r"(?:(?:TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s{1,4}(?=[\w./-]{1,64}\[\d{1,10}\]:\s))?"
     rf"(?:(?={_NO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
     rf"(?:(?:(?P<level_word>{_LEVEL_WORD})\s+)?(?P<tag>{_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"

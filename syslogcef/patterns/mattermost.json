@@ -1,0 +1,42 @@
+{
+  "patterns": [
+    {
+      "name": "mattermost_audit",
+      "description": "Mattermost audit log.",
+      "match": "msg",
+      "contains": [
+        "\"api_path\"",
+        "\"cluster_id\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"api_path\" ?:)(?=.{0,20000}\"cluster_id\" ?:)(?=.{0,20000}\"event\" ?:)(?=.{0,20000}\"user_id\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "ip_address",
+        "suser": "user_id",
+        "duser": [
+          "login_id",
+          "user.name"
+        ],
+        "event_code": "event",
+        "event_name": "event",
+        "outcome": "status",
+        "request": "api_path",
+        "requestClientApplication": "client",
+        "externalId": "session_id"
+      },
+      "vendor": "Mattermost",
+      "product": "Mattermost",
+      "examples": [
+        {
+          "line": "{\"timestamp\":\"2026-12-24 10:11:12.729 Z\",\"event\":\"login\",\"status\":\"fail\",\"user_id\":\"\",\"session_id\":\"\",\"ip_address\":\"192.0.2.30\",\"api_path\":\"/api/v4/users/login\",\"login_id\":\"alice\",\"cluster_id\":\"c1\",\"client\":\"Mozilla/5.0\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "login",
+            "outcome": "fail"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -95,3 +95,30 @@ def test_a_pattern_without_a_code_gives_its_name():
     event = normalize_event(parse_syslog(line))
     assert event.bundled_pattern and event.kv["event_code"] == event.bundled_pattern
     assert "||" not in convert_line(line).split(" cs1Label=")[0]
+
+
+def test_a_level_before_the_program_is_not_the_host():
+    line = '<174>Dec 24 10:11:12 INFO  uvm[0]:  {"login":"admin","clientAddress":"192.0.2.30","class":"class com.untangle.uvm.event.AdminLoginEvent","succeeded":false}'
+    event = parse_syslog(line)
+    assert (event.host, event.app) == (None, "uvm")
+    assert users(line) == {"src": "192.0.2.30", "duser": "admin", "act": "denied"}
+
+
+@pytest.mark.parametrize("head", ["192.0.2.5 httpd: ", "httpd: ", "httpd[]: "])
+def test_infoblox_with_a_member_address(head):
+    line = f"<141>Dec 24 10:11:12 grid1.example.com {head}2026-12-24 10:11:12.850Z [alice]: Login_Denied - - to=AdminConnector ip=192.0.2.30 info=Local"
+    assert convert_line(line).startswith("CEF:0|Infoblox|NIOS|auto|Login_Denied|")
+    assert users(line) == {"src": "192.0.2.30", "duser": "alice"}
+
+
+def test_pulse_secure():
+    line = "<134>1 2026-12-24T10:11:12+01:00 192.0.2.5 PulseSecure: - - - 2026-12-24 10:11:12 - vpn1 - [192.0.2.30] Root::EXAMPLE\\\\alice(USERS)[Staff, VPN 1.2] - Agent login succeeded for x"
+    assert users(line) == {"src": "192.0.2.30", "duser": "EXAMPLE\\\\\\\\alice", "act": "permitted"}
+
+
+@pytest.mark.parametrize("name", ["alice(X)[] - Login succeeded", "x] System()[] - y"])
+def test_pulse_secure_names_are_not_read_as_text(name):
+    line = f"<134>1 2026-12-24T10:11:12+01:00 192.0.2.5 PulseSecure: - - - 2026-12-24 10:11:12 - vpn1 - [192.0.2.30] {name}(USERS)[] - Login failed. Reason: Wrong"
+    assert users(line).get("src") in (None, "192.0.2.30")
+    assert users(line).get("act") != "permitted"
+    assert "duser" not in users(line)

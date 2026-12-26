@@ -22,14 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Pattern files for Atlassian Data Center, AWS CloudTrail, WAF, Network Firewall
-  and Route 53 Resolver, Box, Cisco Duo and Secure Endpoint, Cloudflare firewall,
-  HTTP, Spectrum, Gateway, Access and audit logs, ESET PROTECT, GitHub, Google
-  Cloud and Workspace, HashiCorp Vault, Infoblox audit logs, LastPass, Microsoft
-  Defender XDR and Entra ID, Mimecast, ModSecurity, Netskope, Okta, osquery,
-  PingOne, Pleasant Password Server, PostgreSQL, SentinelOne, Slack, Snowflake,
-  Stormshield, Suricata, Teleport, Trend Vision One, VMware Carbon Black Cloud,
-  Zeek and Zscaler Private Access.
+- Pattern files for Arista (Untangle) NG Firewall, Atlassian Data Center,
+  authentik, AWS CloudTrail, WAF, Network Firewall and Route 53 Resolver, Box,
+  Cisco Duo and Secure Endpoint, Cloudflare firewall, HTTP, Spectrum, Gateway,
+  Access and audit logs, CyberArk Identity Security Platform, ESET PROTECT, F5
+  BIG-IP Telemetry Streaming, GitHub, GitLab, Google Cloud and Workspace,
+  HashiCorp Vault, Infoblox audit logs, Ivanti (Pulse) Connect Secure, LastPass,
+  Mattermost, Microsoft Defender XDR and Entra ID, Mimecast, ModSecurity, MySQL
+  Enterprise Audit, Netskope, Okta, OpenCanary, osquery, PingOne, Pleasant
+  Password Server, PostgreSQL, SentinelOne, Slack, Snowflake, Stormshield,
+  Suricata, Teleport, Trend Vision One, VMware Carbon Black Cloud, Zeek and
+  Zscaler Private Access.
 - The user in more messages: `User` of Cisco FTD, the identity firewall, logout
   and WebVPN messages of ASA, WatchGuard VPN, quota and login messages, HPE Aruba
   CX logins, denied, locked and expired accounts of PAM, and the tools that change
@@ -41,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Connections that Microsoft Defender and Carbon Black Cloud report as inbound
   had the source and the destination the wrong way round.
+- Ivanti (Pulse) Connect Secure: a login name written like the start of a message,
+  `alice(X)[] - ...`, was reported as the user `alice`. No user is reported now.
+- A log level before the program, as in `INFO  uvm[0]:`, was reported as the host.
 - PostgreSQL logs in CSV without a syslog header had part of the record as the
   name of the host.
 

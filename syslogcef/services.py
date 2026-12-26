@@ -257,6 +257,8 @@ _PULSE_COLUMNS_RE = re.compile(
 )
 _FTPD_RE = re.compile(rf"connection from (?P<src>{_IP})(?= \(|$)")
 _PULSE_RE = re.compile(rf"(?:\d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d - )?\S{{1,64}} - \[(?P<src>{_IP})\] (?P<duser>[^()\[\]]{{1,256}})\([^()\[\]]{{0,128}}\)\[")
+# The columns once more, behind the first ones.
+_PULSE_AGAIN_RE = re.compile(r"\)\[[^\[\]]{0,1024}\] - ")
 
 
 def _access(app: str, msg: str) -> Optional[Fields]:
@@ -286,7 +288,11 @@ def _access(app: str, msg: str) -> Optional[Fields]:
     elif app == "charon":
         match = _CHARON_RE.match(msg)
     else:
-        match = _PULSE_RE.match(msg) or _PULSE_COLUMNS_RE.match(msg)
+        match = _PULSE_RE.match(msg)
+        if match and _PULSE_AGAIN_RE.search(msg, match.end()):
+            # "alice(X)[] - ..." typed as a name: the user is not certain.
+            return {"src": match.group("src")}
+        match = match or _PULSE_COLUMNS_RE.match(msg)
     return match.groupdict() if match else None
 
 

@@ -1,0 +1,184 @@
+{
+  "patterns": [
+    {
+      "name": "gitlab_api",
+      "description": "GitLab requests to the API (api_json.log).",
+      "match": "msg",
+      "contains": [
+        "\"route\"",
+        "\"remote_ip\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"route\" ?: ?\"/api/:version)(?=.{0,20000}\"remote_ip\" ?:)(?=.{0,20000}\"ua\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "meta.remote_ip",
+          "remote_ip"
+        ],
+        "duser": [
+          "username",
+          "meta.user"
+        ],
+        "event_code": "route",
+        "event_name": "route",
+        "outcome": "status",
+        "request": "path",
+        "requestMethod": "method",
+        "requestClientApplication": "ua",
+        "externalId": "correlation_id"
+      },
+      "vendor": "GitLab",
+      "product": "API",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12.123Z\",\"severity\":\"INFO\",\"status\":200,\"method\":\"GET\",\"path\":\"/api/v4/projects\",\"params\":[],\"host\":\"localhost\",\"remote_ip\":\"192.0.2.30\",\"ua\":\"Ruby\",\"route\":\"/api/:version/projects\",\"user_id\":1,\"username\":\"alice\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "/api/:version/projects",
+            "requestMethod": "GET"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gitlab_audit",
+      "description": "GitLab audit events (audit_json.log).",
+      "match": "msg",
+      "contains": [
+        "\"author_name\"",
+        "\"target_type\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"author_name\" ?:)(?=.{0,20000}\"entity_type\" ?:)(?=.{0,20000}\"target_type\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "ip_address",
+          "meta.remote_ip"
+        ],
+        "suser": [
+          "meta.user",
+          "author_name"
+        ],
+        "duser": [
+          "meta.user",
+          "author_name"
+        ],
+        "event_code": [
+          "event_type",
+          "change",
+          "meta.caller_id"
+        ],
+        "event_name": [
+          "details.custom_message",
+          "change",
+          "meta.caller_id"
+        ],
+        "fname": "target_details",
+        "externalId": "correlation_id"
+      },
+      "vendor": "GitLab",
+      "product": "Audit",
+      "examples": [
+        {
+          "line": "{\"severity\":\"INFO\",\"time\":\"2026-12-24T10:11:12.523Z\",\"correlation_id\":\"c1\",\"meta.remote_ip\":\"192.0.2.30\",\"meta.user\":\"alice\",\"author_id\":3,\"entity_id\":2,\"entity_type\":\"Project\",\"change\":\"visibility\",\"from\":\"Private\",\"to\":\"Public\",\"author_name\":\"Alice\",\"target_type\":\"Project\",\"target_details\":\"shop/web\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "visibility",
+            "fname": "shop/web"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gitlab_auth",
+      "description": "GitLab requests that were limited or refused (auth_json.log).",
+      "match": "msg",
+      "contains": [
+        "Rack_Attack"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"message\" ?: ?\"Rack_Attack\")(?=.{0,20000}\"env\" ?:)(?=.{0,20000}\"remote_ip\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "meta.remote_ip",
+          "remote_ip"
+        ],
+        "act": "env",
+        "event_code": "message",
+        "event_name": [
+          "matched",
+          "message"
+        ],
+        "outcome": "status",
+        "request": "path",
+        "requestMethod": "request_method",
+        "duser": "username",
+        "externalId": "correlation_id"
+      },
+      "values": {
+        "act": {
+          "blocklist": "denied",
+          "throttle": "denied",
+          "safelist": "permitted",
+          "track": "permitted"
+        }
+      },
+      "vendor": "GitLab",
+      "product": "Rack Attack",
+      "examples": [
+        {
+          "line": "{\"severity\":\"ERROR\",\"time\":\"2026-12-24T10:11:12.893Z\",\"correlation_id\":\"c1\",\"message\":\"Rack_Attack\",\"env\":\"blocklist\",\"remote_ip\":\"192.0.2.30\",\"request_method\":\"GET\",\"path\":\"/a/b.git/info/refs\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "act": "denied",
+            "event_code": "Rack_Attack"
+          }
+        }
+      ]
+    },
+    {
+      "name": "gitlab_application",
+      "description": "GitLab application log (application_json.log, sidekiq).",
+      "match": "msg",
+      "contains": [
+        "\"meta.caller_id\"",
+        "\"correlation_id\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"meta\\.caller_id\" ?:)(?=.{0,20000}\"correlation_id\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "meta.remote_ip",
+          "remote_ip"
+        ],
+        "duser": [
+          "meta.user",
+          "username"
+        ],
+        "event_code": "meta.caller_id",
+        "event_name": [
+          "message",
+          "meta.caller_id"
+        ],
+        "outcome": "status",
+        "request": "path",
+        "requestMethod": "method",
+        "requestClientApplication": "ua",
+        "externalId": "correlation_id"
+      },
+      "vendor": "GitLab",
+      "product": "GitLab",
+      "examples": [
+        {
+          "line": "{\"severity\":\"INFO\",\"time\":\"2026-12-24T10:11:12.519Z\",\"correlation_id\":\"c1\",\"meta.caller_id\":\"SessionsController#new\",\"meta.remote_ip\":\"192.0.2.30\",\"message\":\"Failed Login: username=alice ip=192.0.2.30\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "event_code": "SessionsController#new"
+          }
+        }
+      ]
+    }
+  ]
+}

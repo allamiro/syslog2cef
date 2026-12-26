@@ -11,5 +11,5 @@
 | Any system with Python 3.9+, one file | Download the `.pyz` and run it |
 
 All packages are for every processor type. `SHA256SUMS` lists the checksums, and the
-[README](https://github.com/allamiro/syslog2cef#installation) says how to check the signatures.
+[installation guide](https://github.com/allamiro/syslog2cef/blob/vVERSION/docs/install.md#signatures) says how to check the signatures.
 

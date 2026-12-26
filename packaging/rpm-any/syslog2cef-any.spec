@@ -68,7 +68,9 @@ exit 0
 
 %preun
 if [ "$1" -eq 0 ] && [ -d /run/systemd/system ]; then
-    systemctl --no-reload disable --now syslogcef.service 'syslogcef@*.service' >/dev/null 2>&1
+    # "disable" takes no patterns; the template name stands for all instances.
+    systemctl --no-reload disable syslogcef.service syslogcef@.service >/dev/null 2>&1
+    systemctl stop syslogcef.service 'syslogcef@*.service' >/dev/null 2>&1
 fi
 exit 0
 

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
+### Security
+
+- Ivanti (Pulse) Connect Secure: a login name written like the start of a message,
+  `alice(X)[] - ...`, was reported as the user `alice`. No user is reported now.
+  Since 0.8.0.
+
 ### Upgrade notes
 
 - Events of the products listed under Added had the header `Linux|Syslog` and
@@ -44,8 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Connections that Microsoft Defender and Carbon Black Cloud report as inbound
   had the source and the destination the wrong way round.
-- Ivanti (Pulse) Connect Secure: a login name written like the start of a message,
-  `alice(X)[] - ...`, was reported as the user `alice`. No user is reported now.
 - A log level before the program, as in `INFO  uvm[0]:`, was reported as the host.
 - PostgreSQL logs in CSV without a syslog header had part of the record as the
   name of the host.
@@ -1097,7 +1103,8 @@ Initial release.
 - `--tail` now follows all given input files instead of blocking on the
   first one.
 
-[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/allamiro/syslog2cef/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/allamiro/syslog2cef/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/allamiro/syslog2cef/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/allamiro/syslog2cef/compare/v0.9.0...v0.9.1

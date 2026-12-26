@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.9.3
+Version:        0.10.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,12 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.10.0-1
+- Security: a crafted Pulse Secure login name no longer names another user
+- Pattern files for about 40 more products. Their events have a new vendor,
+  product and event class ID: see the upgrade notes in CHANGELOG.md
+- Report the user who acted in more messages
+
 * Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.3-1
 - Security: a request body can no longer choose the source of a JSON record
 - Report hosts that Cisco firewalls write by name, IPv4 addresses written as

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README is short: installation, a first conversion, the recognized products
+  and links. Its reference parts are guides now: `docs/install.md`,
+  `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.
+- The animated picture shows three devices with the real output of the
+  converter. It stands still for people who switched motion off, and phones get
+  a narrow version.
+
 ### Security
 
 - `--allow-from ADDRESS` limits which addresses and networks may send to

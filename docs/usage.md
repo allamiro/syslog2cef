@@ -1,0 +1,219 @@
+# Using syslogcef
+
+The command line, the service, the Python functions and the MCP server.
+Installation and a first example are in the [README](../README.md).
+
+## Command line
+
+```bash
+# Read from stdin, write CEF to stdout
+syslogcef < /var/log/syslog
+
+# Convert one or more files and write to an output file
+syslogcef /var/log/messages /var/log/secure --output events.cef
+
+# Follow files in real time (all files are tailed concurrently)
+syslogcef /var/log/asa.log /var/log/messages --tail
+
+# Force a parser and mapping instead of auto-detection
+syslogcef asa.log --mode rfc3164 --mapping syslogcef/mappings/cisco_asa.json
+
+# Use multiprocessing for high-volume batch conversion
+syslogcef big.log --multiprocess --pool-size 4
+```
+
+Options:
+
+| Option | Description |
+| ------ | ----------- |
+| `paths` | Input files; stdin is used when omitted. |
+| `-o, --output FILE` | Write CEF lines to a file instead of stdout. Accepts strftime codes for timed files (see [Timed output files](#timed-output-files)). |
+| `-a, --append` | Append to `--output` instead of truncating it (implied for templated paths). |
+| `--mode MODE` | Parser override: `rfc3164`, `rfc5424`, `rsyslog_json`, `rsyslog_file`, `journald_json`, `journald_short`, `journald_iso`, `cisco_seq`, `iso_syslog`, `kv`, `meraki`, `netscaler`, `record` (CEF, LEEF or PAN-OS CSV without a syslog header), or a name from `--patterns`. Auto-detected when omitted. |
+| `--mapping FILE` | Mapping JSON file. Auto-selected from message content when omitted. |
+| `--patterns FILE` | Custom parser patterns (see the [pattern file guide](patterns.md)); may be repeated. |
+| `--check-patterns` | Run the `examples` in every `--patterns` file, print `PASS`/`FAIL` per example (and a `FAIL` line per unknown key), and exit 1 if any fail. Takes no input. |
+| `--tail` | Follow input files like `tail -f`. |
+| `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, or `udp:10.0.0.5:514`. |
+| `--allow-from ADDRESS` | Read `--listen` messages only from this IPv4 address or network, such as `10.0.0.0/8`. May be repeated or hold several separated by commas. Without it, every sender that can reach the port is accepted, and a warning says so. |
+| `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
+| `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://` or `tcp://`, for collectors that need one. |
+| `--eps N` | Rate-limit `--send` to at most N events per second. |
+| `--multiprocess` | Convert lines using a process pool. |
+| `--pool-size N` | Worker count for `--multiprocess` (default: CPU count minus one). |
+| `--validate` | Check CEF extensions against the ArcSight dictionary; violations are logged as warnings. |
+| `--strict` | Like `--validate`, but exit with an error on type or length violations. For checking files and mappings: with `--listen` or `--tail`, one long message would end the run. |
+| `--explain` | Print, per input line, the parser, matched patterns, mapping, all fields, and the CEF record instead of bare CEF. Not with `--output`, `--send`, or `--multiprocess`. |
+| `--stats` | After input ends, print line counts by parser and by msg pattern, plus the first unmatched lines, to stderr. Not with `--multiprocess`. |
+| `--mcp` | Serve the Model Context Protocol on stdin/stdout (see [MCP Server](#mcp-server)). Combines with `--patterns` and `--log-level` only. |
+| `--log-level LEVEL` | Python logging level (default `WARNING`). |
+| `--version` | Print the version, copyright, license and author, then exit. |
+
+`python -m syslogcef` is equivalent to the `syslogcef` entry point.
+
+## Running as a Service
+
+The RPM and Debian packages install a systemd unit and an environment
+file (the Alpine APK installs the equivalent OpenRC service with its
+configuration in `/etc/conf.d/syslogcef`):
+
+- `/etc/syslogcef/syslogcef.conf` — input file, output file, and extra
+  arguments for the converter.
+- `syslogcef.service` — runs `syslogcef --tail` against the configured
+  input and appends CEF to the configured output.
+- `syslogcef@.service` — template unit for running several independent
+  pipelines from `/etc/syslogcef/conf.d/` (see below).
+- `/etc/logrotate.d/syslogcef` — daily rotation for flat `.cef` archives.
+
+```bash
+sudo dnf install syslog2cef-*.rpm
+sudo vi /etc/syslogcef/syslogcef.conf
+sudo systemctl enable --now syslogcef
+```
+
+The environment file has three variables; everything else goes through
+`EXTRA_ARGS`, which accepts any command line flag (`--mode`, `--mapping`,
+`--listen`, `--allow-from`, `--send`, `--syslog-header`, `--eps`, `--validate`, `--strict`,
+`--multiprocess`, `--log-level`, ...):
+
+```bash
+# File(s) to follow for new syslog lines, separated by spaces.
+INPUT_FILE=/var/log/messages
+
+# File that converted CEF events are appended to.
+OUTPUT_FILE=/var/log/syslogcef/events.cef
+
+# Extra arguments; leave INPUT_FILE empty and use --listen for a
+# network daemon: EXTRA_ARGS=--listen udp:514 --allow-from 10.0.0.0/8 --send tcp://siem:514
+EXTRA_ARGS=
+```
+
+### Timed output files
+
+`OUTPUT_FILE` (and `--output` generally) accepts strftime codes; the
+file is reopened whenever the rendered path changes and parent
+directories are created automatically:
+
+```bash
+# New file each hour, grouped in a directory per day:
+OUTPUT_FILE=/var/log/syslogcef/%Y-%m-%d/events-%H.cef
+```
+
+Unsupported `%` codes are rejected at startup (use `%%` for a literal
+percent). Keep templated outputs in a dated subdirectory as shown above:
+the installed logrotate snippet rotates every flat `.cef` file directly
+under `/var/log/syslogcef/`, and a templated file rendering flat there
+would be rotated twice. Prefer a stable filename if a downstream
+collector reads the archive — flat files are rotated daily by logrotate
+instead.
+
+### Multiple pipelines (one input per output)
+
+To map specific inputs to specific outputs, run one instance of the
+template unit per pipeline. Each instance reads its own file in
+`/etc/syslogcef/conf.d/` (a commented `example.conf.sample` is
+installed there) and has independent restart, logs, and options:
+
+```bash
+sudo cp /etc/syslogcef/conf.d/example.conf.sample /etc/syslogcef/conf.d/secure.conf
+sudo cp /etc/syslogcef/conf.d/example.conf.sample /etc/syslogcef/conf.d/firewall.conf
+sudo vi /etc/syslogcef/conf.d/secure.conf     # /var/log/secure  -> secure.cef
+sudo vi /etc/syslogcef/conf.d/firewall.conf   # --listen udp:514
+sudo systemctl enable --now syslogcef@secure syslogcef@firewall
+```
+
+On Alpine, OpenRC gets the same result with symlinked services:
+
+```bash
+sudo ln -s syslogcef /etc/init.d/syslogcef.firewall
+sudo cp /etc/conf.d/syslogcef /etc/conf.d/syslogcef.firewall
+sudo vi /etc/conf.d/syslogcef.firewall   # set a distinct INPUT_FILE and OUTPUT_FILE
+sudo rc-update add syslogcef.firewall && sudo rc-service syslogcef.firewall start
+```
+
+Give every instance its own `INPUT_FILE` and `OUTPUT_FILE` — two
+instances sharing them would process the same events twice and append
+to the same file concurrently.
+
+[docs/capacity.md](capacity.md) says how many lines per second to expect,
+what happens when more arrive or a destination is down, and which limits
+apply.
+
+See [packaging/rpm/](../packaging/rpm/) for the spec file and build
+instructions, including GPG signing of the RPM.
+
+## Python API
+
+High-level, one call per line:
+
+```python
+from syslogcef import convert_line
+
+line = "<166>Jan  1 12:34:56 fw01 %ASA-6-302013: Built inbound TCP connection src=10.0.0.1 dst=10.0.0.2"
+print(convert_line(line))
+```
+
+Lower-level pipeline when granular control is required:
+
+```python
+from syslogcef import parse_syslog, normalize_event, to_cef
+
+parsed = parse_syslog(line)          # ParsedEvent: pri, timestamp, host, app, msg, ...
+normalized = normalize_event(parsed) # adds key/value pairs, event codes, derived fields
+cef = to_cef(normalized, mapping="my_mapping.json")
+```
+
+Load pattern files, or register a parser function for what a regex cannot
+express:
+
+```python
+from syslogcef import register_parser, load_patterns
+
+load_patterns("patterns.json")               # same file format
+register_parser("marker", my_parse_fn)       # fn(line) -> ParsedEvent | None
+```
+
+Bundled mappings are importable from `syslogcef.mappings` (`CHECKPOINT`,
+`CISCO_ASA`, `CISCO_IOS`, `CISCO_ISE`, `F5`, `FORTINET`, `GENERIC`,
+`JUNIPER_SRX`, `LINUX`, `MERAKI`, `MIKROTIK`, `NETSCALER`, `PALO_ALTO`,
+`PFSENSE`, `SONICWALL`, `SOPHOS`, `SYMANTEC_EP`, `VMWARE`, `WATCHGUARD`,
+`WINDOWS`, or `load_mapping(name)`).
+
+## MCP Server
+
+`syslogcef --mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server for working out how a device's logs convert, from an editor or
+assistant that speaks MCP. Register it as a stdio server:
+
+```json
+{
+  "mcpServers": {
+    "syslog2cef": { "command": "syslogcef", "args": ["--mcp"] }
+  }
+}
+```
+
+| Tool | Purpose |
+| ---- | ------- |
+| `convert_syslog` | Convert up to 1000 lines and list values that violate the ArcSight dictionary. With `explain`, also show the parser, the mapping and every field. Takes a mapping, a mode, or a pattern file to try out. |
+| `check_patterns` | Validate a pattern file and run its examples. |
+| `get_mapping` | Show a bundled mapping, as a starting point for your own. |
+| `find_cef_field` | Find CEF keys by name or by source field name, with type and maximum length. |
+
+The tools work on the text they are given. They open no file named by the
+client and no network connection, and a pattern or mapping passed to a call
+applies to that call only. Add `--patterns FILE` to make your own patterns
+available in every call. Log lines sent through a client reach whatever
+model it uses, so remove sensitive data from samples first.
+
+## Timestamps without a year
+
+RFC3164, journald short, Cisco console lines and many device formats
+stamp `Jan  1 12:34:56` with no year. syslogcef dates such a timestamp to
+its most recent occurrence that is not more than one day ahead of the
+current time: log lines describe events that already happened. A `Jan 1`
+line converted in November is dated January of the current year, while a
+line stamped just after midnight on New Year's Eve (a sender clock or
+timezone slightly ahead) lands in the new year. Pass `now=` to
+`parse_syslog`/`convert_line` to date archived files relative to when
+they were written.

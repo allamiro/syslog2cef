@@ -10,6 +10,8 @@ Build-Depends:
  python3-pytest <!nocheck>,
  python3-setuptools,
 Standards-Version: 4.7.4
+Vcs-Browser: https://github.com/allamiro/syslog2cef/tree/main/packaging/debian/official
+Vcs-Git: https://github.com/allamiro/syslog2cef.git [packaging/debian/official]
 Homepage: https://github.com/allamiro/syslog2cef
 
 Package: syslog2cef

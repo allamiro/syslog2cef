@@ -1,0 +1,65 @@
+{
+  "patterns": [
+    {
+      "name": "suricata_eve",
+      "description": "Suricata EVE JSON log.",
+      "match": "msg",
+      "contains": [
+        "\"flow_id\"",
+        "\"event_type\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"flow_id\" ?: ?\\d)(?=.{0,20000}\"event_type\" ?: ?\"[a-z0-9_]{2,24}\")(?=.{0,20000}\"src_ip\" ?:)(?=.{0,20000}\"dest_ip\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "src_ip",
+        "spt": "src_port",
+        "dst": "dest_ip",
+        "dpt": "dest_port",
+        "proto": "proto",
+        "act": "alert.action",
+        "event_code": [
+          "alert.signature_id",
+          "event_type"
+        ],
+        "event_name": [
+          "alert.signature",
+          "event_type"
+        ],
+        "cat": "alert.category",
+        "app_name": "app_proto",
+        "deviceInboundInterface": "in_iface",
+        "requestMethod": "http.http_method",
+        "request": "http.url",
+        "outcome": "http.status",
+        "destinationDnsDomain": [
+          "dns.rrname",
+          "tls.sni",
+          "http.hostname"
+        ],
+        "fname": "fileinfo.filename",
+        "externalId": "flow_id"
+      },
+      "values": {
+        "act": {
+          "allowed": "permitted",
+          "blocked": "denied"
+        }
+      },
+      "vendor": "Suricata",
+      "product": "Suricata",
+      "examples": [
+        {
+          "line": "{\"timestamp\":\"2026-12-24T10:11:12.000000+0000\",\"flow_id\":18,\"in_iface\":\"eth0\",\"event_type\":\"alert\",\"src_ip\":\"198.51.100.8\",\"src_port\":51000,\"dest_ip\":\"192.0.2.30\",\"dest_port\":80,\"proto\":\"TCP\",\"alert\":{\"action\":\"blocked\",\"signature_id\":2100498,\"signature\":\"GPL ATTACK_RESPONSE id check returned root\",\"category\":\"Potentially Bad Traffic\"}}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 51000,
+            "dst": "192.0.2.30",
+            "dpt": 80,
+            "act": "denied",
+            "event_code": "2100498"
+          }
+        }
+      ]
+    }
+  ]
+}

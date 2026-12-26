@@ -1,0 +1,159 @@
+{
+  "patterns": [
+    {
+      "name": "arista_ngfw_login",
+      "description": "Arista (Untangle) NG Firewall logins.",
+      "match": "msg",
+      "contains": [
+        "\"succeeded\"",
+        "class com.untangle"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"class\" ?: ?\"class com\\.untangle\\.)(?=.{0,20000}\"succeeded\" ?:)(?=.{0,20000}\"login\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "clientAddress",
+        "duser": "login",
+        "act": "succeeded",
+        "event_code": "class",
+        "event_name": "class",
+        "reason": "reason"
+      },
+      "values": {
+        "act": {
+          "true": "permitted",
+          "false": "denied"
+        }
+      },
+      "vendor": "Arista",
+      "product": "NG Firewall",
+      "examples": [
+        {
+          "line": "{\"timeStamp\":\"2026-12-24 10:11:12.018\",\"reason\":\"U\",\"login\":\"admin\",\"clientAddress\":\"192.0.2.30\",\"class\":\"class com.untangle.uvm.event.AdminLoginEvent\",\"local\":false,\"succeeded\":false}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "admin",
+            "act": "denied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "arista_ngfw",
+      "description": "Arista (Untangle) NG Firewall events.",
+      "match": "msg",
+      "contains": [
+        "class com.untangle"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"class\" ?: ?\"class com\\.untangle\\.)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "sessionEvent.CClientAddr",
+          "CClientAddr",
+          "httpRequestEvent.sessionEvent.CClientAddr",
+          "ipSource"
+        ],
+        "spt": [
+          "sessionEvent.CClientPort",
+          "CClientPort",
+          "httpRequestEvent.sessionEvent.CClientPort",
+          "sportItype"
+        ],
+        "dst": [
+          "sessionEvent.CServerAddr",
+          "CServerAddr",
+          "httpRequestEvent.sessionEvent.CServerAddr",
+          "ipDestination"
+        ],
+        "dpt": [
+          "sessionEvent.CServerPort",
+          "CServerPort",
+          "httpRequestEvent.sessionEvent.CServerPort",
+          "dportIcode"
+        ],
+        "sourceTranslatedAddress": [
+          "sessionEvent.SClientAddr",
+          "SClientAddr",
+          "httpRequestEvent.sessionEvent.SClientAddr"
+        ],
+        "sourceTranslatedPort": [
+          "sessionEvent.SClientPort",
+          "SClientPort",
+          "httpRequestEvent.sessionEvent.SClientPort"
+        ],
+        "proto": [
+          "sessionEvent.protocolName",
+          "protocolName",
+          "httpRequestEvent.sessionEvent.protocolName",
+          "protocol"
+        ],
+        "duser": [
+          "sessionEvent.username",
+          "username",
+          "httpRequestEvent.sessionEvent.username"
+        ],
+        "shost": [
+          "sessionEvent.hostname",
+          "hostname",
+          "httpRequestEvent.sessionEvent.hostname"
+        ],
+        "act": [
+          "blocked",
+          "action"
+        ],
+        "request": [
+          "requestLine",
+          "httpRequestEvent.requestUri",
+          "requestUri"
+        ],
+        "requestMethod": [
+          "method",
+          "httpRequestEvent.method"
+        ],
+        "destinationDnsDomain": [
+          "domain",
+          "httpRequestEvent.domain"
+        ],
+        "event_code": [
+          "signatureId",
+          "class"
+        ],
+        "event_name": [
+          "msg",
+          "category",
+          "class"
+        ],
+        "cat": [
+          "classtype",
+          "category"
+        ],
+        "rule": "ruleId",
+        "reason": "reason"
+      },
+      "values": {
+        "act": {
+          "BLOCK": "denied",
+          "PASS": "permitted",
+          "true": "denied",
+          "false": "permitted"
+        }
+      },
+      "vendor": "Arista",
+      "product": "NG Firewall",
+      "examples": [
+        {
+          "line": "{\"timeStamp\":\"2026-12-24 10:11:12.018\",\"blocked\":true,\"category\":\"Malware\",\"ruleId\":2,\"requestLine\":\"GET http://example.com/\",\"class\":\"class com.untangle.app.web_filter.WebFilterEvent\",\"sessionEvent\":{\"CClientAddr\":\"192.0.2.30\",\"CClientPort\":53010,\"CServerAddr\":\"198.51.100.8\",\"CServerPort\":443,\"SClientAddr\":\"203.0.113.5\",\"SClientPort\":28113,\"protocolName\":\"TCP\",\"username\":\"alice\",\"hostname\":\"pc1\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 53010,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "act": "denied",
+            "duser": "alice",
+            "sourceTranslatedAddress": "203.0.113.5"
+          }
+        }
+      ]
+    }
+  ]
+}

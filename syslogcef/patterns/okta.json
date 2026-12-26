@@ -1,0 +1,42 @@
+{
+  "patterns": [
+    {
+      "name": "okta_system_log",
+      "description": "Okta System Log events.",
+      "match": "msg",
+      "contains": [
+        "\"legacyEventType\"",
+        "\"published\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"legacyEventType\" ?:)(?=.{0,20000}\"eventType\" ?:)(?=.{0,20000}\"actor\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "client.ipAddress",
+        "duser": [
+          "actor.alternateId",
+          "actor.displayName"
+        ],
+        "event_code": "eventType",
+        "event_name": "displayMessage",
+        "outcome": "outcome.result",
+        "reason": "outcome.reason",
+        "requestClientApplication": "client.userAgent.rawUserAgent",
+        "request": "debugContext.debugData.requestUri",
+        "externalId": "uuid"
+      },
+      "vendor": "Okta",
+      "product": "System Log",
+      "examples": [
+        {
+          "line": "{\"actor\":{\"alternateId\":\"alice@example.com\",\"displayName\":\"Alice\"},\"client\":{\"ipAddress\":\"192.0.2.30\"},\"displayMessage\":\"User login to Okta\",\"eventType\":\"user.session.start\",\"legacyEventType\":\"core.user_auth.login_failed\",\"outcome\":{\"result\":\"FAILURE\",\"reason\":\"INVALID_CREDENTIALS\"},\"published\":\"2026-12-24T10:11:12Z\",\"uuid\":\"u1\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "user.session.start",
+            "outcome": "FAILURE"
+          }
+        }
+      ]
+    }
+  ]
+}

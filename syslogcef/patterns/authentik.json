@@ -1,0 +1,40 @@
+{
+  "patterns": [
+    {
+      "name": "authentik_event",
+      "description": "authentik events.",
+      "match": "msg",
+      "contains": [
+        "\"client_ip\"",
+        "\"brand\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"client_ip\" ?:)(?=.{0,20000}\"brand\" ?:)(?=.{0,20000}\"action\" ?:)(?=.{0,20000}\"app\" ?: ?\"authentik\\.)",
+      "format": "json",
+      "fields": {
+        "src": "client_ip",
+        "duser": [
+          "context.username",
+          "user.username"
+        ],
+        "event_code": "action",
+        "event_name": "action",
+        "request": "context.http_request.path",
+        "requestMethod": "context.http_request.method",
+        "requestClientApplication": "context.http_request.user_agent",
+        "externalId": "pk"
+      },
+      "vendor": "authentik",
+      "product": "authentik",
+      "examples": [
+        {
+          "line": "{\"pk\":\"e1\",\"user\":{\"pk\":4,\"username\":\"AnonymousUser\"},\"action\":\"login_failed\",\"app\":\"authentik.events.signals\",\"context\":{\"username\":\"alice\"},\"client_ip\":\"192.0.2.30\",\"created\":\"2026-12-24T10:11:12Z\",\"brand\":{\"pk\":\"b1\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "login_failed"
+          }
+        }
+      ]
+    }
+  ]
+}

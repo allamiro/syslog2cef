@@ -1,0 +1,46 @@
+{
+  "patterns": [
+    {
+      "name": "pulse_secure",
+      "description": "Ivanti (Pulse) Connect Secure events.",
+      "match": "msg",
+      "contains": [
+        ")["
+      ],
+      "regex": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d - [\\w.-]{1,255} - \\[(?P<src>[0-9A-Fa-f:.]{2,45})\\] (?:[\\w -]{1,64}::)?(?:System|(?P<duser>[^\\s()\\[\\]]{1,256}))\\([^()]{0,256}\\)\\[[^\\[\\]]{0,1024}\\] - (?!.{0,8192}?\\)\\[[^\\[\\]]{0,1024}\\] - )(?=(?P<event_name>[^\\r\\n]{1,1023}))(?P<act>Login failed|Primary authentication failed|Secondary authentication failed|Login succeeded|Agent login succeeded|Primary authentication successful|Secondary authentication successful)?",
+      "app": [
+        "PulseSecure",
+        "Pulse"
+      ],
+      "values": {
+        "act": {
+          "Login failed": "denied",
+          "Primary authentication failed": "denied",
+          "Secondary authentication failed": "denied",
+          "Login succeeded": "permitted",
+          "Agent login succeeded": "permitted",
+          "Primary authentication successful": "permitted",
+          "Secondary authentication successful": "permitted"
+        }
+      },
+      "vendor": "Ivanti",
+      "product": "Connect Secure",
+      "examples": [
+        {
+          "line": "<134>1 2026-12-24T10:11:12+01:00 192.0.2.5 PulseSecure: - - - 2026-12-24 10:11:12 - vpn1 - [192.0.2.30] alice(USERS)[] - Login failed. Reason: Wrong Password",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "denied"
+          }
+        },
+        {
+          "line": "<134>1 2026-12-24T10:11:12+01:00 192.0.2.5 PulseSecure: - - - 2026-12-24 10:11:12 - vpn1 - [192.0.2.30] System()[] - Connection from IP 192.0.2.30 not authenticated yet (URL=/a)",
+          "expect": {
+            "src": "192.0.2.30"
+          }
+        }
+      ]
+    }
+  ]
+}

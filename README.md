@@ -319,10 +319,13 @@ cs2Label=accessList cs2=out_in
 
 | Device | Messages |
 | ------ | -------- |
-| ASA, FTD | Connections (`302013`-`302016`, `302020`, `302021`), denied traffic (`106001`, `106006`, `106007`, `106014`, `106015`, `106021`, `106023`), access list log (`106100`), translations (`305011`), traffic to the device (`710002`, `710003`, `710005`), logins (`605004`, `605005`) |
+| ASA, FTD | Connections (`302013`-`302016`, `302020`, `302021`), denied traffic (`106001`, `106006`, `106007`, `106014`, `106015`, `106021`, `106023`), access list log (`106100`), translations (`305011`), traffic to the device (`710002`, `710003`, `710005`), logins (`605004`, `605005`), logouts (`611103`), WebVPN sessions (`721016`, `721018`) |
 | FTD | Security events (`430001`-`430005`) |
 | IOS, IOS XE | Access list log (`SEC-6-IPACCESSLOG*`, `IPV6_ACL-6-ACCESSLOG*`), logins (`SEC_LOGIN`) |
 
+- `duser` is the user that the identity firewall or FTD (`User`) names for the
+  source of a connection. A name behind the user agent, URL or host of a request
+  is not read, because the client writes those.
 - `src` is the side that opened the connection. ASA lists the
   lower-security side first even for an outbound connection, so the two
   are swapped for `Built outbound`. A `Teardown` message does not say who
@@ -382,7 +385,8 @@ act=denied src=203.0.113.7 spt=52144 duser=admin
 | ------- | -------- | ------ |
 | sshd | Logins, invalid users, disconnects, failed negotiation | `src`, `spt`, `duser`, `act` |
 | sudo | Commands run and refused | `suser`, `duser`, `act`, the command in `cs2` |
-| su, PAM | Switched users, failed authentication, sessions | `suser`, `duser`, `act`, `src` |
+| su, PAM | Switched users, failed authentication, sessions, accounts that are denied, locked or expired | `suser`, `duser`, `act`, `src` |
+| useradd, usermod, userdel, gpasswd, passwd, chsh, chfn, chage | The account changed, and who changed it when stated | `suser`, `duser` |
 | Kernel | iptables, nftables and ufw log lines | `src`, `spt`, `dst`, `dpt`, `proto`, the interfaces, `act` |
 | Any other | `key=value` pairs with these meanings, when valid | `src`, `spt`, `dst`, `dpt`, `proto`, `act`, `suser`, `duser` |
 
@@ -439,20 +443,30 @@ configuration.
 ## Other products
 
 Products that need no code of their own are described by pattern files in
-[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
-Server error logs, Atlassian audit events, AWS (load balancers, CloudFront,
-Route 53, VPC and transit gateway flow logs, GuardDuty, Security Hub), Azure
-Firewall, network security groups and virtual networks, Barracuda WAF, Blue Coat ProxySG, Cisco
-Secure Email Gateway (web interface), Stealthwatch and Umbrella, Claroty,
-Cloudflare Logpush (network analytics and device monitoring), CoreDNS, Cortex
-XDR, CrowdStrike Falcon, CyberArk Vault, Exchange HttpProxy, F5 BIG-IP ASM,
-Falco, HPE Aruba CX, Istio and Envoy, Jamf Pro, Juniper firewall filters,
-Keycloak, Kubernetes audit events (also from Azure), Menlo Security, Microsoft
-DHCP and IIS, Mosquitto, Netskope, Nozomi Networks, pfSense web logins,
-PingDirectory, PingFederate, Proofpoint on Demand, QNAP, SentinelOne alerts,
-Snort and Suricata, Sophos Web Appliance, Squid, Sublime Security, Symantec
-Endpoint Security (cloud), Trellix ePO and Network Security, Unbound, Vectra,
-Veeam, VMware vCenter and ESXi (shared secret), Wiz Defend and Zscaler. They
+[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP Server
+error logs, Arista (Untangle) NG Firewall, Atlassian audit events (Cloud and
+Data Center), authentik, AWS (CloudTrail, WAF, Network Firewall, load
+balancers, CloudFront, Route 53 with its Resolver, VPC and transit gateway flow
+logs, GuardDuty, Security Hub), Azure Firewall, network security groups and
+virtual networks, Barracuda WAF, Blue Coat ProxySG, Box, Cisco Duo, Secure
+Email Gateway (web interface), Secure Endpoint, Stealthwatch and Umbrella,
+Claroty, Cloudflare Logpush (firewall, HTTP requests, Spectrum, Gateway,
+Access, audit, network analytics and device monitoring), CoreDNS, Cortex XDR,
+CrowdStrike Falcon, CyberArk Vault and Identity Security Platform, ESET
+PROTECT, Exchange HttpProxy, F5 BIG-IP ASM and Telemetry Streaming, Falco,
+GitHub, GitLab, Google Cloud (audit, DNS, firewall and flow logs) and
+Workspace, HashiCorp Vault, HPE Aruba CX, Infoblox (audit), Istio and Envoy,
+Ivanti (Pulse) Connect Secure, Jamf Pro, Juniper firewall filters, Keycloak,
+Kubernetes audit events (also from Azure), LastPass, Mattermost, Menlo
+Security, Microsoft Defender XDR, DHCP, Entra ID and IIS, Mimecast,
+ModSecurity, Mosquitto, MySQL Enterprise Audit, Netskope, Nozomi Networks,
+Okta, OpenCanary, osquery, pfSense web logins, PingDirectory, PingFederate,
+PingOne, Pleasant Password Server, PostgreSQL, Proofpoint on Demand, QNAP,
+SentinelOne, Slack, Snort and Suricata, Snowflake, Sophos Web Appliance, Squid,
+Stormshield, Sublime Security, Symantec Endpoint Security (cloud), Teleport,
+Trellix ePO and Network Security, Trend Vision One, Unbound, Vectra, Veeam,
+VMware Carbon Black Cloud, vCenter and ESXi (shared secret), Wiz Defend, Zeek
+and Zscaler (also Private Access). They
 are used when the message fits and no other rule knows the device.
 
 Any other JSON message reports the addresses, ports, user, request and

@@ -147,6 +147,37 @@
           }
         }
       ]
+    },
+    {
+      "name": "zscaler_zpa_audit",
+      "description": "Zscaler Private Access audit log.",
+      "match": "msg",
+      "contains": [
+        "\"AuditOperationType\"",
+        "\"ObjectType\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"AuditOperationType\" ?:)(?=.{0,20000}\"ObjectType\" ?:)(?=.{0,20000}\"User\" ?:)",
+      "format": "json",
+      "fields": {
+        "duser": "User",
+        "event_code": "AuditOperationType",
+        "event_name": "AuditOperationType",
+        "cat": "ObjectType",
+        "fname": "ObjectName",
+        "externalId": "RequestID"
+      },
+      "vendor": "Zscaler",
+      "product": "Private Access",
+      "examples": [
+        {
+          "line": "{\"CreationTime\":\"2026-12-24T10:11:12.000Z\",\"RequestID\":\"r1\",\"AuditOperationType\":\"Create\",\"ObjectType\":\"Server\",\"ObjectName\":\"db\",\"User\":\"alice@example.com\"}",
+          "expect": {
+            "duser": "alice@example.com",
+            "event_code": "Create",
+            "cat": "Server"
+          }
+        }
+      ]
     }
   ]
 }

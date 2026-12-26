@@ -210,6 +210,9 @@ def _read_bundled_pattern(event: NormalizedEvent) -> bool:
     for name, value in fields.items():
         if name not in captured:
             event.kv[name] = value
+    # A record that states no code or name of its own still needs both.
+    event.kv.setdefault("event_code", event.bundled_pattern)
+    event.kv.setdefault("event_name", event.kv["event_code"])
     event.extras["proto_name"] = _protocol_name(event.kv["proto"]) if event.kv.get("proto") else ""
     return True
 

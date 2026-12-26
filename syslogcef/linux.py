@@ -16,7 +16,8 @@ from __future__ import annotations
 import re
 from typing import Dict, Mapping, Optional
 
-from .services import is_access_log, read as read_service, split_endpoint
+from .services import is_access_log, read as read_service
+from .utils import split_endpoint
 from .validation import valid_fields
 
 _NAME = r".{0,1000}"
@@ -61,6 +62,29 @@ _PAM_FAILURE = re.compile(
 _PAM_SESSION = re.compile(
     r"pam_\w{1,32}\([^)]{1,128}\): session (?:opened|closed) for user (?P<duser>[^\s(]{1,256})(?:\(uid=\d+\))?"
     r"(?: by (?P<suser>[^\s(]{0,256})\(uid=\d+\))?\s*$"
+)
+# Verdicts about an account. The text behind the name ends the message, so what
+# somebody typed as a name cannot stand for it.
+_PAM_ACCOUNT = tuple(
+    re.compile(rf"pam_\w{{1,32}}\([^)]{{1,128}}\): {{0,4}}{source}", re.DOTALL)
+    for source in (
+        r"(?:Access denied|received|Password change failed|Authentication failed|password check failed) for user \(?(?P<duser>[^()]{0,256}?)\)?(?:: \d{1,3} \([^()]{1,100}\))?$",
+        rf"access denied for user [`'](?P<duser>{_NAME})' from [`'](?P<src>[^`']{{1,255}})'$",
+        r"account {1,4}(?P<duser>\S{1,256}) {1,4}has {1,4}expired {1,4}\((?:account|failed to change password)[^()]{0,40}\)$",
+        rf"User (?P<duser>{_NAME}) is temporarily locked out due to \d{{1,6}} consecutive failed login attempts$",
+        rf"Consecutive login failures for user (?P<duser>{_NAME}) account temporarily locked$",
+    )
+)
+# The tools that change accounts write names the system knows, in this wording.
+_ACCOUNT_PROGRAMS = frozenset({"useradd", "usermod", "userdel", "gpasswd", "passwd", "chsh", "chfn", "chage"})
+_ACCOUNT = tuple(
+    re.compile(source)
+    for source in (
+        r"user (?P<duser>[^\s']{1,256}) (?:added|removed) by (?P<suser>[^\s']{1,256}) (?:to|from) group [^\s']{1,256}$",
+        r"new user: name=(?P<duser>[^\s,']{1,256}), UID=\d{1,10}, ",
+        r"password for '(?P<duser>[^']{1,256})' changed by '(?P<suser>[^']{1,256})'$",
+        r"(?:failed adding user|delete user|changed? user|add|delete) '(?P<duser>[^']{1,256})'(?=,|$| (?:shell|information|to|from|password|UID|GID|home)\b)",
+    )
 )
 
 # The kernel writes these in this order. An ICMP error quotes the packet
@@ -147,7 +171,14 @@ def _from_pam(msg: str) -> Dict[str, Optional[str]]:
     if match:
         return {**match.groupdict(), "act": "denied"}
     match = _PAM_SESSION.match(msg)
-    return match.groupdict() if match else {}
+    if match:
+        return match.groupdict()
+    text = msg.rstrip()
+    for pattern in _PAM_ACCOUNT:
+        match = pattern.match(text)
+        if match:
+            return {**match.groupdict(), "act": "denied"}
+    return {}
 
 
 def _from_netfilter(app: Optional[str], msg: str) -> Dict[str, Optional[str]]:
@@ -181,6 +212,11 @@ def extract_fields(app: Optional[str], msg: str, raw: str = "") -> Optional[Dict
         return valid_fields(_from_pam(msg))
     if app in _AUTH_PROGRAMS:
         return valid_fields(_from_program(app, msg))
+    if app in _ACCOUNT_PROGRAMS:
+        for pattern in _ACCOUNT:
+            match = pattern.match(msg)
+            if match:
+                return valid_fields(match.groupdict())
     if "SRC=" in msg and not is_access_log(msg):
         return valid_fields(_from_netfilter(app, msg))
     fields = read_service(app, msg, raw)

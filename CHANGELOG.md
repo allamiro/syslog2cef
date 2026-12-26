@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Events of the products listed under Added had the header `Linux|Syslog` and
+  the event class ID `linux.syslog`. They now have the vendor, the product and
+  the event ID of the device. The name of the syslog host moves from `shost` to
+  `dvchost` in them. Adapt SIEM rules that select on these.
+- In JSON events that name both, `suser` is who acted and `duser` the account
+  acted on: AWS CloudTrail, GitHub, Teleport and Microsoft Defender. Otherwise
+  `duser` still holds the user, as before.
+- An event of a product read by a pattern file that states no event ID of its
+  own has the name of the pattern as its event class ID. Some Apache, Vectra,
+  Trellix, Cortex XDR and Kubernetes events had `syslog`.
+
+### Added
+
+- Pattern files for Arista (Untangle) NG Firewall, Atlassian Data Center,
+  authentik, AWS CloudTrail, WAF, Network Firewall and Route 53 Resolver, Box,
+  Cisco Duo and Secure Endpoint, Cloudflare firewall, HTTP, Spectrum, Gateway,
+  Access and audit logs, CyberArk Identity Security Platform, ESET PROTECT, F5
+  BIG-IP Telemetry Streaming, GitHub, GitLab, Google Cloud and Workspace,
+  HashiCorp Vault, Infoblox audit logs, Ivanti (Pulse) Connect Secure, LastPass,
+  Mattermost, Microsoft Defender XDR and Entra ID, Mimecast, ModSecurity, MySQL
+  Enterprise Audit, Netskope, Okta, OpenCanary, osquery, PingOne, Pleasant
+  Password Server, PostgreSQL, SentinelOne, Slack, Snowflake, Stormshield,
+  Suricata, Teleport, Trend Vision One, VMware Carbon Black Cloud, Zeek and
+  Zscaler Private Access.
+- The user in more messages: `User` of Cisco FTD, the identity firewall, logout
+  and WebVPN messages of ASA, WatchGuard VPN, quota and login messages, HPE Aruba
+  CX logins, denied, locked and expired accounts of PAM, and the tools that change
+  accounts on Linux.
+- A pattern may give `src` or `dst` a value with a port, `192.0.2.7:443`. The
+  port is reported in `spt` or `dpt`.
+
+### Fixed
+
+- Connections that Microsoft Defender and Carbon Black Cloud report as inbound
+  had the source and the destination the wrong way round.
+- Ivanti (Pulse) Connect Secure: a login name written like the start of a message,
+  `alice(X)[] - ...`, was reported as the user `alice`. No user is reported now.
+- A log level before the program, as in `INFO  uvm[0]:`, was reported as the host.
+- PostgreSQL logs in CSV without a syslog header had part of the record as the
+  name of the host.
+
 ## [0.9.3] - 2026-12-26
 
 ### Security

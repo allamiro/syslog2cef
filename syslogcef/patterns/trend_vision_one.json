@@ -1,0 +1,102 @@
+{
+  "patterns": [
+    {
+      "name": "trend_vision_one_alert",
+      "description": "Trend Vision One Workbench alerts.",
+      "match": "msg",
+      "contains": [
+        "\"workbenchLink\"",
+        "\"alertProvider\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"workbenchLink\" ?:)(?=.{0,20000}\"alertProvider\" ?:)",
+      "format": "json",
+      "fields": {
+        "event_code": "model",
+        "event_name": "model",
+        "cat": "alertProvider",
+        "outcome": "investigationStatus",
+        "externalId": "id"
+      },
+      "vendor": "Trend Micro",
+      "product": "Vision One",
+      "examples": [
+        {
+          "line": "{\"id\":\"WB-1\",\"alertProvider\":\"SAE\",\"workbenchLink\":\"https://example.com/wb\",\"model\":\"Possible Credential Dumping\",\"investigationStatus\":\"New\"}",
+          "expect": {
+            "event_code": "Possible Credential Dumping",
+            "externalId": "WB-1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "trend_vision_one_event",
+      "description": "Trend Vision One endpoint, network and detection data.",
+      "match": "msg",
+      "contains": [
+        "\"endpointHostName\"",
+        "\"eventTime\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"endpointHostName\" ?:)(?=.{0,20000}\"eventTime\" ?:)(?=.{0,20000}\"(?:endpointGuid|endpointGUID|deviceGUID)\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "src",
+        "spt": "spt",
+        "dst": "dst",
+        "dpt": "dpt",
+        "shost": "endpointHostName",
+        "duser": [
+          "logonUser",
+          "principalName",
+          "suid",
+          "processUser"
+        ],
+        "act": "act",
+        "proto": "proto",
+        "event_code": [
+          "eventName",
+          "eventId"
+        ],
+        "event_name": [
+          "ruleName",
+          "eventSubName",
+          "eventName",
+          "eventId"
+        ],
+        "rule": "ruleName",
+        "threat": [
+          "malName",
+          "threatName"
+        ],
+        "request": "request",
+        "requestMethod": "requestMethod",
+        "fname": "fileName",
+        "filePath": [
+          "filePathName",
+          "objectFilePath",
+          "filePath"
+        ],
+        "command": [
+          "objectCmd",
+          "processCmd"
+        ],
+        "externalId": "uuid"
+      },
+      "vendor": "Trend Micro",
+      "product": "Vision One",
+      "examples": [
+        {
+          "line": "{\"src\":\"192.0.2.30\",\"spt\":49152,\"dst\":\"198.51.100.8\",\"dpt\":443,\"endpointGuid\":\"g1\",\"endpointHostName\":\"pc1\",\"eventId\":\"1\",\"eventTime\":1798107072000,\"logonUser\":[\"alice\"],\"objectCmd\":\"cmd.exe /c whoami\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 49152,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "shost": "pc1",
+            "duser": "alice"
+          }
+        }
+      ]
+    }
+  ]
+}

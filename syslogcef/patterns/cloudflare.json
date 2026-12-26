@@ -114,6 +114,310 @@
           }
         }
       ]
+    },
+    {
+      "name": "cloudflare_firewall",
+      "description": "Cloudflare Logpush, firewall events.",
+      "match": "msg",
+      "contains": [
+        "\"RayID\"",
+        "\"ClientRequestHost\"",
+        "\"RuleID\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"RayID\" ?:)(?=.{0,20000}\"ClientIP\" ?:)(?=.{0,20000}\"RuleID\" ?:)(?=.{0,20000}\"Action\" ?:)(?=.{0,20000}\"Kind\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "ClientIP",
+        "act": "Action",
+        "rule": "RuleID",
+        "event_code": "Source",
+        "event_name": [
+          "Description",
+          "Source"
+        ],
+        "dhost": "ClientRequestHost",
+        "requestMethod": "ClientRequestMethod",
+        "request": "ClientRequestPath",
+        "outcome": "EdgeResponseStatus",
+        "requestClientApplication": "ClientRequestUserAgent",
+        "externalId": "RayID"
+      },
+      "values": {
+        "act": {
+          "block": "denied",
+          "allow": "permitted",
+          "drop": "denied"
+        }
+      },
+      "vendor": "Cloudflare",
+      "product": "Firewall",
+      "examples": [
+        {
+          "line": "{\"RayID\":\"r1\",\"ClientIP\":\"198.51.100.8\",\"Action\":\"block\",\"Kind\":\"firewall\",\"Source\":\"firewallrules\",\"RuleID\":\"u1\",\"ClientRequestHost\":\"www.example.com\",\"ClientRequestMethod\":\"GET\",\"ClientRequestPath\":\"/admin\",\"EdgeResponseStatus\":403}",
+          "expect": {
+            "src": "198.51.100.8",
+            "act": "denied",
+            "rule": "u1",
+            "dhost": "www.example.com",
+            "outcome": "403"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_http",
+      "description": "Cloudflare Logpush, HTTP requests.",
+      "match": "msg",
+      "contains": [
+        "\"RayID\"",
+        "\"ClientRequestHost\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"RayID\" ?:)(?=.{0,20000}\"ClientIP\" ?:)(?=.{0,20000}\"ClientRequestHost\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "ClientIP",
+        "spt": "ClientSrcPort",
+        "dst": "OriginIP",
+        "dhost": "ClientRequestHost",
+        "requestMethod": "ClientRequestMethod",
+        "request": [
+          "ClientRequestURI",
+          "ClientRequestPath"
+        ],
+        "outcome": "EdgeResponseStatus",
+        "requestClientApplication": "ClientRequestUserAgent",
+        "externalId": "RayID"
+      },
+      "vendor": "Cloudflare",
+      "product": "HTTP Requests",
+      "examples": [
+        {
+          "line": "{\"RayID\":\"r1\",\"ClientIP\":\"198.51.100.8\",\"ClientSrcPort\":51000,\"ClientRequestHost\":\"www.example.com\",\"ClientRequestMethod\":\"GET\",\"ClientRequestURI\":\"/a?b=1\",\"EdgeResponseStatus\":200}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 51000,
+            "dhost": "www.example.com",
+            "request": "/a?b=1",
+            "outcome": "200"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_spectrum",
+      "description": "Cloudflare Logpush, Spectrum connections.",
+      "match": "msg",
+      "contains": [
+        "\"ClientMatchedIpFirewall\"",
+        "\"ConnectTimestamp\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ClientMatchedIpFirewall\" ?:)(?=.{0,20000}\"ClientIP\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "ClientIP",
+        "spt": "ClientPort",
+        "dst": "OriginIP",
+        "dpt": "OriginPort",
+        "proto": "ClientProto",
+        "event_code": "Event",
+        "event_name": "Event",
+        "in": "OriginBytes",
+        "out": "ClientBytes"
+      },
+      "vendor": "Cloudflare",
+      "product": "Spectrum",
+      "examples": [
+        {
+          "line": "{\"ClientIP\":\"198.51.100.8\",\"ClientPort\":40456,\"ClientProto\":\"tcp\",\"ClientMatchedIpFirewall\":\"UNKNOWN\",\"ConnectTimestamp\":\"2026-12-24T10:11:12Z\",\"Event\":\"connect\",\"OriginIP\":\"192.0.2.30\",\"OriginPort\":3389}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 40456,
+            "dst": "192.0.2.30",
+            "dpt": 3389,
+            "event_code": "connect"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_gateway_dns",
+      "description": "Cloudflare Logpush, Zero Trust Gateway DNS.",
+      "match": "msg",
+      "contains": [
+        "\"ResolverDecision\"",
+        "\"QueryName\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ResolverDecision\" ?:)(?=.{0,20000}\"SrcIP\" ?:)(?=.{0,20000}\"QueryName\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "SrcIP",
+        "spt": "SrcPort",
+        "dst": "DstIP",
+        "dpt": "DstPort",
+        "duser": "Email",
+        "shost": "DeviceName",
+        "event_code": "ResolverDecision",
+        "event_name": "ResolverDecision",
+        "destinationDnsDomain": "QueryName",
+        "rule": "PolicyID"
+      },
+      "vendor": "Cloudflare",
+      "product": "Gateway",
+      "examples": [
+        {
+          "line": "{\"SrcIP\":\"198.51.100.8\",\"SrcPort\":51000,\"DstIP\":\"192.0.2.30\",\"DstPort\":443,\"Email\":\"alice@example.com\",\"QueryName\":\"www.example.com\",\"ResolverDecision\":\"blockedByCategory\",\"DeviceName\":\"pc1\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "dst": "192.0.2.30",
+            "dpt": 443,
+            "duser": "alice@example.com",
+            "event_code": "blockedByCategory"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_gateway",
+      "description": "Cloudflare Logpush, Zero Trust Gateway network and HTTP.",
+      "match": "msg",
+      "contains": [
+        "\"SourceInternalIP\"",
+        "\"PolicyID\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"SourceInternalIP\" ?:)(?=.{0,20000}\"SourceIP\" ?:)(?=.{0,20000}\"Action\" ?:)(?=.{0,20000}\"Email\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "SourceIP",
+        "spt": "SourcePort",
+        "dst": "DestinationIP",
+        "dpt": "DestinationPort",
+        "proto": "Transport",
+        "duser": "Email",
+        "shost": "DeviceName",
+        "act": "Action",
+        "rule": [
+          "PolicyName",
+          "PolicyID"
+        ],
+        "destinationDnsDomain": [
+          "SNI",
+          "HTTPHost"
+        ],
+        "requestMethod": "HTTPMethod",
+        "request": "URL",
+        "outcome": "HTTPStatusCode",
+        "externalId": [
+          "SessionID",
+          "RequestID"
+        ]
+      },
+      "values": {
+        "act": {
+          "block": "denied",
+          "allow": "permitted",
+          "allowedOnNoRuleMatch": "permitted",
+          "allowedRule": "permitted",
+          "blockedRule": "denied"
+        }
+      },
+      "vendor": "Cloudflare",
+      "product": "Gateway",
+      "examples": [
+        {
+          "line": "{\"SourceIP\":\"198.51.100.8\",\"SourceInternalIP\":\"192.0.2.9\",\"SourcePort\":47924,\"DestinationIP\":\"192.0.2.30\",\"DestinationPort\":443,\"Transport\":\"tcp\",\"Email\":\"alice@example.com\",\"DeviceName\":\"pc1\",\"Action\":\"block\",\"PolicyName\":\"No uploads\",\"PolicyID\":\"p1\",\"SNI\":\"www.example.com\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 47924,
+            "dst": "192.0.2.30",
+            "dpt": 443,
+            "duser": "alice@example.com",
+            "act": "denied",
+            "rule": "No uploads"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_access",
+      "description": "Cloudflare Logpush, Access logins.",
+      "match": "msg",
+      "contains": [
+        "\"AppDomain\"",
+        "\"AppUUID\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"AppDomain\" ?:)(?=.{0,20000}\"AppUUID\" ?:)(?=.{0,20000}\"Allowed\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "IPAddress",
+        "duser": "Email",
+        "act": "Allowed",
+        "event_code": "Action",
+        "event_name": "Action",
+        "dhost": "AppDomain",
+        "externalId": "RayID"
+      },
+      "values": {
+        "act": {
+          "true": "permitted",
+          "false": "denied"
+        }
+      },
+      "vendor": "Cloudflare",
+      "product": "Access",
+      "examples": [
+        {
+          "line": "{\"Action\":\"login\",\"Allowed\":false,\"AppDomain\":\"app.example.com\",\"AppUUID\":\"u1\",\"Email\":\"alice@example.com\",\"IPAddress\":\"198.51.100.8\",\"RayID\":\"r1\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "duser": "alice@example.com",
+            "act": "denied",
+            "event_code": "login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cloudflare_audit",
+      "description": "Cloudflare Logpush, audit logs.",
+      "match": "msg",
+      "contains": [
+        "\"ActorEmail\"",
+        "\"ActorType\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ActorEmail\" ?:)(?=.{0,20000}\"ActorType\" ?:)(?=.{0,20000}\"ActionType\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "ActorIP",
+          "ActorIPAddress"
+        ],
+        "duser": "ActorEmail",
+        "event_code": "ActionType",
+        "event_name": [
+          "ActionDescription",
+          "ActionType"
+        ],
+        "outcome": "ActionResult",
+        "cat": "ResourceType",
+        "requestMethod": "Raw.method",
+        "request": "Raw.uri",
+        "externalId": [
+          "ID",
+          "AuditLogID"
+        ]
+      },
+      "vendor": "Cloudflare",
+      "product": "Audit Logs",
+      "examples": [
+        {
+          "line": "{\"ActionResult\":true,\"ActionType\":\"token_create\",\"ActorEmail\":\"alice@example.com\",\"ActorIP\":\"198.51.100.8\",\"ActorType\":\"user\",\"ResourceType\":\"account\",\"ID\":\"i1\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "duser": "alice@example.com",
+            "event_code": "token_create"
+          }
+        }
+      ]
     }
   ]
 }

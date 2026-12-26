@@ -1,0 +1,182 @@
+{
+  "patterns": [
+    {
+      "name": "mimecast_siem",
+      "description": "Mimecast email logs.",
+      "match": "msg",
+      "contains": [
+        "\"aCode\"",
+        "\"datetime\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"aCode\" ?:)(?=.{0,20000}\"acc\" ?:)(?=.{0,20000}\"datetime\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "IP",
+          "SourceIP"
+        ],
+        "suser": [
+          "Sender",
+          "headerFrom"
+        ],
+        "duser": [
+          "Rcpt",
+          "Recipient"
+        ],
+        "act": [
+          "Act",
+          "Action"
+        ],
+        "reason": [
+          "RejInfo",
+          "Error"
+        ],
+        "event_code": [
+          "RejType",
+          "Act",
+          "Route",
+          "Dir"
+        ],
+        "event_name": [
+          "RejType",
+          "Act",
+          "Route",
+          "Dir"
+        ],
+        "fname": [
+          "fileName",
+          "AttNames"
+        ],
+        "fileHash": [
+          "sha256",
+          "sha1",
+          "md5"
+        ],
+        "threat": [
+          "Virus",
+          "Definition"
+        ],
+        "request": [
+          "url",
+          "URL"
+        ],
+        "externalId": "aCode"
+      },
+      "values": {
+        "act": {
+          "Acc": "permitted",
+          "Rej": "denied",
+          "Allow": "permitted",
+          "Block": "denied"
+        }
+      },
+      "vendor": "Mimecast",
+      "product": "Email Security",
+      "examples": [
+        {
+          "line": "{\"datetime\":\"2026-12-24T10:11:12+0000\",\"aCode\":\"a1\",\"acc\":\"C0A0\",\"Act\":\"Rej\",\"IP\":\"198.51.100.8\",\"RejType\":\"Virus Signature Detection\",\"RejInfo\":\"Eicar\",\"Rcpt\":\"alice@example.com\",\"Sender\":\"bob@example.net\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "suser": "bob@example.net",
+            "duser": "alice@example.com",
+            "act": "denied",
+            "event_code": "Virus Signature Detection"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mimecast_cloud",
+      "description": "Mimecast email logs of the cloud integrated gateway and API 2.0.",
+      "match": "msg",
+      "contains": [
+        "\"aggregateId\"",
+        "\"processingId\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"aggregateId\" ?:)(?=.{0,20000}\"processingId\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "senderIp",
+          "senderIpAddress"
+        ],
+        "dst": "destinationIp",
+        "suser": [
+          "senderEnvelope",
+          "senderHeader"
+        ],
+        "duser": "recipients",
+        "act": "action",
+        "reason": [
+          "rejectionInfo",
+          "holdReason"
+        ],
+        "event_code": "type",
+        "event_name": "type",
+        "fname": "fileName",
+        "fileHash": [
+          "sha256",
+          "sha1",
+          "md5"
+        ],
+        "threat": [
+          "virusFound",
+          "urlCategory"
+        ],
+        "request": "url",
+        "externalId": "processingId"
+      },
+      "values": {
+        "act": {
+          "Acc": "permitted",
+          "Rej": "denied",
+          "Allow": "permitted",
+          "Block": "denied"
+        }
+      },
+      "vendor": "Mimecast",
+      "product": "Email Security",
+      "examples": [
+        {
+          "line": "{\"aggregateId\":\"g1\",\"processingId\":\"p1\",\"accountId\":\"C1\",\"type\":\"receipt\",\"senderIp\":\"198.51.100.8\",\"senderEnvelope\":\"bob@example.net\",\"recipients\":\"alice@example.com\",\"action\":\"Block\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "suser": "bob@example.net",
+            "duser": "alice@example.com",
+            "act": "denied",
+            "event_code": "receipt"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mimecast_audit",
+      "description": "Mimecast audit events.",
+      "match": "msg",
+      "contains": [
+        "\"auditType\"",
+        "\"eventInfo\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"auditType\" ?:)(?=.{0,20000}\"eventInfo\" ?:)(?=.{0,20000}\"eventTime\" ?:)",
+      "format": "json",
+      "fields": {
+        "duser": "user",
+        "event_code": "auditType",
+        "event_name": "auditType",
+        "cat": "category",
+        "externalId": "id"
+      },
+      "vendor": "Mimecast",
+      "product": "Email Security",
+      "examples": [
+        {
+          "line": "{\"id\":\"i1\",\"auditType\":\"User Logged On\",\"user\":\"alice@example.com\",\"eventTime\":\"2026-12-24T10:11:12+0000\",\"eventInfo\":\"Successful authentication\",\"category\":\"authentication_logs\"}",
+          "expect": {
+            "duser": "alice@example.com",
+            "event_code": "User Logged On"
+          }
+        }
+      ]
+    }
+  ]
+}

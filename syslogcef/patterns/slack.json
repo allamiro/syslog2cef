@@ -1,0 +1,38 @@
+{
+  "patterns": [
+    {
+      "name": "slack_audit",
+      "description": "Slack audit log.",
+      "match": "msg",
+      "contains": [
+        "\"date_create\"",
+        "\"entity\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"date_create\" ?:)(?=.{0,20000}\"entity\" ?:)(?=.{0,20000}\"actor\" ?:)(?=.{0,20000}\"context\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "context.ip_address",
+        "duser": [
+          "actor.user.email",
+          "actor.user.name"
+        ],
+        "event_code": "action",
+        "event_name": "action",
+        "requestClientApplication": "context.ua",
+        "externalId": "id"
+      },
+      "vendor": "Slack",
+      "product": "Audit Logs",
+      "examples": [
+        {
+          "line": "{\"id\":\"i1\",\"date_create\":1798107072,\"action\":\"user_login\",\"actor\":{\"type\":\"user\",\"user\":{\"name\":\"Alice\",\"email\":\"alice@example.com\"}},\"entity\":{\"type\":\"user\"},\"context\":{\"ip_address\":\"192.0.2.30\",\"ua\":\"Mozilla/5.0\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "user_login"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -61,7 +61,7 @@ CASES = {
     ),
     "asa access-list log": (
         "%ASA-6-106100: access-list out_in permitted udp outside/198.51.100.7(5555)(LOCAL\\bob) -> inside/10.2.2.2(53) hit-cnt 1 first hit [0x1, 0x0]",
-        flow("permitted", "UDP", "198.51.100.7", "5555", "10.2.2.2", "53", "outside", "inside", accessList="out_in"),
+        flow("permitted", "UDP", "198.51.100.7", "5555", "10.2.2.2", "53", "outside", "inside", accessList="out_in", duser="bob"),
     ),
     "asa inbound denied": (
         "%ASA-2-106001: Inbound TCP connection denied from 198.51.100.7/5555 to 10.2.2.2/80 flags SYN  on interface outside",

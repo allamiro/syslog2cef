@@ -1,0 +1,45 @@
+{
+  "patterns": [
+    {
+      "name": "opencanary",
+      "description": "OpenCanary honeypot events.",
+      "match": "msg",
+      "contains": [
+        "\"node_id\"",
+        "\"logtype\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"node_id\" ?:)(?=.{0,20000}\"logtype\" ?:)(?=.{0,20000}\"src_host\" ?:)(?=.{0,20000}\"dst_host\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "src_host",
+        "spt": "src_port",
+        "dst": "dst_host",
+        "dpt": "dst_port",
+        "event_code": "logtype",
+        "duser": [
+          "logdata.USERNAME"
+        ],
+        "request": "logdata.PATH",
+        "requestMethod": "logdata.REQUEST_METHOD",
+        "requestClientApplication": "logdata.USERAGENT",
+        "proto": "logdata.PROTO",
+        "dvchost": "node_id"
+      },
+      "vendor": "Thinkst",
+      "product": "OpenCanary",
+      "examples": [
+        {
+          "line": "{\"dst_host\":\"198.51.100.8\",\"dst_port\":22,\"local_time\":\"2026-12-24 10:11:12.808400\",\"logdata\":{\"USERNAME\":\"root\",\"PASSWORD\":\"x\"},\"logtype\":4002,\"node_id\":\"canary-1\",\"src_host\":\"192.0.2.30\",\"src_port\":45604,\"utc_time\":\"2026-12-24 10:11:12.808405\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 45604,
+            "dst": "198.51.100.8",
+            "dpt": 22,
+            "duser": "root",
+            "event_code": 4002
+          }
+        }
+      ]
+    }
+  ]
+}

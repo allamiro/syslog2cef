@@ -59,13 +59,14 @@ _HOST = r"(?:\[[0-9A-Fa-f]*[:.][0-9A-Fa-f:.]*\]|[^\s=%\[][^\s=\[]*?)"
 # Some devices write the year after the time ("Dec 24 10:11:12 2026 fw1").
 # What applications write after an ISO timestamp where syslog has the host:
 # a level, a zone, a number, an Exim message ID, the client's address, the
-# stream of a container ("stdout F ") or a source of SQL Server ("spid51   ").
+# stream of a container ("stdout F "), a source of SQL Server ("spid51   ") or
+# the rest of a CSV record of PostgreSQL ('UTC,"alice","shop",34 ').
 _CONTAINER_STREAM = r"std(?:out|err)\s[FP]\s"
 _NOT_ISO_HOST = (
     rf"(?:{_CONTAINER_STREAM}|(?:Logon|Server|Backup|spid\d{{1,6}}s?)\s{{2}})|"
     r"(?:(?:(?i:trace|debug|info|notice|warn|warning|err|error|crit|critical|alert|fatal|emerg|utc|gmt|ces?t)|[ZIWEFD]):?"
     r"|[+-]\d\d:?\d\d|\d{1,16}(?:\.\d{1,6})?%?|[|(*-]\S{0,255}|[0-9A-Za-z]{6}-[0-9A-Za-z]{6,11}-[0-9A-Za-z]{2,4}"
-    r"|\d{1,3}(?:\.\d{1,3}){3}:\d{1,5})\s|(?:CEF|LEEF):"
+    r"|\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}|[A-Z]{2,5},[\",\d]\S{0,255})\s|(?:CEF|LEEF):"
 )
 _LATE_YEAR = r"(?:\s+(?P<late_year>20\d\d)(?=\s))?"
 
@@ -89,6 +90,7 @@ RFC3164_RE = re.compile(
     r"(?:(?P<year>\d{4})\s+)?"
     rf"(?P<time>\d{{2}}:\d{{2}}:\d{{2}}){_LATE_YEAR}\s"
     rf"(?:(?P<priority_word>{_PRIORITY_WORD})\s+)?"
+    r"(?:(?:TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\s{1,4}(?=[\w./-]{1,64}\[\d{1,10}\]:\s))?"
     rf"(?:(?={_NO_HOST})|(?P<host>{_HOST}):?\s+(?::\s+)?)"
     rf"(?:(?:(?P<level_word>{_LEVEL_WORD})\s+)?(?P<tag>{_NO_TAG}[\w\-/\.]+)(?:\[(?P<pid>[^\]]+)\])?:\s?)?"
     r"(?P<msg>.*)$"

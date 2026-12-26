@@ -137,7 +137,16 @@
       "actoralternateid",
       "authuser",
       "login",
-      "user"
+      "user",
+      "authorname",
+      "actorname",
+      "actoremailaddress",
+      "loginname",
+      "logonname",
+      "logonuser",
+      "useremail",
+      "srcusername",
+      ".actor"
     ],
     "requestMethod": [
       "requestmethod",

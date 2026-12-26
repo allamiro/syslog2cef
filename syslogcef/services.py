@@ -15,22 +15,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .cisco import from_ftd_event
 from .fields import load_fields
-from .utils import is_ip, load_json, plain_address
+from .utils import is_ip, load_json, plain_address, split_endpoint
 
 Fields = Dict[str, Optional[str]]
 
 _IP = r"[0-9A-Fa-f:.]{2,45}"
 _IPV4 = r"\d{1,3}(?:\.\d{1,3}){3}"
-
-
-def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
-    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80``, ``2001:db8::1#80`` or an address alone."""
-    text = text.strip()
-    if is_ip(text.strip("[]")):
-        return plain_address(text.strip("[]")), None
-    host, _, port = text.rpartition("#" if "#" in text else ":")
-    host = host.strip("[]")
-    return (plain_address(host), port) if port.isdigit() and is_ip(host) else (None, None)
 
 
 # -- Web servers and proxies --------------------------------------------------------
@@ -267,6 +257,8 @@ _PULSE_COLUMNS_RE = re.compile(
 )
 _FTPD_RE = re.compile(rf"connection from (?P<src>{_IP})(?= \(|$)")
 _PULSE_RE = re.compile(rf"(?:\d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d - )?\S{{1,64}} - \[(?P<src>{_IP})\] (?P<duser>[^()\[\]]{{1,256}})\([^()\[\]]{{0,128}}\)\[")
+# The columns once more, behind the first ones.
+_PULSE_AGAIN_RE = re.compile(r"\)\[[^\[\]]{0,1024}\] - ")
 
 
 def _access(app: str, msg: str) -> Optional[Fields]:
@@ -296,7 +288,11 @@ def _access(app: str, msg: str) -> Optional[Fields]:
     elif app == "charon":
         match = _CHARON_RE.match(msg)
     else:
-        match = _PULSE_RE.match(msg) or _PULSE_COLUMNS_RE.match(msg)
+        match = _PULSE_RE.match(msg)
+        if match and _PULSE_AGAIN_RE.search(msg, match.end()):
+            # "alice(X)[] - ..." typed as a name: the user is not certain.
+            return {"src": match.group("src")}
+        match = match or _PULSE_COLUMNS_RE.match(msg)
     return match.groupdict() if match else None
 
 
@@ -519,4 +515,4 @@ def read(app: Optional[str], msg: str, raw: str) -> Optional[Fields]:
     return _web(program, msg)
 
 
-__all__: List[str] = ["PROGRAMS", "is_access_log", "read", "split_endpoint"]
+__all__: List[str] = ["PROGRAMS", "is_access_log", "read"]

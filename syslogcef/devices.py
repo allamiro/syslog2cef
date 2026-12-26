@@ -227,6 +227,14 @@ _WATCHGUARD_USER_RE = re.compile(
     r"(?:SSL VPN user|Mobile VPN with [\w-]{2,8} user|Management user|WSM User|Authentication of [A-Za-z ]{3,32}(?:user|client)) \[?(?P<suser>[^\s\[\]]{1,256})\]? "
     r"(?:from (?P<src>[0-9A-Fa-f:.]{2,45}) )?(?:(?P<yes>logged in|was accepted)|(?P<no>log in attempt was rejected|was rejected)|logged out|modified)(?=[\s.,]|$)"
 )
+# Messages that state a user and nothing else.
+_WATCHGUARD_NAME_RE = re.compile(
+    r"(?:User (?P<quota>[^\s'\[\]]{1,256}) used \d|(?:MUVPN|Mobile VPN with [\w-]{2,8}) user '?(?P<vpn>[^\s'\[\]]{1,256})'? (?:is authenticated|logged off)"
+    r"|Updated Mobile VPN with [\w-]{2,8} session for user '(?P<updated>[^\s'\[\]]{1,256})',|(?P<admin>[^\s'\[\]]{1,256}) (?:added|removed) feature key "
+    r"|Authentication of (?:firewall )?user \[(?P<failed>[^\s'\[\]]{1,256})\] failed\.|VPN \(\w{2,8}\) connection by user (?P<tdr>[^\s'\[\]]{1,256}) (?:failed to meet|met) "
+    r"|Mobile device [0-9a-f-]{36}: (?:session for )?user (?P<device>[^\s'\[\]]{1,256}) (?:has|is) "
+    r"|Virtual IP address from '[^\s']{1,64}' address pool is not available for Mobile VPN with [\w-]{2,8} user '(?P<pool>[^\s'\[\]]{1,256})'$)"
+)
 _WATCHGUARD_ADDRESS_RE = re.compile(r" (?:from|Real IP address is) [0-9A-Fa-f:.]{2,45}(?=\s|$)")
 _WATCHGUARD_REAL_IP_RE = re.compile(r" Real IP address is (?P<src>[0-9A-Fa-f:.]{2,45}?)\.?\s*$")
 _WATCHGUARD_POLICY_RE = re.compile(r"\((?P<rule>[^()]{1,128})\)\s*$")
@@ -246,6 +254,8 @@ def _read_watchguard(app: Optional[str], msg: str) -> Optional[Fields]:
         fields["act"] = "permitted" if match.group("act") == "Allow" else "denied"
         pairs = _pairs(msg[match.end():])
         fields["suser"] = pairs.get("src_user")
+        # The login of a mail or file transfer session.
+        fields["duser"] = pairs.get("user")
         fields["out"], fields["in"] = pairs.get("sent_bytes"), pairs.get("rcvd_bytes")
         if pairs.get("dstname"):
             fields["request"] = pairs["dstname"] + pairs.get("arg", "")
@@ -283,6 +293,11 @@ def _read_watchguard_vpn(text: str, fields: Fields) -> None:
         address = user if user.group("src") else _WATCHGUARD_REAL_IP_RE.search(text)
         if address and addresses == 1:
             fields["src"] = address.group("src")
+        return
+    named = _WATCHGUARD_NAME_RE.match(text)
+    if named:
+        fields["suser"] = named.group(str(named.lastgroup))
+        fields["act"] = "denied" if named.lastgroup == "failed" else None
         return
     blocked = _WATCHGUARD_BLOCKED_RE.match(text)
     if blocked:

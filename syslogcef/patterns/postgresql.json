@@ -1,0 +1,143 @@
+{
+  "patterns": [
+    {
+      "name": "postgresql_csv",
+      "description": "PostgreSQL server log in CSV (csvlog).",
+      "match": "msg",
+      "contains": [
+        ",\""
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})? )?(?:[A-Z]{2,5}|[+-]\\d\\d),(?:\"(?P<duser>[^\\\"]{1,63})\")?,(?:\"[^\\\"]{0,63}\")?,\\d{1,10},(?:\"(?:(?P<src>[0-9A-Fa-f:.]{2,45}):(?P<spt>\\d{1,5})|[^\\\"]{0,255})\")?,[0-9a-f]{1,16}\\.[0-9a-f]{1,8},\\d{1,10},(?:\"[^\\\"]{0,64}\")?,[^,]{0,40},[^,]{0,20},\\d{0,20},(?P<event_code>DEBUG[1-5]?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT|LOCATION|QUERY),(?P<reason>[0-9A-Z]{5}),\"(?P<act>password authentication failed|no pg_hba\\.conf entry|(?:Peer|Ident|LDAP|GSSAPI|certificate|RADIUS|PAM) authentication failed)?",
+      "values": {
+        "act": {
+          "password authentication failed": "denied",
+          "no pg_hba.conf entry": "denied",
+          "Peer authentication failed": "denied",
+          "Ident authentication failed": "denied",
+          "LDAP authentication failed": "denied",
+          "GSSAPI authentication failed": "denied",
+          "certificate authentication failed": "denied",
+          "RADIUS authentication failed": "denied",
+          "PAM authentication failed": "denied"
+        }
+      },
+      "vendor": "PostgreSQL",
+      "product": "PostgreSQL",
+      "examples": [
+        {
+          "line": "<134>Dec 24 10:11:12 db1 postgres[34]: 2026-12-24 10:11:12.146 UTC,\"alice\",\"shop\",34,\"192.0.2.30:42304\",5ff25bb2.22,4,\"authentication\",2026-12-24 10:11:06 UTC,3/3,0,FATAL,28P01,\"password authentication failed for user \"\"alice\"\"\"",
+          "expect": {
+            "duser": "alice",
+            "src": "192.0.2.30",
+            "spt": 42304,
+            "event_code": "FATAL",
+            "act": "denied",
+            "reason": "28P01"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postgresql_rds",
+      "description": "PostgreSQL server log of Amazon RDS.",
+      "match": "msg",
+      "contains": [
+        ":["
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})? )?(?:[A-Z]{2,5}|[+-]\\d\\d):(?:(?P<src>[0-9A-Fa-f:.]{2,45})\\((?P<spt>\\d{1,5})\\)|[^\\s:@]{0,255}):(?:(?:\\[unknown\\]|(?P<duser>[^\\s@\\\",\\[\\]:]{1,63}))@[^\\s@:]{0,63})?:\\[\\d{1,10}\\]:(?P<event_code>DEBUG[1-5]?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT|LOCATION|QUERY): {1,2}(?P<act>password authentication failed|no pg_hba\\.conf entry|(?:Peer|Ident|LDAP|GSSAPI|certificate|RADIUS|PAM) authentication failed)?",
+      "values": {
+        "act": {
+          "password authentication failed": "denied",
+          "no pg_hba.conf entry": "denied",
+          "Peer authentication failed": "denied",
+          "Ident authentication failed": "denied",
+          "LDAP authentication failed": "denied",
+          "GSSAPI authentication failed": "denied",
+          "certificate authentication failed": "denied",
+          "RADIUS authentication failed": "denied",
+          "PAM authentication failed": "denied"
+        }
+      },
+      "vendor": "PostgreSQL",
+      "product": "PostgreSQL",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12 UTC:192.0.2.30(52834):alice@shop:[20175]:ERROR: column \"wrong\" does not exist at character 8",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 52834,
+            "duser": "alice",
+            "event_code": "ERROR"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postgresql_connection",
+      "description": "PostgreSQL server log, connections (log_connections).",
+      "match": "msg",
+      "contains": [
+        "connection "
+      ],
+      "regex": "^(?:(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})? )?(?:[A-Z]{2,5}|[+-]\\d\\d) )?\\[\\d{1,10}(?:-\\d{1,10})?\\] (?:\\S{1,63}@[^\\s@:]{1,63} )?(?P<event_code>DEBUG[1-5]?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT|LOCATION|QUERY):  (?:[0-9A-Z]{5}: )?connection (?:received: host=(?P<src>[0-9A-Fa-f:.]{2,45}) port=(?P<spt>\\d{1,5})$|authorized: user=(?P<duser>[^\\s=]{1,63}) database=)",
+      "vendor": "PostgreSQL",
+      "product": "PostgreSQL",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12.249 CET [44] LOG:  connection authorized: user=alice database=shop",
+          "expect": {
+            "duser": "alice",
+            "event_code": "LOG"
+          }
+        },
+        {
+          "line": "2026-12-24 10:11:12.249 CET [44] LOG:  00000: connection received: host=192.0.2.30 port=42304",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 42304
+          }
+        }
+      ]
+    },
+    {
+      "name": "postgresql",
+      "description": "PostgreSQL server log.",
+      "match": "msg",
+      "contains": [
+        "] "
+      ],
+      "regex": "^(?:(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})? )?(?:[A-Z]{2,5}|[+-]\\d\\d) )?\\[\\d{1,10}(?:-\\d{1,10})?\\] (?:(?:\\[unknown\\]|(?P<duser>[^\\s@\\\",\\[\\]:]{1,63}))@[^\\s@:]{1,63} )?(?P<event_code>DEBUG[1-5]?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC|STATEMENT|DETAIL|HINT|CONTEXT|LOCATION|QUERY):  (?:(?P<reason>[0-9A-Z]{5}): )?(?P<act>password authentication failed|no pg_hba\\.conf entry|(?:Peer|Ident|LDAP|GSSAPI|certificate|RADIUS|PAM) authentication failed)?",
+      "values": {
+        "act": {
+          "password authentication failed": "denied",
+          "no pg_hba.conf entry": "denied",
+          "Peer authentication failed": "denied",
+          "Ident authentication failed": "denied",
+          "LDAP authentication failed": "denied",
+          "GSSAPI authentication failed": "denied",
+          "certificate authentication failed": "denied",
+          "RADIUS authentication failed": "denied",
+          "PAM authentication failed": "denied"
+        }
+      },
+      "vendor": "PostgreSQL",
+      "product": "PostgreSQL",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12.249 CET [5407] alice@shop FATAL:  password authentication failed for user \"alice\"",
+          "expect": {
+            "duser": "alice",
+            "event_code": "FATAL",
+            "act": "denied"
+          }
+        },
+        {
+          "line": "2026-12-24 10:11:12.249 CET [44] LOG:  database system is ready to accept connections",
+          "expect": {
+            "event_code": "LOG"
+          }
+        }
+      ]
+    }
+  ]
+}

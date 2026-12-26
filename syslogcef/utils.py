@@ -295,6 +295,16 @@ def is_ip(value: str) -> bool:
     return ip_version(value) != 0
 
 
+def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
+    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80``, ``2001:db8::1#80`` or an address alone."""
+    text = text.strip()
+    if is_ip(text.strip("[]")):
+        return plain_address(text.strip("[]")), None
+    host, _, port = text.rpartition("#" if "#" in text else ":")
+    host = host.strip("[]")
+    return (plain_address(host), port) if port.isdigit() and is_ip(host) else (None, None)
+
+
 @dataclass
 class JournalJSONMapping:
     data: Mapping[str, Any]

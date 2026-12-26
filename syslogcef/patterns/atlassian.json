@@ -33,6 +33,56 @@
           }
         }
       ]
+    },
+    {
+      "name": "atlassian_server_audit",
+      "description": "Audit log of Jira, Confluence and Bitbucket on your own servers.",
+      "match": "msg",
+      "contains": [
+        "\"affectedObjects\"",
+        "\"changedValues\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"affectedObjects\" ?:)(?=.{0,20000}\"changedValues\" ?:)(?=.{0,20000}\"author\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "source",
+          "remoteAddress"
+        ],
+        "duser": [
+          "author.name",
+          "author.displayName"
+        ],
+        "event_code": [
+          "auditType.actionI18nKey",
+          "type.actionI18nKey",
+          "summary"
+        ],
+        "event_name": [
+          "auditType.action",
+          "type.action",
+          "summary"
+        ],
+        "cat": [
+          "auditType.category",
+          "type.category",
+          "category"
+        ],
+        "externalId": "id"
+      },
+      "vendor": "Atlassian",
+      "product": "Data Center",
+      "examples": [
+        {
+          "line": "{\"affectedObjects\":[{\"name\":\"Example\",\"type\":\"Project\"}],\"author\":{\"id\":\"1\",\"name\":\"alice\",\"type\":\"user\"},\"changedValues\":[],\"method\":\"Browser\",\"source\":\"192.0.2.30\",\"auditType\":{\"action\":\"Project deleted\",\"actionI18nKey\":\"jira.auditing.project.deleted\",\"category\":\"projects\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "jira.auditing.project.deleted",
+            "event_name": "Project deleted"
+          }
+        }
+      ]
     }
   ]
 }

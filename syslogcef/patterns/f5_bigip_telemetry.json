@@ -1,0 +1,131 @@
+{
+  "patterns": [
+    {
+      "name": "f5_bigip_telemetry",
+      "description": "F5 BIG-IP events sent by Telemetry Streaming.",
+      "match": "msg",
+      "contains": [
+        "\"telemetryEventCategory\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"telemetryEventCategory\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "source_ip",
+          "src_ip",
+          "ip_client",
+          "ClientIP",
+          "Client_IP",
+          "client_ip",
+          "SourceIP"
+        ],
+        "spt": [
+          "source_port",
+          "src_port"
+        ],
+        "dst": [
+          "dest_ip",
+          "Virtual_IP",
+          "vip",
+          "server_ip"
+        ],
+        "dpt": "dest_port",
+        "outcome": [
+          "http_status",
+          "response_code",
+          "ResponseCode"
+        ],
+        "duser": [
+          "source_user",
+          "username",
+          "user"
+        ],
+        "act": [
+          "action",
+          "request_status",
+          "Access_Policy_Result"
+        ],
+        "event_code": "telemetryEventCategory",
+        "event_name": [
+          "errdefs_msg_name",
+          "attack_type",
+          "violations",
+          "Access_Policy_Result",
+          "telemetryEventCategory"
+        ],
+        "proto": "ip_protocol",
+        "rule": [
+          "acl_rule_name",
+          "policy_name",
+          "Access_Profile"
+        ],
+        "request": [
+          "http_uri",
+          "uri",
+          "URL"
+        ],
+        "requestMethod": [
+          "http_method",
+          "method",
+          "Method"
+        ],
+        "requestClientApplication": [
+          "http_user_agent",
+          "UserAgent"
+        ],
+        "reason": "drop_reason",
+        "sourceTranslatedAddress": "translated_source_ip",
+        "sourceTranslatedPort": "translated_source_port",
+        "destinationTranslatedAddress": "translated_dest_ip",
+        "destinationTranslatedPort": "translated_dest_port",
+        "dhost": "hostname",
+        "externalId": [
+          "support_id",
+          "session_id"
+        ]
+      },
+      "values": {
+        "act": {
+          "Reject": "denied",
+          "Drop": "denied",
+          "Accept": "permitted",
+          "Accept decisively": "permitted",
+          "blocked": "denied",
+          "passed": "permitted",
+          "alerted": "permitted",
+          "Logon_Deny": "denied",
+          "Allow": "permitted",
+          "Deny": "denied"
+        }
+      },
+      "vendor": "F5",
+      "product": "BIG-IP",
+      "examples": [
+        {
+          "line": "{\"acl_rule_name\":\"ping\",\"action\":\"Reject\",\"hostname\":\"bigip1\",\"dest_ip\":\"198.51.100.8\",\"dest_port\":\"80\",\"errdefs_msg_name\":\"Network Event\",\"ip_protocol\":\"TCP\",\"source_ip\":\"192.0.2.30\",\"source_port\":\"62204\",\"telemetryEventCategory\":\"AFM\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 62204,
+            "dst": "198.51.100.8",
+            "dpt": 80,
+            "act": "denied",
+            "proto": "TCP",
+            "event_code": "AFM",
+            "rule": "ping"
+          }
+        },
+        {
+          "line": "{\"hostname\":\"bigip1\",\"ip_client\":\"192.0.2.30\",\"src_port\":\"49804\",\"dest_ip\":\"198.51.100.8\",\"dest_port\":\"443\",\"method\":\"GET\",\"uri\":\"/login\",\"request_status\":\"blocked\",\"attack_type\":\"Detection Evasion\",\"username\":\"alice\",\"support_id\":\"77\",\"telemetryEventCategory\":\"ASM\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "dst": "198.51.100.8",
+            "act": "denied",
+            "duser": "alice",
+            "event_code": "ASM",
+            "event_name": "Detection Evasion"
+          }
+        }
+      ]
+    }
+  ]
+}

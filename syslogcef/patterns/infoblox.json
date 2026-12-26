@@ -1,0 +1,51 @@
+{
+  "patterns": [
+    {
+      "name": "infoblox_audit",
+      "description": "Infoblox NIOS audit log.",
+      "match": "msg",
+      "contains": [
+        "Z ["
+      ],
+      "regex": "^(?:[0-9A-Fa-f:.]{2,45} )?(?:httpd(?:\\[\\d{0,10}\\])?: )?\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z \\[(?P<duser>[^\\[\\]\\s]{1,256})\\]: (?P<event_code>[A-Z][A-Za-z_]{2,31})(?= )(?: - - (?:to=\\S{1,64} )?(?:ip=(?P<src>[0-9A-Fa-f:.]{2,45})(?= |$))?)?",
+      "vendor": "Infoblox",
+      "product": "NIOS",
+      "examples": [
+        {
+          "line": "<29>Dec 24 10:11:12 infoblox.example.com httpd[]: 2026-12-24 10:11:12.705Z [admin]: Login_Denied - - to=AdminConnector ip=192.0.2.30 info=Local apparently_via=GUI",
+          "expect": {
+            "duser": "admin",
+            "src": "192.0.2.30",
+            "event_code": "Login_Denied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "infoblox_ad_authentication",
+      "description": "Infoblox NIOS, logins checked by Active Directory.",
+      "match": "msg",
+      "contains": [
+        "AD authentication for user "
+      ],
+      "regex": "^(?:[0-9A-Fa-f:.]{2,45} )?(?:httpd(?:\\[\\d{0,10}\\])?: )?[\\w.-]{1,255}: AD authentication for user (?P<duser>[^\\s\\\"']{1,256}) (?P<act>failed|succeeded)$",
+      "values": {
+        "act": {
+          "failed": "denied",
+          "succeeded": "permitted"
+        }
+      },
+      "vendor": "Infoblox",
+      "product": "NIOS",
+      "examples": [
+        {
+          "line": "<11>Feb 26 16:05:03 grid1.example.com 192.0.2.5 httpd: dc1.example.com: AD authentication for user alice failed",
+          "expect": {
+            "duser": "alice",
+            "act": "denied"
+          }
+        }
+      ]
+    }
+  ]
+}

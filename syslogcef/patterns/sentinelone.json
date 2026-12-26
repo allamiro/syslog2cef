@@ -33,6 +33,88 @@
           }
         }
       ]
+    },
+    {
+      "name": "sentinelone_threat",
+      "description": "SentinelOne threats.",
+      "match": "msg",
+      "contains": [
+        "\"agentDetectionInfo\"",
+        "\"threatInfo\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"agentDetectionInfo\" ?:)(?=.{0,20000}\"threatInfo\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "agentDetectionInfo.agentIpV4",
+          "agentDetectionInfo.agentIpV6"
+        ],
+        "shost": "agentRealtimeInfo.agentComputerName",
+        "duser": [
+          "threatInfo.processUser",
+          "agentDetectionInfo.agentLastLoggedInUserName"
+        ],
+        "event_code": "threatInfo.classification",
+        "event_name": "threatInfo.threatName",
+        "threat": "threatInfo.threatName",
+        "outcome": "threatInfo.mitigationStatus",
+        "sproc": "threatInfo.originatorProcess",
+        "filePath": "threatInfo.filePath",
+        "fileHash": [
+          "threatInfo.sha256",
+          "threatInfo.sha1"
+        ],
+        "externalId": "id"
+      },
+      "vendor": "SentinelOne",
+      "product": "Singularity",
+      "examples": [
+        {
+          "line": "{\"id\":\"1\",\"agentDetectionInfo\":{\"agentIpV4\":\"192.0.2.30\"},\"agentRealtimeInfo\":{\"agentComputerName\":\"pc1\"},\"threatInfo\":{\"classification\":\"Trojan\",\"threatName\":\"default.exe\",\"processUser\":\"alice\",\"mitigationStatus\":\"not_mitigated\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "shost": "pc1",
+            "duser": "alice",
+            "event_code": "Trojan"
+          }
+        }
+      ]
+    },
+    {
+      "name": "sentinelone_activity",
+      "description": "SentinelOne activity log.",
+      "match": "msg",
+      "contains": [
+        "\"primaryDescription\"",
+        "\"activityType\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"primaryDescription\" ?:)(?=.{0,20000}\"activityType\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "data.ipAddress",
+        "shost": "data.computerName",
+        "duser": [
+          "data.username",
+          "data.byUser"
+        ],
+        "event_code": "activityType",
+        "event_name": "primaryDescription",
+        "fname": "data.fileDisplayName",
+        "threat": "data.threatClassification",
+        "externalId": "id"
+      },
+      "vendor": "SentinelOne",
+      "product": "Singularity",
+      "examples": [
+        {
+          "line": "{\"id\":\"1\",\"activityType\":27,\"primaryDescription\":\"The management user alice logged in to the management console.\",\"data\":{\"username\":\"alice\",\"ipAddress\":\"192.0.2.30\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "27"
+          }
+        }
+      ]
     }
   ]
 }

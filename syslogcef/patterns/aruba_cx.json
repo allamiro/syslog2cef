@@ -1,6 +1,28 @@
 {
   "patterns": [
     {
+      "name": "aruba_cx_user",
+      "description": "HPE Aruba Networking CX switches, logins and changes by a user.",
+      "match": "msg",
+      "contains": [
+        "Event|",
+        "|LOG_"
+      ],
+      "regex": "^Event\\|(?P<event_code>\\d{1,6})\\|LOG_[A-Z]{1,8}\\|[^|]{0,64}\\|[^|]{0,16}\\|(?=(?P<event_name>[^|]{1,1024}))(?:User:? |Auth(?:entication|orization) (?:failed|succeeded) for user )(?P<duser>[^\\s|]{1,64})(?= |$)(?: (?:logged (?:in|out)(?: of \\w{2,8} session)?|login) from (?P<src>[0-9A-Fa-f:.]{2,45})(?= |$))?",
+      "vendor": "HPE Aruba",
+      "product": "CX",
+      "examples": [
+        {
+          "line": "Event|5209|LOG_INFO|CDTR|1|User alice logged in from 192.0.2.30 through SSH session.",
+          "expect": {
+            "event_code": 5209,
+            "duser": "alice",
+            "src": "192.0.2.30"
+          }
+        }
+      ]
+    },
+    {
       "name": "aruba_cx",
       "description": "HPE Aruba Networking CX switches, event log.",
       "match": "msg",

@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.9.2
+Version:        0.9.3
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,11 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.3-1
+- Security: a request body can no longer choose the source of a JSON record
+- Report hosts that Cisco firewalls write by name, IPv4 addresses written as
+  IPv6, and Azure virtual network flow logs
+
 * Fri Dec 25 2026 Tamir Suliman <allamiro@gmail.com> - 0.9.2-1
 - Security: a web client can no longer choose the source of its log line
 - Security: one long line can no longer keep a receiver busy

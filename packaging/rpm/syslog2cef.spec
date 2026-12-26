@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.11.0
+Version:        0.12.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -110,6 +110,10 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.12.0-1
+- Add --allow-from, which limits who may send to a network receiver, and warn
+  when a receiver accepts messages from everyone
+
 * Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.11.0-1
 - Read logins to MySQL, MariaDB, Microsoft SQL Server and MongoDB
 - Give every VMware vCenter event its own event class ID and user

@@ -1,0 +1,15 @@
+#!/bin/sh
+# The installed command converts a line, reads a pattern file and follows its
+# configured units.
+set -eu
+
+out=$(echo '<166>Dec 24 10:11:12 fw1 %ASA-4-106023: Deny tcp src outside:198.51.100.7/5555 dst inside:192.0.2.2/443 by access-group "out_in"' | syslogcef --strict)
+echo "$out"
+for field in 'CEF:0|Cisco|ASA|' ' act=denied ' ' src=198.51.100.7 ' ' dst=192.0.2.2 ' ' dpt=443 '; do
+    case $out in
+        *"$field"*) ;;
+        *) echo "missing: $field"; exit 1 ;;
+    esac
+done
+
+syslogcef --patterns /usr/share/doc/syslog2cef/examples/patterns/sshd.json --check-patterns

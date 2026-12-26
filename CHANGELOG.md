@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A source package for the official Debian archive, in
+  `packaging/debian/official/`. Each release builds and tests it on Debian sid
+  and uploads it to mentors.debian.net for review by Debian. The `.deb` of the
+  GitHub releases does not change.
+
 ## [0.11.0] - 2026-12-26
 
 ### Upgrade notes

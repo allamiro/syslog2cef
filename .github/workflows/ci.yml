@@ -62,7 +62,7 @@ jobs:
           pip install ruff
           ruff check .
       - name: ShellCheck packaging scripts
-        run: shellcheck packaging/debian/build-deb.sh packaging/rpm/build-rpm.sh packaging/rpm/sign-rpm.sh
+        run: shellcheck packaging/debian/*.sh packaging/debian/official/debian/tests/* packaging/rpm/build-rpm.sh packaging/rpm/sign-rpm.sh
       - name: Run tests from the sdist
         # The RPM %check runs the suite from the PyPI sdist, which has no
         # CHANGELOG, packaging files or keys. Catch tests that need a git

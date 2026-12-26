@@ -1,0 +1,32 @@
+To: submit@bugs.debian.org
+Subject: ITP: syslog2cef -- convert syslog messages to ArcSight CEF
+
+Package: wnpp
+Severity: wishlist
+Owner: Tamir Suliman <allamiro@gmail.com>
+X-Debbugs-Cc: debian-devel@lists.debian.org
+
+* Package name    : syslog2cef
+  Version         : 0.11.0
+  Upstream Author : Tamir Suliman <allamiro@gmail.com>
+* URL             : https://github.com/allamiro/syslog2cef
+* License         : Expat
+  Programming Lang: Python
+  Description     : convert syslog messages to ArcSight CEF
+
+syslog2cef reads syslog messages and writes them in the Common Event Format
+(CEF) that security information and event management (SIEM) systems import.
+It detects the format of each line: RFC 3164 and RFC 5424 syslog, rsyslog and
+systemd journal exports, and the formats of many firewalls, network devices,
+cloud services and applications. Further formats can be described in JSON
+files, without programming.
+
+It works as a filter, follows log files, or receives syslog over UDP and TCP
+and forwards the result. It is written in Python and has no dependencies
+outside the standard library.
+
+A syslog daemon such as rsyslog can write CEF as well, but the administrator
+then has to write a template for each kind of device. This package knows the
+messages of the devices and maps them to the CEF fields.
+
+I am the upstream author and intend to maintain the package. I need a sponsor.

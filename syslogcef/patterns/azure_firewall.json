@@ -56,6 +56,13 @@
         " request from "
       ],
       "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"(?P<event_code>AzureFirewall\\w{1,64})\")(?=.{0,20000}\"msg\" ?: ?\"(?:(?P<proto>TCP|UDP|ICMP)|[A-Z]{3,8})(?: Type=\\d{1,3})? {1,2}request from (?P<src>\\d{1,3}(?:\\.\\d{1,3}){3})(?::(?P<spt>\\d{1,5})?)?(?: to (?:(?P<dst>\\d{1,3}(?:\\.\\d{1,3}){3})|(?P<dhost>[^\\s\":]{1,255}))(?::(?P<dpt>\\d{1,5})?)?)?[. ](?:[^\"]{0,64}?Action: (?P<act>Allow|Deny|[Aa]lert)\\b)?)",
+      "format": "json",
+      "fields": {
+        "event_code": [
+          "category",
+          "properties.msg"
+        ]
+      },
       "values": {
         "act": {
           "Allow": "permitted",
@@ -108,6 +115,13 @@
         "\"DNS Request: "
       ],
       "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"(?P<event_code>AzureFirewallDnsProxy)\")(?=.{0,20000}\"msg\" ?: ?\"DNS Request: (?P<src>\\d{1,3}(?:\\.\\d{1,3}){3}):(?P<spt>\\d{1,5}) - \\d{1,10} [A-Z0-9]{1,10} IN (?P<destinationDnsDomain>[^\\s\"]{1,255}) (?P<proto>udp|tcp) )",
+      "format": "json",
+      "fields": {
+        "event_code": [
+          "category",
+          "properties.msg"
+        ]
+      },
       "vendor": "Microsoft",
       "product": "Azure Firewall",
       "examples": [

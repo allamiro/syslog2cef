@@ -83,6 +83,13 @@
         "\\\"audit.k8s.io/"
       ],
       "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"kube-audit)(?=.{0,20000}?\"log\" ?: ?\"\\{\\\\\"kind\\\\\":\\\\\"Event\\\\\",\\\\\"apiVersion\\\\\":\\\\\"audit\\.k8s\\.io/)(?=.{0,20000}?,\\\\\"sourceIPs\\\\\":\\[\\\\\"(?P<src>[0-9A-Fa-f:.]{2,45})\\\\\")(?=(?:.{0,20000}?,\\\\\"user\\\\\":\\{\\\\\"username\\\\\":\\\\\"(?P<suser>[^\"\\\\]{1,256})\\\\\")?)(?=(?:.{0,20000}?,\\\\\"verb\\\\\":\\\\\"(?P<event_code>[a-z]{1,32})\\\\\")?)(?=(?:.{0,20000}?[,{]\\\\\"code\\\\\":(?P<outcome>\\d{3})\\})?)",
+      "format": "json",
+      "fields": {
+        "event_code": [
+          "category",
+          "properties.log"
+        ]
+      },
       "vendor": "Kubernetes",
       "product": "Audit",
       "examples": [

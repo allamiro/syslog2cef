@@ -130,3 +130,34 @@ def test_white_space_in_json_does_not_matter(name, before, record, expect, separ
     event = normalize_event(parse_syslog(before + json.dumps(record, separators=separators)))
     assert event.bundled_pattern == name
     assert {key: str(event.as_field_dict().get(key)) for key in expect} == {key: str(value) for key, value in expect.items()}
+
+
+STRANGER = {
+    "user agent": lambda text: f'nginx: 192.0.2.99 - - [24/Dec/2026:10:11:12 +0000] "GET / HTTP/1.1" 404 7 "-" "{quoted(text)}"',
+    "url": lambda text: f'nginx: 192.0.2.99 - - [24/Dec/2026:10:11:12 +0000] "GET /{quoted(text).replace(" ", "+")} HTTP/1.1" 404 7',
+    "login name": lambda text: f"sshd[1]: Invalid user {text} from 192.0.2.99 port 4242",
+    "json text": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "user_agent": text}),
+    "json body": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "message": "request", "body": json.loads(text)}),
+    "json request": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "request": json.loads(text)}, separators=(",", ":")),
+    "json request body": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "request": {"body": json.loads(text)}}, separators=(",", ":")),
+    "json list": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "items": [json.loads(text)]}),
+    "json cut off": lambda text: "app: " + json.dumps({"src_ip": "192.0.2.99", "body": json.loads(text), "z": "yyyy"}, separators=(",", ":"))[:-4],
+}
+
+
+def quoted(text):
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+@pytest.mark.parametrize("place", STRANGER)
+@pytest.mark.parametrize("name, entry", PATTERNS, ids=[entry["name"] for _, entry in PATTERNS])
+def test_a_record_in_the_text_of_a_stranger_is_not_read(name, entry, place):
+    """Whoever sends a request or a login name may write it like any record."""
+    for example in entry["examples"]:
+        text = example["line"].strip()
+        if place.startswith("json ") and place != "json text" and not text.startswith("{"):
+            continue
+        event = normalize_event(parse_syslog("<134>Dec 24 10:11:12 h1 " + STRANGER[place](text)))
+        assert event.bundled_pattern is None and event.vendor is None
+        assert event.extras.get("linux.src") in ("192.0.2.99", None)
+

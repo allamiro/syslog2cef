@@ -4,6 +4,7 @@ import errno
 import re
 import socket
 import threading
+import time
 
 import pytest
 
@@ -462,7 +463,10 @@ def test_sender_waits_for_a_destination_that_is_down(monkeypatch, caplog):
     sender = create_sender(f"tcp://127.0.0.1:{port}", keep_trying=True)
     sending = threading.Thread(target=sender.send, args=("one",), daemon=True)
     sending.start()
-    sending.join(0.3)
+    end = time.monotonic() + 10
+    while "waiting for the destination" not in caplog.text and time.monotonic() < end:
+        time.sleep(0.01)
+    sending.join(0.1)
     assert sending.is_alive()  # still trying, long after the last retry
 
     received: list = []

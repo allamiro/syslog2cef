@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- A client can no longer choose the source of the event when a web application
+  logs the request body as part of a JSON record. A body written like a record
+  of Azure Firewall (since 0.9.0), an Azure network security group or a
+  Kubernetes cluster in Azure (both since 0.9.2) was read in place of the
+  record itself.
+- An address, user or verdict within an object of a JSON record, such as
+  `request` or `payload`, is reported only when the record states none itself. A
+  parameter `SourceIp` came before `src_ip` of the record. Since 0.8.0.
+
 ## [0.9.2] - 2026-12-25
 
 ### Upgrade notes

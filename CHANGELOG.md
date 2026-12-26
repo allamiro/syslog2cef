@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--listen`. A receiver started without an address, such as `udp:514`, still
   accepts every sender that can reach it, and now logs a warning that says so.
 
+### Added
+
+- A source package for the official Debian archive, in
+  `packaging/debian/official/`. Each release builds and tests it on Debian sid
+  and uploads it to mentors.debian.net for review by Debian. The `.deb` of the
+  GitHub releases does not change.
+
 ### Fixed
 
 - The RPM packages of the COPR repository contain released code only. A change to

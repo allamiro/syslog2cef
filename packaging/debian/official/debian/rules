@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME = syslogcef
+export PYBUILD_TEST_ARGS = {dir}/tests
+
+%:
+	dh $@ --buildsystem=pybuild
+
+# Debian writes to /var/log/syslog and /var/log/auth.log, not to the files
+# that upstream names in the examples for Fedora.
+execute_after_dh_auto_install:
+	install -d debian/syslog2cef/etc/syslogcef/conf.d
+	sed 's|/var/log/messages|/var/log/syslog|' packaging/rpm/syslogcef.conf \
+		> debian/syslog2cef/etc/syslogcef/syslogcef.conf
+	sed 's|/var/log/secure|/var/log/auth.log|' packaging/rpm/syslogcef-instance.conf \
+		> debian/syslog2cef/etc/syslogcef/conf.d/example.conf.sample
+	install -D -m 0644 packaging/rpm/syslogcef.logrotate \
+		debian/syslog2cef/etc/logrotate.d/syslogcef
+	install -D -m 0644 packaging/rpm/syslogcef.sysusers \
+		debian/syslog2cef/usr/lib/sysusers.d/syslogcef.conf
+
+# The administrator chooses the input first: see README.Debian.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start

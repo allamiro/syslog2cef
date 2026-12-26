@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-26
+
 ### Security
 
 - A client can no longer choose the source of the event when a web application
@@ -1052,7 +1054,8 @@ Initial release.
 - `--tail` now follows all given input files instead of blocking on the
   first one.
 
-[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/allamiro/syslog2cef/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/allamiro/syslog2cef/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/allamiro/syslog2cef/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/allamiro/syslog2cef/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/allamiro/syslog2cef/compare/v0.8.1...v0.9.0

@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - "packaging/debian/**"
+      - "!packaging/debian/**.md"
       - "packaging/rpm/syslogcef*"
       - ".github/workflows/debian.yml"
   workflow_dispatch:
@@ -48,12 +49,17 @@ jobs:
           install -d -o builder out
           su builder -c 'bash packaging/debian/build-source-package.sh out'
       - name: Install the package and run its tests
+        # The tests of the source package, which belong to the version in it. The
+        # checkout may already test what the next version adds.
         run: |
           apt-get install -yq --no-install-recommends ./out/syslog2cef_*_all.deb
           su builder -c '
             set -e
+            source="$(mktemp -d)/source"
+            dpkg-source --no-check -x out/syslog2cef_*.dsc "$source"
+            cd "$source"
             for test in convert upstream; do
-              AUTOPKGTEST_TMP="$(mktemp -d)" sh packaging/debian/official/debian/tests/$test
+              AUTOPKGTEST_TMP="$(mktemp -d)" sh debian/tests/$test
             done'
       - uses: actions/upload-artifact@v7
         with:
@@ -67,6 +73,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     container: debian:sid
+    environment:
+      name: debian
+      url: https://mentors.debian.net/package/syslog2cef/
     env:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

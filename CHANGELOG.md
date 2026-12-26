@@ -19,9 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `packaging/debian/official/`. Each release builds and tests it on Debian sid
   and uploads it to mentors.debian.net for review by Debian. The `.deb` of the
   GitHub releases does not change.
+- One RPM for every RPM distribution, `syslog2cef-X.Y.Z-1.any.noarch.rpm`, in
+  each release. It holds the standalone program and works with any Python from
+  3.9, so it also installs on RHEL 8 and its rebuilds, Amazon Linux 2023 and
+  openSUSE. The `fcNN` file works on that Fedora release only.
+- Every release page starts with the install command of each package, and the
+  container, PyPI, Debian and the release page are linked under "Deployments".
 
 ### Changed
 
+- A pull request that changes only documentation runs the tests that read it and
+  skips the package and container builds.
 - The README is short: installation, a first conversion, the recognized products
   and links. Its reference parts are guides now: `docs/install.md`,
   `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.

@@ -7,6 +7,12 @@ which:
 1. Runs the test suite, then builds the sdist and wheel.
 2. Builds a noarch RPM (with the systemd service and configuration file)
    in a Fedora container from [packaging/rpm/syslog2cef.spec](packaging/rpm/syslog2cef.spec).
+   It works on that Fedora release only, so the same job also builds
+   `syslog2cef-X.Y.Z-1.any.noarch.rpm` from
+   [packaging/rpm-any/](packaging/rpm-any/) for all RPM distributions. It
+   contains the standalone program; CI installs it on ten distributions. The
+   install commands at the top of the release page are in
+   [.github/release-install.md](.github/release-install.md).
 3. Builds a standalone executable zipapp (`syslog2cef-X.Y.Z.pyz`), a
    Debian package via [packaging/debian/build-deb.sh](packaging/debian/build-deb.sh),
    and a source zip from `git archive`.

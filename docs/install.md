@@ -27,7 +27,14 @@ pip install .
 The [GitHub releases page](https://github.com/allamiro/syslog2cef/releases) also
 provides, for every version:
 
-- An RPM package (Fedora/RHEL) with a systemd service — see
+- An RPM package for every RPM distribution with Python 3.9 or later
+  (`syslog2cef-X.Y.Z-1.any.noarch.rpm`): RHEL, AlmaLinux, Rocky and Oracle Linux
+  8 to 10, Amazon Linux 2023, Fedora and openSUSE. Install it with
+  `sudo dnf install ./syslog2cef-X.Y.Z-1.any.noarch.rpm`, or on openSUSE with
+  `sudo zypper install`. RHEL 8 has Python 3.6 by default; a newer one is
+  installed beside it. Amazon Linux 2 has none that is new enough.
+- An RPM package for one Fedora release (`fcNN` in its name), both with a
+  systemd service — see
   [Running as a Service](usage.md#running-as-a-service).
 - A Debian package (`syslog2cef_X.Y.Z-1_all.deb`) with the same systemd
   service: `sudo apt install ./syslog2cef_X.Y.Z-1_all.deb`.

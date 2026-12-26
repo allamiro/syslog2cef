@@ -23,6 +23,11 @@ All tests must pass before a pull request can be merged. New behavior should
 come with tests; bug fixes should include a regression test that fails
 without the fix.
 
+A pull request that only adds or edits documentation (Markdown files and
+`docs/`) takes a short route: the tests that read the documents, and no
+package or container builds. As soon as it touches anything else, or removes
+or renames a document, every check runs.
+
 ## Where things are
 
 A line passes through these steps, in this order:

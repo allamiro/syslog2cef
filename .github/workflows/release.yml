@@ -74,6 +74,9 @@ jobs:
           sed -i "s/^Version:.*/Version:        ${VERSION}/" packaging/rpm/syslog2cef.spec
           bash packaging/rpm/build-rpm.sh
 
+      - name: Build the RPM for all distributions
+        run: bash packaging/rpm-any/build-rpm-any.sh
+
       - name: Sign RPM
         if: env.GPG_PRIVATE_KEY != ''
         env:
@@ -101,16 +104,8 @@ jobs:
       - name: Build standalone zipapp
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          pip install . --target build/zipapp --no-compile
-          rm -rf build/zipapp/bin build/zipapp/*.dist-info
           mkdir -p out
-          python -m zipapp build/zipapp \
-            -m "syslogcef.cli:main" \
-            -p "/usr/bin/env python3" \
-            -c -o "out/syslog2cef-${VERSION}.pyz"
-          echo "conversion smoke test:" \
-            && echo '<166>Jan  1 12:34:56 fw1 %ASA-6-302013: Built inbound src=1.2.3.4' \
-              | "out/syslog2cef-${VERSION}.pyz"
+          bash packaging/build-zipapp.sh "out/syslog2cef-${VERSION}.pyz"
 
       - name: Build Debian package
         run: |
@@ -150,7 +145,7 @@ jobs:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
     steps:
       - name: Install build tools
-        run: apk add --no-cache abuild build-base python3 py3-pip gnupg git
+        run: apk add --no-cache bash abuild build-base python3 py3-pip gnupg git
 
       - uses: actions/checkout@v7
 
@@ -176,12 +171,7 @@ jobs:
           cp /home/builder/.abuild/syslogcef.rsa.pub /etc/apk/keys/
 
           # Build the zipapp that the APK ships
-          pip install . --target build/zipapp --no-compile --break-system-packages
-          rm -rf build/zipapp/bin build/zipapp/*.dist-info
-          python3 -m zipapp build/zipapp \
-            -m "syslogcef.cli:main" \
-            -p "/usr/bin/env python3" \
-            -c -o "packaging/apk/syslog2cef-${VERSION}.pyz"
+          PIP_BREAK_SYSTEM_PACKAGES=1 bash packaging/build-zipapp.sh "packaging/apk/syslog2cef-${VERSION}.pyz"
 
           cp packaging/rpm/syslogcef.1 packaging/apk/
           sed -i "s/^pkgver=.*/pkgver=${VERSION}/" packaging/apk/APKBUILD
@@ -214,6 +204,10 @@ jobs:
     # other release build have passed.
     needs: [build-python, build-rpm, build-standalone, build-apk]
     runs-on: ubuntu-latest
+    # Shown with a link under "Deployments" on the front page.
+    environment:
+      name: container
+      url: https://github.com/${{ github.repository }}/pkgs/container/syslog2cef
     permissions:
       contents: read
       packages: write
@@ -250,11 +244,16 @@ jobs:
     name: Create GitHub release
     needs: [build-python, build-rpm, build-standalone, build-apk, build-docker]
     runs-on: ubuntu-latest
+    environment:
+      name: github-release
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
     permissions:
       contents: write
     env:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           # Only the package builds. build-docker also uploads a build
@@ -280,9 +279,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sed "s/VERSION/${GITHUB_REF_NAME#v}/g" .github/release-install.md > install.md
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
+            --notes-file install.md \
             --generate-notes \
             artifacts/*
 
@@ -322,7 +323,9 @@ jobs:
     # image build can then be fixed and the same version re-released.
     needs: [build-python, build-rpm, build-standalone, build-apk, build-docker]
     runs-on: ubuntu-latest
-    environment: pypi
+    environment:
+      name: pypi
+      url: https://pypi.org/project/syslog2cef/
     permissions:
       id-token: write
     env:

@@ -18,6 +18,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    # A pull request that changes only documentation needs no package builds.
+    # Pushes to main always run everything.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      documentation-only: ${{ steps.changes.outputs.documentation-only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          answer="$(bash packaging/documentation-only.sh)"
+          echo "documentation-only=$answer" | tee -a "$GITHUB_OUTPUT"
+
   test:
     # Pinned: ubuntu-latest moved to 26.04, where actions/setup-python has
     # no CPython 3.9 build, failing the declared-minimum matrix entry.
@@ -33,6 +50,8 @@ jobs:
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
@@ -46,7 +65,16 @@ jobs:
         # package from inside a zip archive — the package-data / zipimport
         # smoke test that differs across versions (notably 3.9's legacy
         # zipimport) — so every matrix Python exercises it here.
-        run: pytest
+        #
+        # These jobs are required for a merge, so they run for documentation
+        # too, with the tests that read it. Asking the script here, not the
+        # job "changes", saves waiting for a second machine.
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$(bash packaging/documentation-only.sh)" = true ]; then
+            pytest tests/test_documentation.py tests/test_release_packaging.py tests/test_dictionary.py tests/test_cli.py
+          else
+            pytest
+          fi
 
   lint:
     runs-on: ubuntu-24.04
@@ -62,7 +90,7 @@ jobs:
           pip install ruff
           ruff check .
       - name: ShellCheck packaging scripts
-        run: shellcheck packaging/debian/*.sh packaging/debian/official/debian/tests/{convert,upstream} packaging/rpm/*.sh
+        run: shellcheck packaging/debian/*.sh packaging/debian/official/debian/tests/{convert,upstream} packaging/*.sh packaging/rpm/*.sh packaging/rpm-any/*.sh
       - name: Run tests from the sdist
         # The RPM %check runs the suite from the PyPI sdist, which has no
         # CHANGELOG, packaging files or keys. Catch tests that need a git
@@ -80,6 +108,8 @@ jobs:
     # strict mode with only the reviewed false positives filtered. Catches
     # spec, packaging and sdist problems on the pull request rather than
     # at release time.
+    needs: changes
+    if: needs.changes.outputs.documentation-only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container: fedora:44
@@ -96,6 +126,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build and lint the RPM
         run: bash packaging/rpm/build-rpm.sh
+      - name: Build the RPM for all distributions
+        run: bash packaging/rpm-any/build-rpm-any.sh
       - name: Sign the RPM with a throwaway key
         # The release signs with the real key in the same script; signing
         # here too means a change in rpm's signing interface fails the pull
@@ -106,8 +138,48 @@ jobs:
           gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
             --quick-generate-key "CI throwaway <ci@invalid>" rsa2048 sign never
           bash packaging/rpm/sign-rpm.sh
+          gpg --armor --export > rpms/RPM-GPG-KEY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm-any
+          path: |
+            rpms/*.any.noarch.rpm
+            rpms/RPM-GPG-KEY
+
+  rpm-any:
+    # The same file on each distribution, in one job, as machines are scarce.
+    needs: rpm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: rpm-any
+          path: rpms
+      - name: Install, use and remove the RPM on each distribution
+        run: |
+          rpm="$(ls "$PWD"/rpms/*.any.noarch.rpm)"
+          for image in \
+            almalinux:8 almalinux:9 almalinux:10 \
+            oraclelinux:8 rockylinux/rockylinux:9 quay.io/centos/centos:stream10 \
+            amazonlinux:2023 fedora:latest \
+            opensuse/leap:15.6 opensuse/tumbleweed; do
+            docker run --rm -v "$rpm:/syslog2cef.rpm:ro" -v "$PWD/rpms/RPM-GPG-KEY:/key:ro" \
+              -v "$PWD/packaging/rpm-any/test-rpm-any.sh:/test.sh:ro" \
+              "$image" sh /test.sh /syslog2cef.rpm /key
+          done
+      - name: Remove the RPM while its services run
+        run: |
+          docker run -d --rm --privileged --name systemd -v "$PWD:/src:ro" \
+            registry.access.redhat.com/ubi8/ubi-init /sbin/init
+          sleep 5
+          docker exec systemd sh -c 'sh /src/packaging/rpm-any/test-service-removal.sh /src/rpms/*.any.noarch.rpm'
+          docker stop -t 2 systemd
 
   docker:
+    needs: changes
+    if: needs.changes.outputs.documentation-only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

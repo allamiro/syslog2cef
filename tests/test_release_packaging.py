@@ -319,3 +319,86 @@ def test_copr_build_fails_when_the_versions_disagree(release_repo, tmp_path):
     _git(release_repo, "commit", "-q", "-a", "-m", "wrong")
     done, packaged = _run_macro(release_repo, tmp_path / "out")
     assert done.returncode != 0 and "does not match" in done.stderr and not packaged
+
+
+# --- the RPM for every distribution ----------------------------------------
+
+
+def test_the_launcher_runs_the_first_python_that_is_new_enough(tmp_path):
+    launcher = _checkout_file("packaging/rpm-any/syslogcef.sh").read_text()
+    for name, version in (("python3", 6), ("python3.12", 12), ("python3.11", 11)):
+        fake = tmp_path / name
+        fake.write_text(f'#!/bin/sh\n[ "$1" = -S ] && exit {int(version < 9)}\necho {name} "$@"\n')
+        fake.chmod(0o755)
+    script = tmp_path / "syslogcef"
+    script.write_text(launcher.replace("/usr/bin/", f"{tmp_path}/"))
+    run = subprocess.run(["sh", str(script), "--mode", "a b"], capture_output=True, text=True)
+    assert run.stdout == "python3.12 -s /usr/lib/syslog2cef/syslogcef --mode a b\n"
+    for name in ("python3.12", "python3.11"):
+        (tmp_path / name).unlink()
+    run = subprocess.run(["sh", str(script)], capture_output=True, text=True)
+    assert run.returncode == 1
+    assert "needs Python 3.9 or later" in run.stderr
+
+
+def test_both_rpms_install_the_same_files_for_the_service():
+    fedora = _checkout_file("packaging/rpm/syslog2cef.spec").read_text()
+    everywhere = _checkout_file("packaging/rpm-any/syslog2cef-any.spec").read_text()
+    for name in ("syslogcef.service", "syslogcef@.service", "syslogcef.conf", "syslogcef-instance.conf",
+                 "syslogcef.logrotate", "syslogcef.sysusers", "syslogcef.1"):
+        assert name in fedora and name in everywhere, name
+
+
+def test_release_page_names_files_that_the_release_builds():
+    text = _checkout_file(".github/release-install.md").read_text()
+    workflow = _checkout_file(".github/workflows/release.yml").read_text()
+    assert ".github/release-install.md" in workflow
+    assert "syslog2cef-VERSION-1.any.noarch.rpm" in text
+    assert "Release:        1.any" in _checkout_file("packaging/rpm-any/syslog2cef-any.spec").read_text()
+    # Every other mention of a version is a placeholder that the release fills in.
+    assert not re.search(r"syslog2cef[-_:=]+\d", text)
+
+
+@pytest.mark.parametrize(
+    "change, expected",
+    [
+        (lambda r: (r / "README.md").write_text("new"), "true"),
+        (lambda r: (r / "docs/new guide.md").write_text("new"), "true"),
+        (lambda r: (r / "docs/demo.svg").write_text("new"), "true"),
+        (lambda r: ((r / "README.md").write_text("new"), (r / "code.py").write_text("new")), "false"),
+        (lambda r: (r / "code.py").write_text("new"), "false"),
+        (lambda r: (r / "README.md").unlink(), "false"),
+        (lambda r: (r / "docs/demo.svg").rename(r / "docs/other.svg"), "false"),
+        (lambda r: (r / "code.py").rename(r / "docs/code.py"), "false"),
+        (lambda r: None, "false"),
+    ],
+)
+def test_only_documentation_skips_the_package_builds(tmp_path, change, expected):
+    script = _checkout_file("packaging/documentation-only.sh")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path, check=True)
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "docs").mkdir()
+    for name in ("README.md", "docs/demo.svg", "code.py"):
+        (tmp_path / name).write_text(f"old {name}")
+    git("add", ".")
+    git("commit", "-qm", "one")
+    # As GitHub does it: the request is merged into main, here from two commits.
+    git("checkout", "-qb", "request")
+    change(tmp_path)
+    git("add", "-A")
+    git("commit", "-qm", "two", "--allow-empty")
+    git("commit", "-qm", "three", "--allow-empty")
+    git("checkout", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "merge", "request")
+    result = subprocess.run(["bash", str(script)], cwd=tmp_path, capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == expected
+
+
+def test_documentation_changes_run_the_tests_that_read_documents():
+    workflow = _checkout_file(".github/workflows/ci.yml").read_text()
+    for test in sorted(Path(__file__).parent.glob("test_*.py")):
+        if re.search(r'\.md"', test.read_text(encoding="utf-8")):
+            assert f"tests/{test.name}" in workflow

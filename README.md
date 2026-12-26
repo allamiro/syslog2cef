@@ -166,6 +166,7 @@ Options:
 | `--check-patterns` | Run the `examples` in every `--patterns` file, print `PASS`/`FAIL` per example (and a `FAIL` line per unknown key), and exit 1 if any fail. Takes no input. |
 | `--tail` | Follow input files like `tail -f`. |
 | `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, or `udp:10.0.0.5:514`. |
+| `--allow-from ADDRESS` | Read `--listen` messages only from this IPv4 address or network, such as `10.0.0.0/8`. May be repeated or hold several separated by commas. Without it, every sender that can reach the port is accepted, and a warning says so. |
 | `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
 | `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://` or `tcp://`, for collectors that need one. |
 | `--eps N` | Rate-limit `--send` to at most N events per second. |
@@ -577,7 +578,7 @@ sudo systemctl enable --now syslogcef
 
 The environment file has three variables; everything else goes through
 `EXTRA_ARGS`, which accepts any command line flag (`--mode`, `--mapping`,
-`--listen`, `--send`, `--syslog-header`, `--eps`, `--validate`, `--strict`,
+`--listen`, `--allow-from`, `--send`, `--syslog-header`, `--eps`, `--validate`, `--strict`,
 `--multiprocess`, `--log-level`, ...):
 
 ```bash
@@ -588,7 +589,7 @@ INPUT_FILE=/var/log/messages
 OUTPUT_FILE=/var/log/syslogcef/events.cef
 
 # Extra arguments; leave INPUT_FILE empty and use --listen for a
-# network daemon: EXTRA_ARGS=--listen udp:514 --send tcp://siem:514
+# network daemon: EXTRA_ARGS=--listen udp:514 --allow-from 10.0.0.0/8 --send tcp://siem:514
 EXTRA_ARGS=
 ```
 

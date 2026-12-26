@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `--allow-from ADDRESS` limits which addresses and networks may send to
+  `--listen`. A receiver started without an address, such as `udp:514`, still
+  accepts every sender that can reach it, and now logs a warning that says so.
+
 ### Fixed
 
 - The RPM packages of the COPR repository contain released code only. A change to

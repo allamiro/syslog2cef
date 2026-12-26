@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `--allow-from ADDRESS` limits which addresses and networks may send to
+  `--listen`. A receiver started without an address, such as `udp:514`, still
+  accepts every sender that can reach it, and now logs a warning that says so.
+
 ### Added
 
 - A source package for the official Debian archive, in
@@ -19,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   openSUSE. The `fcNN` file works on that Fedora release only.
 - Every release page starts with the install command of each package, and the
   container, PyPI, Debian and the release page are linked under "Deployments".
+
+### Changed
+
+- The README is short: installation, a first conversion, the recognized products
+  and links. Its reference parts are guides now: `docs/install.md`,
+  `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.
+- The animated picture shows three devices with the real output of the
+  converter. It stands still for people who switched motion off, and phones get
+  a narrow version.
 
 ### Fixed
 

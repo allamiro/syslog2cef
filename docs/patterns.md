@@ -38,7 +38,7 @@ authentication method, under their own vendor, product and event class.
 ```
 
 syslogcef reads the address, port, user and result of sshd messages without a
-pattern (see "Linux message fields" in the README). The method, the product
+pattern (see [Linux message fields](devices.md#linux-message-fields)). The method, the product
 name and an event class per result are what this pattern adds; for a program
 syslogcef does not know, a pattern supplies all of it the same way.
 
@@ -49,7 +49,7 @@ source checkout: the files under
 [examples/patterns/secure.log](../examples/patterns/secure.log), which holds
 the two lines above, stood in for `/var/log/secure`. The year of a yearless
 syslog timestamp, and therefore `rt=`, depends on the day you run the command
-(see "Timestamps without a year" in the README).
+(see [Timestamps without a year](usage.md#timestamps-without-a-year)).
 
 ### 1. Find the lines that need work: `--stats`
 
@@ -280,7 +280,7 @@ it. Without a mapping of your own, the bundled mapping syslogcef picks
 `auth_method` or `outcome`, so they would be left out.
 
 Create `/etc/syslogcef/patterns/sshd-mapping.json`, in the same format as
-the bundled mappings (see [Mapping Files](../README.md#mapping-files) in the
+the bundled mappings (see [Mapping Files](mappings.md#mapping-files) in the
 README):
 
 ```json
@@ -739,7 +739,7 @@ precedence is:
 4. Automatic selection of a bundled mapping from the message content.
 
 The mapping file format is described under
-[Mapping Files](../README.md#mapping-files) in the README:
+[Mapping Files](mappings.md#mapping-files):
 header keys, `severity_map`, and `extensions`, with `%(field)s` templates.
 Like `--mapping` files, a pattern's mapping is checked when it loads:
 malformed templates, bad extension keys and bad severity maps are reported
@@ -858,10 +858,10 @@ syslogcef --patterns sshd.json --check-patterns
 ```text
 usage: syslogcef [-h] [-o OUTPUT] [-a] [--mode MODE] [--mapping MAPPING]
                  [--patterns FILE] [--tail] [--check-patterns]
-                 [--listen PROTO:PORT] [--send URL] [--syslog-header]
-                 [--eps EPS] [--multiprocess] [--pool-size POOL_SIZE]
-                 [--validate] [--strict] [--explain] [--stats] [--mcp]
-                 [--log-level LOG_LEVEL] [--version]
+                 [--listen PROTO:PORT] [--allow-from ADDRESS] [--send URL]
+                 [--syslog-header] [--eps EPS] [--multiprocess]
+                 [--pool-size POOL_SIZE] [--validate] [--strict] [--explain]
+                 [--stats] [--mcp] [--log-level LOG_LEVEL] [--version]
                  [paths ...]
 syslogcef: error: sshd.json: pattern 'sshd_auth': unknown shorthand %{IPADDR}; known: DATA, GREEDYDATA, HOSTNAME, INT, IP, IPV4, IPV6, LOGLEVEL, MAC, NOTSPACE, NUMBER, PATH, PORT, QUOTEDSTRING, SYSLOGTIMESTAMP, TIMESTAMP_ISO8601, USER, WORD
 ```
@@ -1010,5 +1010,5 @@ test.)
 **Python API.**
 `syslogcef.load_patterns(path)` loads the same files from Python, and
 `syslogcef.register_parser(name, fn)` registers a parser function for cases a
-regex cannot express. See [Custom Parsers](../README.md#custom-parsers) in
-the README.
+regex cannot express. See the
+[Python API](usage.md#python-api).

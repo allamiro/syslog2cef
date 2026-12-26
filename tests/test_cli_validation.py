@@ -121,6 +121,11 @@ def test_listen_excludes_positional_paths(tmp_path: Path):
     _run_expect_usage_error(["--listen", "udp:5514", str(log)])
 
 
+def test_allow_from_requires_listen_and_a_network():
+    _run_expect_usage_error(["--allow-from", "10.0.0.0/8"])
+    _run_expect_usage_error(["--listen", "udp:0", "--allow-from", "fw1"])
+
+
 def test_tail_requires_paths():
     _run_expect_usage_error(["--tail"])
 

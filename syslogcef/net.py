@@ -8,12 +8,13 @@ overrides, outputs).
 from __future__ import annotations
 
 import errno
+import ipaddress
 import logging
 import re
 import selectors
 import socket
 from datetime import datetime, timezone
-from typing import Callable, Iterator, Optional, Tuple
+from typing import Callable, Iterable, Iterator, List, Optional, Tuple
 
 import time as _time
 
@@ -39,6 +40,8 @@ TCP_IDLE_TIMEOUT = 300.0  # seconds without any received data
 # How long new connections wait after the system refused one, for example
 # because the process is out of file descriptors.
 ACCEPT_PAUSE = 1.0
+# Seconds between two warnings about senders that --allow-from refuses.
+REFUSED_WARNING_INTERVAL = 300.0
 
 # Asked of the system for UDP, which drops what arrives while the buffer is
 # full. Linux grants at most net.core.rmem_max.
@@ -77,6 +80,51 @@ def parse_endpoint(spec: str) -> Tuple[str, str, int]:
     return proto, host, port
 
 
+def parse_networks(specs: Iterable[str]) -> List[ipaddress.IPv4Network]:
+    """Parse the values of ``--allow-from``: ``192.0.2.7``, ``10.0.0.0/8``.
+
+    One value may hold several, separated by commas.
+    """
+
+    networks = []
+    for part in ",".join(specs).split(","):
+        part = part.strip()
+        try:
+            networks.append(ipaddress.IPv4Network(part, strict=False))
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid address {part!r}; expected an IPv4 address or network such as 10.0.0.0/8"
+            ) from exc
+    return networks
+
+
+class _Senders:
+    """Decides whose messages are read, and reports refused ones now and then."""
+
+    def __init__(self, networks: Optional[List[ipaddress.IPv4Network]]):
+        self._networks = networks
+        self._refused = 0
+        self._last_warning = float("-inf")
+
+    def allowed(self, address: str) -> bool:
+        if self._networks is None:
+            return True
+        source = ipaddress.IPv4Address(address)
+        if any(source in network for network in self._networks):
+            return True
+        self._refused += 1
+        now = _time.monotonic()
+        # At most one line per interval: refused senders must not fill the log.
+        if now - self._last_warning > REFUSED_WARNING_INTERVAL:
+            logger.warning(
+                "Refused %d message(s) or connection(s) from outside --allow-from, last from %s",
+                self._refused, address,
+            )
+            self._refused = 0
+            self._last_warning = now
+        return False
+
+
 def listen_lines(
     proto: str,
     host: str,
@@ -84,18 +132,21 @@ def listen_lines(
     *,
     max_messages: Optional[int] = None,
     ready_callback: Optional[Callable[[int], None]] = None,
+    allow_from: Optional[Iterable[str]] = None,
 ) -> Iterator[str]:
     """Yield syslog lines received on the given endpoint.
 
     ``max_messages`` bounds the number of yielded lines (used by tests);
     ``None`` listens forever. ``ready_callback`` receives the bound port
-    once the socket is listening (useful with port 0).
+    once the socket is listening (useful with port 0). ``allow_from`` names
+    the addresses and networks that may send; ``None`` allows every sender.
     """
 
+    senders = _Senders(None if allow_from is None else parse_networks(allow_from))
     if proto == "udp":
-        yield from _listen_udp(host, port, max_messages, ready_callback)
+        yield from _listen_udp(host, port, max_messages, ready_callback, senders)
     else:
-        yield from _listen_tcp(host, port, max_messages, ready_callback)
+        yield from _listen_tcp(host, port, max_messages, ready_callback, senders)
 
 
 def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
@@ -106,7 +157,7 @@ def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
         raise OSError(exc.errno, f"cannot listen on {proto}:{host}:{port}: {exc.strerror}") from exc
 
 
-def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
+def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[str]:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -120,7 +171,9 @@ def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
     count = 0
     try:
         while max_messages is None or count < max_messages:
-            data, _addr = sock.recvfrom(MAX_DATAGRAM)
+            data, addr = sock.recvfrom(MAX_DATAGRAM)
+            if not senders.allowed(addr[0]):
+                continue
             for raw in data.decode("utf-8", "replace").splitlines():
                 if raw.strip():
                     yield raw
@@ -131,7 +184,7 @@ def _listen_udp(host, port, max_messages, ready_callback) -> Iterator[str]:
         sock.close()
 
 
-def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
+def _listen_tcp(host, port, max_messages, ready_callback, senders) -> Iterator[str]:
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     _bind(server, "tcp", host, port)
@@ -201,6 +254,9 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
                         sel.unregister(server)
                         accept_after = now + ACCEPT_PAUSE
                         continue
+                    if not senders.allowed(addr[0]):
+                        conn.close()
+                        continue
                     if len(buffers) >= max_connections:
                         # At capacity: refuse rather than let aggregate
                         # buffers/descriptors grow without bound. Warn at
@@ -269,7 +325,7 @@ def _listen_tcp(host, port, max_messages, ready_callback) -> Iterator[str]:
         server.close()
 
 
-__all__ = ["listen_lines", "parse_endpoint"]
+__all__ = ["listen_lines", "parse_endpoint", "parse_networks"]
 
 
 # --------------------------------------------------------------------------

@@ -729,6 +729,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--tail", action="store_true", help="Follow file like tail -f")
     parser.add_argument("--check-patterns", action="store_true", help="Run the examples in the --patterns files, print PASS/FAIL per example and a total, then exit (status 1 if any fail); reads no input")
     parser.add_argument("--listen", metavar="PROTO:PORT", help="Receive syslog over the network instead of reading files/stdin, e.g. udp:514, tcp:5514, or udp:10.0.0.5:514")
+    parser.add_argument("--allow-from", action="append", metavar="ADDRESS", help="Read --listen messages only from this address or network, e.g. 10.0.0.0/8; may be repeated or hold several separated by commas")
     parser.add_argument("--send", metavar="URL", help="Forward CEF records to udp://HOST:PORT, tcp://HOST:PORT (newline-delimited, with reconnect), or kafka://BROKER:PORT/TOPIC (requires the kafka extra)")
     parser.add_argument("--syslog-header", action="store_true", help="Put a syslog header (time and host of the event) in front of each record sent with --send udp:// or tcp://, for collectors that need one")
     parser.add_argument("--eps", type=float, help="Rate-limit --send to at most this many events per second")
@@ -761,6 +762,8 @@ def _main(argv: Optional[list[str]] = None) -> int:
         parser.error("--eps requires --send")
     if args.syslog_header and not args.send:
         parser.error("--syslog-header requires --send")
+    if args.allow_from and not args.listen:
+        parser.error("--allow-from requires --listen")
     if args.listen and args.paths:
         parser.error("--listen replaces file input; remove the positional paths")
     if args.tail and not args.paths:
@@ -862,13 +865,19 @@ def _main(argv: Optional[list[str]] = None) -> int:
 
     outputs: Iterator[str]
     if args.listen:
-        from .net import listen_lines, parse_endpoint
+        from .net import listen_lines, parse_endpoint, parse_networks
 
         try:
             proto, host, port = parse_endpoint(args.listen)
+            parse_networks(args.allow_from or ["127.0.0.1"])
         except ValueError as exc:
             parser.error(str(exc))
-        lines = listen_lines(proto, host, port)
+        if host == "0.0.0.0" and not args.allow_from:
+            logger.warning(
+                "Receiving from every sender that can reach %s port %d; name the ones to accept with --allow-from",
+                proto, port,
+            )
+        lines = listen_lines(proto, host, port, allow_from=args.allow_from)
         outputs = process_lines(lines, mode=args.mode, mapping=mapping, use_multiprocessing=args.multiprocess, pool_size=args.pool_size, validate=args.validate or args.strict, strict=args.strict, pattern_files=args.patterns, explain=args.explain, stats=stats)
     elif args.tail and args.paths:
         outputs = process_lines(follow_files(args.paths, tag_sources=True), mode=args.mode, mapping=mapping, use_multiprocessing=args.multiprocess, pool_size=args.pool_size, validate=args.validate or args.strict, strict=args.strict, pattern_files=args.patterns, explain=args.explain, stats=stats)

@@ -67,7 +67,12 @@ scope and very welcome.
 - **`--listen udp:PORT` / `tcp:PORT`** turns syslog2cef into a network
   receiver. Received bytes are **unauthenticated and attacker-controllable**.
   There is no TLS and no source authentication; deploy behind a firewall or
-  on a trusted management network and restrict who can reach the port. The TCP
+  on a trusted management network and restrict who can reach the port.
+  Without an address the port is open on all network interfaces, so a warning
+  is logged at the start. `--allow-from` names the addresses and networks that
+  may send, and `--listen udp:HOST:PORT` binds one interface. The source of a
+  UDP packet can be forged, and a proxy or container network can replace it
+  with its own address, so `--allow-from` does not replace a firewall. The TCP
   listener bounds each connection's buffer (dropping a connection that sends
   1 MiB without a newline) and applies aggregate connection limits, but it is
   not a hardened internet-facing endpoint.

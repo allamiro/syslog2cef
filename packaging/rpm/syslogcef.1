@@ -62,6 +62,14 @@ multiple concurrent connections with newline-delimited messages.
 Overrides \fIPATHS\fR and
 .BR \-\-tail .
 .TP
+.BI \-\-allow\-from " ADDRESS"
+Read
+.B \-\-listen
+messages only from this IPv4 address or network, such as 10.0.0.0/8. May be
+repeated or hold several separated by commas. Messages and connections from
+elsewhere are refused, with a warning at most every five minutes. Without this
+option every sender that can reach the port is accepted.
+.TP
 .BI \-\-mode " MODE"
 Force a specific parser instead of auto-detection. One of
 .BR rfc3164 ,
@@ -534,7 +542,7 @@ Act as a syslog receiver and forward CEF to an ArcSight connector:
 .PP
 .nf
 .RS
-syslogcef \-\-listen udp:514 \-\-send tcp://siem.example.com:514
+syslogcef \-\-listen udp:514 \-\-allow\-from 10.0.0.0/8 \-\-send tcp://siem.example.com:514
 .RE
 .fi
 .PP

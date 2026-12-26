@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from syslogcef.net import listen_lines, parse_endpoint
+from syslogcef.net import listen_lines, parse_endpoint, parse_networks
 
 
 def test_parse_endpoint_forms():
@@ -561,3 +561,94 @@ def test_connections_leave_descriptors_for_files(monkeypatch):
     for allowed, expected in ((256, 232), (65536, 512), (10, 1), (resource.RLIM_INFINITY, 512)):
         monkeypatch.setattr(resource, "getrlimit", lambda _kind, allowed=allowed: (allowed, allowed))
         assert net._max_connections() == expected
+
+
+# --- who may send ---------------------------------------------------------
+
+
+def test_parse_networks_accepts_addresses_networks_and_lists():
+    assert [str(n) for n in parse_networks(["192.0.2.7", "10.1.2.3/8, 198.51.100.0/24"])] == [
+        "192.0.2.7/32", "10.0.0.0/8", "198.51.100.0/24"
+    ]
+
+
+@pytest.mark.parametrize("value", ["", "fw1", "10.0.0.0/33", "2001:db8::/32", "10.0.0.1,"])
+def test_parse_networks_names_a_bad_value(value):
+    with pytest.raises(ValueError, match="Invalid address"):
+        parse_networks([value])
+
+
+def test_udp_reads_allowed_senders_only(caplog):
+    def send(port):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.sendto(b"refused", ("127.0.0.1", port))
+            sock.sendto(b"refused too", ("127.0.0.1", port))
+
+    ready, refused = _run_when_ready(send)
+    lines = listen_lines("udp", "127.0.0.1", 0, max_messages=1, ready_callback=ready, allow_from=["192.0.2.0/24"])
+    got = []
+    reader = threading.Thread(target=lambda: got.extend(lines), daemon=True)
+    with caplog.at_level("WARNING", logger="syslogcef.net"):
+        reader.start()
+        refused.join(5)
+        reader.join(0.5)
+    assert got == []
+    # One warning for a series of refused messages, not one for each.
+    assert [r.getMessage() for r in caplog.records] == [
+        "Refused 1 message(s) or connection(s) from outside --allow-from, last from 127.0.0.1"
+    ]
+
+
+@pytest.mark.parametrize("proto", ["udp", "tcp"])
+def test_an_allowed_sender_is_read(proto):
+    kind = socket.SOCK_DGRAM if proto == "udp" else socket.SOCK_STREAM
+
+    def send(port):
+        with socket.socket(socket.AF_INET, kind) as sock:
+            sock.connect(("127.0.0.1", port))
+            sock.sendall(b"hello\n")
+
+    ready, _thread = _run_when_ready(send)
+    lines = listen_lines(proto, "127.0.0.1", 0, max_messages=1, ready_callback=ready, allow_from=["192.0.2.1", "127.0.0.0/8"])
+    assert list(lines) == ["hello"]
+
+
+def test_tcp_closes_the_connection_of_other_senders():
+    closed = []
+
+    def send(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+            try:
+                sock.sendall(b"refused\n")
+                closed.append(sock.recv(1) == b"")
+            except ConnectionError:
+                closed.append(True)
+
+    ready, done = _run_when_ready(send)
+    lines = listen_lines("tcp", "127.0.0.1", 0, max_messages=1, ready_callback=ready, allow_from=["192.0.2.1"])
+    got = []
+    threading.Thread(target=lambda: got.extend(lines), daemon=True).start()
+    done.join(10)
+    assert closed == [True]
+    assert got == []
+
+
+@pytest.mark.parametrize("args, warns", [
+    (["--listen", "udp:0"], True),
+    (["--listen", "udp:127.0.0.1:0"], False),
+    (["--listen", "udp:0", "--allow-from", "10.0.0.0/8,192.0.2.1"], False),
+])
+def test_a_receiver_open_to_everyone_says_so(monkeypatch, caplog, args, warns):
+    from syslogcef import cli, net
+
+    asked = {}
+
+    def no_lines(*endpoint, allow_from=None):
+        asked["allow_from"] = allow_from
+        return iter(())
+
+    monkeypatch.setattr(net, "listen_lines", no_lines)
+    with caplog.at_level("WARNING"):
+        cli.main(args)
+    assert any("--allow-from" in r.getMessage() for r in caplog.records) is warns
+    assert asked["allow_from"] == (args[3:] or None)

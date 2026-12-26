@@ -11,10 +11,16 @@
       "regex": "^\\{(?=.{0,20000}\"source_entity\" ?:)(?=.{0,20000}\"destination_entity\" ?:)",
       "format": "json",
       "fields": {
-        "src": "source_entity.ipv4",
+        "src": [
+          "source_entity.ipv4",
+          "source_entity.asset_name"
+        ],
         "spt": "src_port",
         "smac": "source_entity.mac",
-        "dst": "destination_entity.ipv4",
+        "dst": [
+          "destination_entity.ipv4",
+          "destination_entity.asset_name"
+        ],
         "dpt": "dst_port",
         "dmac": "destination_entity.mac",
         "app_name": "protocol",

@@ -283,6 +283,14 @@ def _ip_version(value: str) -> int:
         return 0
 
 
+def plain_address(address: Optional[str]) -> Optional[str]:
+    """Undo ``::ffff:192.0.2.1``, how a dual-stack socket shows IPv4, in any spelling."""
+    if address and ":" in address and "ffff:" in address.lower() and ip_version(address) == 6:
+        mapped = ipaddress.IPv6Address(address).ipv4_mapped
+        return str(mapped) if mapped else address
+    return address
+
+
 def is_ip(value: str) -> bool:
     return ip_version(value) != 0
 

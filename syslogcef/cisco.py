@@ -75,6 +75,7 @@ _ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted", "rejec
 _CODE_RE = re.compile(r"(?P<facility>[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*)-\d-(?P<mnemonic>[A-Z0-9_]+)")
 _IDENTITY_RE = re.compile(r"\([^()]*[^()\d][^()]*\)$")
 _IPV4_PORT_RE = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})")
+_HOST_NAME_RE = re.compile(r"[^:/\s]{1,128}:([A-Za-z_][\w.-]{0,254})(?:/\w{1,32}|\(\w{1,32}\))?", re.ASCII)
 _PORT_RE = re.compile(r"^(?P<head>.+?)(?:/(?P<slash>\d{1,5})|\((?P<paren>\d{1,5})\))$", re.DOTALL)
 
 
@@ -128,6 +129,12 @@ def _endpoint(token: Optional[str]) -> Tuple[Optional[str], Optional[str], Optio
             name, address = f"{name}:{context}", _address(rest)
         return name, address, port
     return None, None, port
+
+
+def _host_name(token: Optional[str]) -> Optional[str]:
+    """The name that stands for the address in ``dmz:web-srv/443`` (the ``names`` command)."""
+    match = _HOST_NAME_RE.fullmatch(_IDENTITY_RE.sub("", (token or "").rstrip(",")))
+    return match.group(1) if match else None
 
 
 def _put_address(fields: Dict[str, str], address: Optional[str], key: str, key6: Optional[str]) -> None:
@@ -186,6 +193,10 @@ def _from_match(match: "re.Match[str]") -> Dict[str, str]:
         src_nat, dst_if = gd["nat_to"], _endpoint(gd["nat_to"])[0]
     _put_address(fields, src, "src", "c6a2")
     _put_address(fields, dst, "dst", "c6a3")
+    for key, address, token in (("src_name", src, src_token), ("dst_name", dst, gd.get("to_box") or dst_token)):
+        name = _host_name(token) if address is None else None
+        if name:
+            fields[key] = name
     for key, value in (
         ("spt", spt if spt is not None else _port(gd.get("spt"))),
         ("dpt", dpt if dpt is not None else _port(gd.get("dpt"))),

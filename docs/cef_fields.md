@@ -82,6 +82,7 @@ Time and host are those of the event, taken from `rt` and from `dvchost` or
   1.x. syslog2cef writes `CEF:0` and follows the 0.1 rule for addresses:
   `src`, `dst`, `dvc` and the translated addresses hold IPv4 only. From 1.0
   on they may also hold IPv6.
+- **IPv4 written as IPv6** (`::ffff:192.0.2.1`) is reported as IPv4.
 - **IPv6** addresses go to a custom field: `c6a1` for the device, `c6a2` for
   the source, `c6a3` for the destination. The standard names `c6a2` in its
   text but leaves it out of its table. Mappings with `split_addresses` use

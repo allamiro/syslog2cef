@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .cisco import from_ftd_event
 from .fields import load_fields
-from .utils import is_ip, load_json
+from .utils import is_ip, load_json, plain_address
 
 Fields = Dict[str, Optional[str]]
 
@@ -23,21 +23,14 @@ _IP = r"[0-9A-Fa-f:.]{2,45}"
 _IPV4 = r"\d{1,3}(?:\.\d{1,3}){3}"
 
 
-def _plain(address: Optional[str]) -> Optional[str]:
-    """Undo ``::ffff:192.0.2.1``, how a dual-stack socket shows IPv4."""
-    if address and address.lower().startswith("::ffff:") and "." in address:
-        return address[7:]
-    return address
-
-
 def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
     """Split ``192.0.2.1:80``, ``[2001:db8::1]:80``, ``2001:db8::1#80`` or an address alone."""
     text = text.strip()
     if is_ip(text.strip("[]")):
-        return _plain(text.strip("[]")), None
+        return plain_address(text.strip("[]")), None
     host, _, port = text.rpartition("#" if "#" in text else ":")
     host = host.strip("[]")
-    return (_plain(host), port) if port.isdigit() and is_ip(host) else (None, None)
+    return (plain_address(host), port) if port.isdigit() and is_ip(host) else (None, None)
 
 
 # -- Web servers and proxies --------------------------------------------------------
@@ -248,7 +241,7 @@ def _mail(app: str, msg: str) -> Optional[Fields]:
     ends = _DOVECOT_ENDS_RE.findall(msg)
     if len(ends) != 1 or not _DOVECOT_RE.match(msg):
         return None
-    fields = {"src": _plain(ends[0][0]), "dst": _plain(ends[0][1])}
+    fields = {"src": plain_address(ends[0][0]), "dst": plain_address(ends[0][1])}
     users = _DOVECOT_USER_RE.findall(msg)
     if len(users) == 1:
         fields["duser"] = users[0]
@@ -281,7 +274,7 @@ def _access(app: str, msg: str) -> Optional[Fields]:
         match = _VSFTPD_RE.match(msg)
         if match is None:
             return None
-        fields: Fields = {"src": _plain(match.group("src")), "duser": match.group("duser")}
+        fields: Fields = {"src": plain_address(match.group("src")), "duser": match.group("duser")}
         if match.group("what") == "LOGIN":
             fields["act"] = "permitted" if match.group("result") == "OK" else "denied"
         return fields
@@ -290,12 +283,12 @@ def _access(app: str, msg: str) -> Optional[Fields]:
         if match is None:
             return None
         verdict = {"Login successful": "permitted", "no such user": "denied"}.get(match.group("what") or "")
-        return {"src": _plain(match.group("src")), "duser": match.group("duser"), "act": verdict}
+        return {"src": plain_address(match.group("src")), "duser": match.group("duser"), "act": verdict}
     if app == "pure-ftpd":
         match = _PURE_FTPD_RE.match(msg)
         if match is None:
             return None
-        return {"src": _plain(match.group("src")), "duser": match.group("duser"), "act": "denied" if match.group("failed") else None}
+        return {"src": plain_address(match.group("src")), "duser": match.group("duser"), "act": "denied" if match.group("failed") else None}
     if app.startswith(("openvpn", "ovpn")):
         match = _OPENVPN_RE.match(msg) or _OPENVPN_ERROR_RE.match(msg)
     elif app == "ftpd":
@@ -328,10 +321,10 @@ def _audit(app: str, msg: str) -> Optional[Fields]:
     if kind.startswith("MAC_IPSEC"):
         fields["src"], fields["dst"] = pairs.get("src"), pairs.get("dst")
     elif kind.startswith("CRYPTO_"):
-        fields["src"], fields["spt"] = _plain(pairs.get("addr")), pairs.get("rport")
-        fields["dst"], fields["dpt"] = _plain(pairs.get("laddr")), pairs.get("lport")
+        fields["src"], fields["spt"] = plain_address(pairs.get("addr")), pairs.get("rport")
+        fields["dst"], fields["dpt"] = plain_address(pairs.get("laddr")), pairs.get("lport")
     elif kind.startswith(("USER_", "CRED_", "ADD_", "DEL_", "GRP_")):
-        fields["src"] = _plain(pairs.get("addr"))
+        fields["src"] = plain_address(pairs.get("addr"))
         account = pairs.get("acct", "")
         if account.startswith('"'):
             fields["duser"] = account.strip('"')

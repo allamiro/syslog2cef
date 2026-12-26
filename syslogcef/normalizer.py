@@ -122,6 +122,10 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
         "message_short": whole[:120],
         "raw": event.raw,
         "raw_kv": raw_kv,
+        # The names a Cisco firewall writes in place of addresses. Set even
+        # when empty, so that "dst_name=" in the message never shows.
+        "src_name": "",
+        "dst_name": "",
         # Event time as epoch milliseconds for the CEF rt field.
         "rt": str(int(ts.timestamp() * 1000)),
     }
@@ -332,7 +336,7 @@ def _derive_device_host(event: NormalizedEvent) -> None:
     max_len = cef_keys()["dvchost"][1]
     fits = len(host) <= max_len
     event.extras["device_host"] = host if fits else ""
-    event.extras["device_host_long"] = "" if fits else host
+    event.extras["device_host_long"] = event.extras["src_name"] if fits else host
     # dvc takes an IPv4 address only, never a hostname.
     event.extras["device_ip"] = host if "." in host and ":" not in host and is_ip(host) else ""
 
@@ -401,7 +405,10 @@ def _derive_common_fields(event: NormalizedEvent) -> None:
     if cisco_code:
         # Pairs and pattern captures already present win over the prose.
         for key, value in extract_cisco_fields(cisco_code, event.msg).items():
-            event.kv.setdefault(key, value)
+            if key in ("src_name", "dst_name"):
+                event.extras[key] = value
+            else:
+                event.kv.setdefault(key, value)
 
     # Cisco codes embed the severity digit (%SEC-6-IPACCESSLOGRP -> 6);
     # use it when the line carried no PRI. Only a code in Cisco syntax

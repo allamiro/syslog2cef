@@ -10,6 +10,7 @@
       "srcaddr",
       "srcaddress",
       "srcendpointip",
+      "src",
       "clientip",
       "clientipaddress",
       "clientaddr",
@@ -50,7 +51,6 @@
       "useripaddress",
       "userip",
       "source",
-      "src",
       "computerip",
       ".ip"
     ],

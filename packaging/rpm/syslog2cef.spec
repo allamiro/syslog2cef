@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.10.0
+Version:        0.11.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -109,6 +109,12 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.11.0-1
+- Read logins to MySQL, MariaDB, Microsoft SQL Server and MongoDB
+- Give every VMware vCenter event its own event class ID and user
+- Pattern files for more products. Their events have a new vendor, product
+  and event class ID: see the upgrade notes in CHANGELOG.md
+
 * Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.10.0-1
 - Security: a crafted Pulse Secure login name no longer names another user
 - Pattern files for about 40 more products. Their events have a new vendor,

@@ -82,6 +82,64 @@
           }
         }
       ]
+    },
+    {
+      "name": "netskope_event",
+      "description": "Netskope events and alerts.",
+      "match": "msg",
+      "contains": [
+        "\"access_method\"",
+        "\"srcip\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"access_method\" ?:)(?=.{0,20000}\"srcip\" ?:)(?=.{0,20000}\"user\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "srcip",
+        "spt": "srcport",
+        "dst": "dstip",
+        "dpt": "dstport",
+        "shost": "hostname",
+        "duser": "user",
+        "act": "action",
+        "event_code": [
+          "alert_type",
+          "type"
+        ],
+        "event_name": [
+          "alert_name",
+          "activity",
+          "type"
+        ],
+        "rule": "policy",
+        "cat": "appcategory",
+        "threat": "malware_name",
+        "request": "url",
+        "destinationDnsDomain": "domain",
+        "fname": "object",
+        "fileHash": "md5",
+        "externalId": "_id"
+      },
+      "values": {
+        "act": {
+          "allow": "permitted",
+          "block": "denied"
+        }
+      },
+      "vendor": "Netskope",
+      "product": "Security Cloud",
+      "examples": [
+        {
+          "line": "{\"_id\":\"i1\",\"access_method\":\"Client\",\"action\":\"block\",\"activity\":\"Upload\",\"alert\":\"yes\",\"alert_name\":\"No uploads\",\"alert_type\":\"policy\",\"srcip\":\"192.0.2.30\",\"dstip\":\"198.51.100.8\",\"dstport\":443,\"policy\":\"No uploads\",\"type\":\"nspolicy\",\"user\":\"alice@example.com\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "duser": "alice@example.com",
+            "act": "denied",
+            "event_code": "policy"
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,84 @@
+{
+  "patterns": [
+    {
+      "name": "stormshield",
+      "description": "Stormshield Network Security firewalls.",
+      "match": "msg",
+      "contains": [
+        "id=firewall time="
+      ],
+      "regex": "^id=firewall time=\"[\\d: -]{19}\" fw=\"[^\\\"]{1,128}\" ",
+      "format": "kv",
+      "fields": {
+        "src": [
+          "src",
+          "address"
+        ],
+        "spt": "srcport",
+        "smac": "srcmac",
+        "dst": "dst",
+        "dpt": "dstport",
+        "proto": [
+          "ipproto",
+          "proto"
+        ],
+        "act": "action",
+        "suser": "user",
+        "rule": [
+          "rulename",
+          "ruleid"
+        ],
+        "deviceInboundInterface": [
+          "srcifname",
+          "srcif"
+        ],
+        "deviceOutboundInterface": [
+          "dstifname",
+          "dstif"
+        ],
+        "event_code": "logtype",
+        "event_name": [
+          "msg",
+          "logtype"
+        ],
+        "in": "rcvd",
+        "out": "sent",
+        "sourceTranslatedAddress": "modsrc",
+        "destinationDnsDomain": "dstname",
+        "threat": "virus",
+        "deviceExternalId": "fw"
+      },
+      "values": {
+        "act": {
+          "pass": "permitted",
+          "block": "denied"
+        }
+      },
+      "vendor": "Stormshield",
+      "product": "SNS",
+      "examples": [
+        {
+          "line": "id=firewall time=\"2026-12-24 10:11:12\" fw=\"sns-1\" tz=+0100 startime=\"2026-12-24 10:11:11\" pri=5 ruleid=4 rulename=\"web\" srcif=\"Ethernet0\" ipproto=udp proto=ssdp src=192.0.2.30 srcport=49907 srcmac=00:00:5e:00:53:01 dst=198.51.100.8 dstport=1900 action=block logtype=\"filter\"",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 49907,
+            "dst": "198.51.100.8",
+            "dpt": 1900,
+            "act": "denied",
+            "proto": "udp",
+            "rule": "web",
+            "event_code": "filter"
+          }
+        },
+        {
+          "line": "id=firewall time=\"2026-12-24 10:11:12\" fw=\"sns-1\" tz=+0000 startime=\"2026-12-24 10:11:12\" error=0 user=\"admin\" address=192.0.2.30 sessionid=1 msg=\"CONFIG LOG SHOW\" logtype=\"server\"",
+          "expect": {
+            "suser": "admin",
+            "src": "192.0.2.30",
+            "event_code": "server"
+          }
+        }
+      ]
+    }
+  ]
+}

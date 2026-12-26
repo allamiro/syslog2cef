@@ -1,0 +1,50 @@
+{
+  "patterns": [
+    {
+      "name": "modsecurity_audit",
+      "description": "ModSecurity audit log in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"transaction\"",
+        "\"modsecurity\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"transaction\" ?:)(?=.{0,20000}\"producer\" ?:)(?=.{0,20000}\"modsecurity\" ?: ?\"ModSecurity)",
+      "format": "json",
+      "fields": {
+        "src": "transaction.client_ip",
+        "spt": "transaction.client_port",
+        "dst": "transaction.host_ip",
+        "dpt": "transaction.host_port",
+        "requestMethod": "transaction.request.method",
+        "request": "transaction.request.uri",
+        "outcome": "transaction.response.http_code",
+        "event_code": [
+          "transaction.messages.0.details.ruleId"
+        ],
+        "event_name": [
+          "transaction.messages.0.message"
+        ],
+        "externalId": [
+          "transaction.unique_id",
+          "transaction.id"
+        ]
+      },
+      "vendor": "ModSecurity",
+      "product": "WAF",
+      "examples": [
+        {
+          "line": "{\"transaction\":{\"client_ip\":\"198.51.100.8\",\"client_port\":44464,\"host_ip\":\"192.0.2.30\",\"host_port\":443,\"unique_id\":\"i1\",\"request\":{\"method\":\"GET\",\"uri\":\"/admin\"},\"response\":{\"http_code\":403},\"producer\":{\"modsecurity\":\"ModSecurity v3.0.2 (Linux)\"},\"messages\":[{\"message\":\"SQL Injection\",\"details\":{\"ruleId\":\"942100\"}}]}}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 44464,
+            "dst": "192.0.2.30",
+            "dpt": 443,
+            "requestMethod": "GET",
+            "outcome": "403",
+            "event_code": "942100"
+          }
+        }
+      ]
+    }
+  ]
+}

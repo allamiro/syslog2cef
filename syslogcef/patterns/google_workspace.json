@@ -1,0 +1,41 @@
+{
+  "patterns": [
+    {
+      "name": "google_workspace",
+      "description": "Google Workspace activity reports.",
+      "match": "msg",
+      "contains": [
+        "admin#reports#activity"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"kind\" ?: ?\"admin#reports#activity\")",
+      "format": "json",
+      "fields": {
+        "src": "ipAddress",
+        "duser": "actor.email",
+        "event_code": [
+          "events.name",
+          "events.0.name"
+        ],
+        "event_name": [
+          "events.name",
+          "events.0.name"
+        ],
+        "cat": "id.applicationName",
+        "externalId": "id.uniqueQualifier"
+      },
+      "vendor": "Google",
+      "product": "Workspace",
+      "examples": [
+        {
+          "line": "{\"kind\":\"admin#reports#activity\",\"id\":{\"time\":\"2026-12-24T10:11:12Z\",\"uniqueQualifier\":\"12\",\"applicationName\":\"login\"},\"actor\":{\"email\":\"alice@example.com\"},\"ipAddress\":\"192.0.2.30\",\"events\":[{\"type\":\"login\",\"name\":\"login_failure\"}]}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "login_failure",
+            "cat": "login"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -15,22 +15,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .cisco import from_ftd_event
 from .fields import load_fields
-from .utils import is_ip, load_json, plain_address
+from .utils import is_ip, load_json, plain_address, split_endpoint
 
 Fields = Dict[str, Optional[str]]
 
 _IP = r"[0-9A-Fa-f:.]{2,45}"
 _IPV4 = r"\d{1,3}(?:\.\d{1,3}){3}"
-
-
-def split_endpoint(text: str) -> Tuple[Optional[str], Optional[str]]:
-    """Split ``192.0.2.1:80``, ``[2001:db8::1]:80``, ``2001:db8::1#80`` or an address alone."""
-    text = text.strip()
-    if is_ip(text.strip("[]")):
-        return plain_address(text.strip("[]")), None
-    host, _, port = text.rpartition("#" if "#" in text else ":")
-    host = host.strip("[]")
-    return (plain_address(host), port) if port.isdigit() and is_ip(host) else (None, None)
 
 
 # -- Web servers and proxies --------------------------------------------------------
@@ -519,4 +509,4 @@ def read(app: Optional[str], msg: str, raw: str) -> Optional[Fields]:
     return _web(program, msg)
 
 
-__all__: List[str] = ["PROGRAMS", "is_access_log", "read", "split_endpoint"]
+__all__: List[str] = ["PROGRAMS", "is_access_log", "read"]

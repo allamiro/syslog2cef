@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from .utils import KEY_VALUE_RE, load_json
+from .utils import KEY_VALUE_RE, load_json, split_endpoint
 
 KINDS = ("json", "kv", "csv")
 _OPTIONS = {
@@ -35,6 +35,7 @@ _OPTIONS = {
 _NOTHING = frozenset({"", "-", "N/A", "n/a", "NA", "None", "none", "null", "(null)", "unknown", "Unknown"})
 _FIELD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _PRI_RE = re.compile(r"<\d{1,3}>\s*")
+_PORT_OF = {"src": "spt", "dst": "dpt"}
 # Longer JSON than this is not read: the time to parse it is not worth it.
 _JSON_MAX = 262144
 
@@ -142,6 +143,12 @@ class MessageFormat:
                 if value is not None and value.strip() not in _NOTHING:
                     found[name] = value.strip()
                     break
+        for name, port in _PORT_OF.items():
+            # "192.0.2.1:443", where the device writes both in one value.
+            address, own_port = split_endpoint(found[name]) if name in found else (None, None)
+            if address and own_port:
+                found[name] = address
+                found.setdefault(port, own_port)
         return found
 
     def _json(self, text: str) -> Optional[Dict[str, str]]:

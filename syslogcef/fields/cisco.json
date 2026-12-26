@@ -405,6 +405,23 @@
       "layouts": [
         "(?:Chassis \\d{1,2} )?(?:[RF]\\w{1,8}(?:/\\w{1,8}){0,3}: )?\\w{1,32}: Loadbalancer Log : AP \\( (?P<src>[0-9A-Fa-f:.]{2,45}) \\) : "
       ]
+    },
+    {
+      "messages": [
+        "721016",
+        "721018"
+      ],
+      "layouts": [
+        "\\(WebVPN-\\w{1,16}\\) WebVPN session for client user (?P<user>[^\\s,]{1,256}), IP(?:v4)? %{EPC:src}[ ,]"
+      ]
+    },
+    {
+      "messages": [
+        "611103"
+      ],
+      "layouts": [
+        "User logged out: Uname: (?P<user>\\S{1,256})$"
+      ]
     }
   ],
   "any_firewall_message": [

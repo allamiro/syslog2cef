@@ -1,0 +1,33 @@
+{
+  "patterns": [
+    {
+      "name": "lastpass_event",
+      "description": "LastPass event reports.",
+      "match": "msg",
+      "contains": [
+        "\"IP_Address\"",
+        "\"Username\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"IP_Address\" ?:)(?=.{0,20000}\"Username\" ?:)(?=.{0,20000}\"Action\" ?:)(?=.{0,20000}\"Data\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "IP_Address",
+        "duser": "Username",
+        "event_code": "Action",
+        "event_name": "Action"
+      },
+      "vendor": "LastPass",
+      "product": "Business",
+      "examples": [
+        {
+          "line": "{\"Time\":\"2026-12-24 10:11:12\",\"Username\":\"alice@example.com\",\"IP_Address\":\"192.0.2.30\",\"Action\":\"Failed Login Attempt\",\"Data\":\"\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "Failed Login Attempt"
+          }
+        }
+      ]
+    }
+  ]
+}

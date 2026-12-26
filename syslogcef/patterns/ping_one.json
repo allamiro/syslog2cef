@@ -1,0 +1,45 @@
+{
+  "patterns": [
+    {
+      "name": "ping_one_audit",
+      "description": "PingOne audit activities.",
+      "match": "msg",
+      "contains": [
+        "\"recordedAt\"",
+        "\"result\"",
+        "\"resources\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"recordedAt\" ?:)(?=.{0,20000}\"action\" ?:)(?=.{0,20000}\"resources\" ?:)(?=.{0,20000}\"result\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "source.ipAddress",
+          "actors.user.ipAddress"
+        ],
+        "duser": [
+          "actors.user.name",
+          "actors.client.name"
+        ],
+        "event_code": "action.type",
+        "event_name": [
+          "action.description",
+          "action.type"
+        ],
+        "outcome": "result.status",
+        "externalId": "id"
+      },
+      "vendor": "Ping Identity",
+      "product": "PingOne",
+      "examples": [
+        {
+          "line": "{\"id\":\"i1\",\"recordedAt\":\"2026-12-24T10:11:12Z\",\"actors\":{\"client\":{\"name\":\"adminui\"},\"user\":{\"name\":\"alice@example.com\"}},\"action\":{\"type\":\"POPULATION.DELETED\",\"description\":\"Population Deleted\"},\"resources\":[{\"type\":\"POPULATION\"}],\"result\":{\"status\":\"SUCCESS\"}}",
+          "expect": {
+            "duser": "alice@example.com",
+            "event_code": "POPULATION.DELETED",
+            "outcome": "SUCCESS"
+          }
+        }
+      ]
+    }
+  ]
+}

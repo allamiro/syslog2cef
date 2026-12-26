@@ -1,0 +1,187 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_secure_endpoint_inbound",
+      "description": "Cisco Secure Endpoint (AMP) events of a connection from outside.",
+      "match": "msg",
+      "contains": [
+        "\"connector_guid\"",
+        "\"event_type_id\"",
+        "Incoming connection"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"event_type_id\" ?:)(?=.{0,20000}\"connector_guid\" ?:)(?=.{0,20000}\"direction\" ?: ?\"Incoming connection)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "data.network_info.remote_ip",
+          "network_info.remote_ip"
+        ],
+        "spt": [
+          "data.network_info.remote_port",
+          "network_info.remote_port"
+        ],
+        "dst": [
+          "data.network_info.local_ip",
+          "network_info.local_ip"
+        ],
+        "dpt": [
+          "data.network_info.local_port",
+          "network_info.local_port"
+        ],
+        "proto": [
+          "data.network_info.nfm.protocol",
+          "network_info.nfm.protocol"
+        ],
+        "dhost": [
+          "data.computer.hostname",
+          "computer.hostname"
+        ],
+        "duser": [
+          "data.computer.user",
+          "computer.user"
+        ],
+        "event_code": [
+          "data.event_type_id",
+          "event_type_id"
+        ],
+        "event_name": [
+          "data.event_type",
+          "event_type"
+        ],
+        "threat": [
+          "data.detection",
+          "detection",
+          "data.cloud_ioc.short_description",
+          "cloud_ioc.short_description"
+        ],
+        "fname": [
+          "data.file.file_name",
+          "file.file_name"
+        ],
+        "filePath": [
+          "data.file.file_path",
+          "file.file_path"
+        ],
+        "fileHash": [
+          "data.file.identity.sha256",
+          "file.identity.sha256"
+        ],
+        "externalId": [
+          "data.id",
+          "id"
+        ]
+      },
+      "vendor": "Cisco",
+      "product": "Secure Endpoint",
+      "examples": [
+        {
+          "line": "{\"version\":\"v1.2.0\",\"metadata\":{},\"data\":{\"id\":1,\"event_type\":\"DFC Threat Detected\",\"event_type_id\":1090519084,\"detection\":\"DFC.CustomIPList\",\"connector_guid\":\"g1\",\"computer\":{\"hostname\":\"pc1\",\"user\":\"alice@example.com\",\"network_addresses\":[{\"ip\":\"192.0.2.30\"}]},\"network_info\":{\"remote_ip\":\"198.51.100.8\",\"remote_port\":51000,\"local_ip\":\"192.0.2.30\",\"local_port\":445,\"nfm\":{\"direction\":\"Incoming connection from\",\"protocol\":\"TCP\"}}}}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 51000,
+            "dst": "192.0.2.30",
+            "dpt": 445,
+            "dhost": "pc1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_secure_endpoint",
+      "description": "Cisco Secure Endpoint (AMP) events.",
+      "match": "msg",
+      "contains": [
+        "\"connector_guid\"",
+        "\"event_type_id\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"event_type_id\" ?:)(?=.{0,20000}\"connector_guid\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "data.network_info.local_ip",
+          "network_info.local_ip",
+          "data.computer.network_addresses.0.ip",
+          "computer.network_addresses.0.ip"
+        ],
+        "spt": [
+          "data.network_info.local_port",
+          "network_info.local_port"
+        ],
+        "dst": [
+          "data.network_info.remote_ip",
+          "network_info.remote_ip"
+        ],
+        "dpt": [
+          "data.network_info.remote_port",
+          "network_info.remote_port"
+        ],
+        "proto": [
+          "data.network_info.nfm.protocol",
+          "network_info.nfm.protocol"
+        ],
+        "shost": [
+          "data.computer.hostname",
+          "computer.hostname"
+        ],
+        "duser": [
+          "data.computer.user",
+          "computer.user"
+        ],
+        "event_code": [
+          "data.event_type_id",
+          "event_type_id"
+        ],
+        "event_name": [
+          "data.event_type",
+          "event_type"
+        ],
+        "threat": [
+          "data.detection",
+          "detection",
+          "data.cloud_ioc.short_description",
+          "cloud_ioc.short_description"
+        ],
+        "fname": [
+          "data.file.file_name",
+          "file.file_name"
+        ],
+        "filePath": [
+          "data.file.file_path",
+          "file.file_path"
+        ],
+        "fileHash": [
+          "data.file.identity.sha256",
+          "file.identity.sha256"
+        ],
+        "externalId": [
+          "data.id",
+          "id"
+        ]
+      },
+      "vendor": "Cisco",
+      "product": "Secure Endpoint",
+      "examples": [
+        {
+          "line": "{\"version\":\"v1.2.0\",\"metadata\":{},\"data\":{\"id\":1,\"event_type\":\"DFC Threat Detected\",\"event_type_id\":1090519084,\"detection\":\"DFC.CustomIPList\",\"connector_guid\":\"g1\",\"computer\":{\"hostname\":\"pc1\",\"user\":\"alice@example.com\",\"network_addresses\":[{\"ip\":\"192.0.2.30\"}]},\"network_info\":{\"remote_ip\":\"198.51.100.8\",\"remote_port\":443,\"local_ip\":\"192.0.2.30\",\"local_port\":55808,\"nfm\":{\"protocol\":\"TCP\"}}}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 55808,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "shost": "pc1",
+            "duser": "alice@example.com",
+            "event_code": "1090519084"
+          }
+        },
+        {
+          "line": "{\"id\":1,\"event_type\":\"DFC Threat Detected\",\"event_type_id\":1090519084,\"detection\":\"DFC.CustomIPList\",\"connector_guid\":\"g1\",\"computer\":{\"hostname\":\"pc1\",\"user\":\"alice@example.com\",\"network_addresses\":[{\"ip\":\"192.0.2.30\"}]}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "shost": "pc1",
+            "event_name": "DFC Threat Detected"
+          }
+        }
+      ]
+    }
+  ]
+}

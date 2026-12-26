@@ -1,0 +1,55 @@
+{
+  "patterns": [
+    {
+      "name": "github_audit",
+      "description": "GitHub organization and enterprise audit log.",
+      "match": "msg",
+      "contains": [
+        "\"actor\"",
+        "\"action\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"actor\" ?:)(?=.{0,20000}\"action\" ?: ?\"[a-z0-9_]{2,60}\\.[a-z0-9_.]{2,60}\")(?=.{0,20000}\"(?:created_at|@timestamp)\" ?: ?\\d{13}(?!\\d))",
+      "format": "json",
+      "fields": {
+        "src": [
+          "actor_ip",
+          "actor_location.ip"
+        ],
+        "suser": "actor",
+        "duser": [
+          "user",
+          "actor"
+        ],
+        "event_code": "action",
+        "event_name": "action",
+        "requestMethod": [
+          "request_method",
+          "data.method"
+        ],
+        "outcome": "status_code",
+        "requestClientApplication": "user_agent",
+        "externalId": "_document_id"
+      },
+      "vendor": "GitHub",
+      "product": "Audit Log",
+      "examples": [
+        {
+          "line": "{\"@timestamp\":1798107072000,\"_document_id\":\"d1\",\"action\":\"repo.create\",\"actor\":\"alice\",\"actor_ip\":\"192.0.2.30\",\"created_at\":1798107072000,\"org\":\"example\",\"repo\":\"example/app\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice",
+            "duser": "alice",
+            "event_code": "repo.create"
+          }
+        },
+        {
+          "line": "{\"action\":\"org.invite_member\",\"actor\":\"alice\",\"created_at\":1798107072000,\"org\":\"example\",\"user\":\"bob\"}",
+          "expect": {
+            "suser": "alice",
+            "duser": "bob"
+          }
+        }
+      ]
+    }
+  ]
+}

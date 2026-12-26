@@ -1,0 +1,45 @@
+{
+  "patterns": [
+    {
+      "name": "box_event",
+      "description": "Box enterprise events.",
+      "match": "msg",
+      "contains": [
+        "\"created_by\"",
+        "\"event_id\"",
+        "\"event_type\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"created_by\" ?:)(?=.{0,20000}\"event_id\" ?:)(?=.{0,20000}\"event_type\" ?: ?\"[A-Z])(?=.{0,20000}\"type\" ?: ?\"event\")",
+      "format": "json",
+      "fields": {
+        "src": "ip_address",
+        "duser": [
+          "additional_details.shield_alert.user.email",
+          "created_by.login",
+          "created_by.name"
+        ],
+        "event_code": "event_type",
+        "event_name": "event_type",
+        "fname": [
+          "source.item_name",
+          "source.name"
+        ],
+        "threat": "additional_details.shield_alert.rule_name",
+        "externalId": "event_id"
+      },
+      "vendor": "Box",
+      "product": "Box",
+      "examples": [
+        {
+          "line": "{\"type\":\"event\",\"event_id\":\"e1\",\"event_type\":\"DOWNLOAD\",\"created_by\":{\"type\":\"user\",\"name\":\"Alice\",\"login\":\"alice@example.com\"},\"ip_address\":\"192.0.2.30\",\"source\":{\"item_name\":\"plan.docx\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "DOWNLOAD",
+            "fname": "plan.docx"
+          }
+        }
+      ]
+    }
+  ]
+}

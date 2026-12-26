@@ -1,0 +1,39 @@
+{
+  "patterns": [
+    {
+      "name": "hashicorp_vault_audit",
+      "description": "HashiCorp Vault audit log.",
+      "match": "msg",
+      "contains": [
+        "\"request\"",
+        "\"auth\"",
+        "\"operation\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"type\" ?: ?\"(?:request|response)\")(?=.{0,20000}\"auth\" ?:)(?=.{0,20000}\"operation\" ?:)(?=.{0,20000}\"(?:mount_type|client_token|token_type)\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "request.remote_address",
+        "spt": "request.remote_port",
+        "duser": "auth.display_name",
+        "event_code": "request.operation",
+        "event_name": "request.operation",
+        "filePath": "request.path",
+        "reason": "error",
+        "externalId": "request.id"
+      },
+      "vendor": "HashiCorp",
+      "product": "Vault",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"type\":\"request\",\"auth\":{\"display_name\":\"oidc-alice\",\"token_type\":\"service\"},\"request\":{\"id\":\"r1\",\"operation\":\"read\",\"mount_type\":\"kv\",\"path\":\"secret/data/app\",\"remote_address\":\"192.0.2.30\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "oidc-alice",
+            "event_code": "read",
+            "filePath": "secret/data/app"
+          }
+        }
+      ]
+    }
+  ]
+}

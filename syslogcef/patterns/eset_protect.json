@@ -1,0 +1,70 @@
+{
+  "patterns": [
+    {
+      "name": "eset_protect",
+      "description": "ESET PROTECT exported events.",
+      "match": "msg",
+      "contains": [
+        "\"source_uuid\"",
+        "\"occured\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"source_uuid\" ?:)(?=.{0,20000}\"occured\" ?:)(?=.{0,20000}\"event_type\" ?: ?\"\\w{2,40}_Event\")",
+      "format": "json",
+      "fields": {
+        "src": "source_address",
+        "spt": "source_port",
+        "dst": "target_address",
+        "dpt": "target_port",
+        "proto": "protocol",
+        "shost": "hostname",
+        "duser": [
+          "username",
+          "user",
+          "target"
+        ],
+        "act": [
+          "action_taken",
+          "action"
+        ],
+        "event_code": "event_type",
+        "event_name": [
+          "threat_name",
+          "event",
+          "action",
+          "event_type"
+        ],
+        "threat": "threat_name",
+        "outcome": "result",
+        "sproc": [
+          "processname",
+          "process_name"
+        ],
+        "request": "object_uri",
+        "fileHash": "hash",
+        "rule": "rule_id"
+      },
+      "values": {
+        "act": {
+          "blocked": "denied",
+          "allowed": "permitted"
+        }
+      },
+      "vendor": "ESET",
+      "product": "PROTECT",
+      "examples": [
+        {
+          "line": "{\"event_type\":\"FirewallAggregated_Event\",\"ipv4\":\"192.0.2.30\",\"hostname\":\"pc1\",\"source_uuid\":\"u1\",\"occured\":\"24-Dec-2026 10:11:12\",\"severity\":\"Warning\",\"event\":\"Security vulnerability exploitation attempt\",\"source_address\":\"198.51.100.8\",\"source_port\":54568,\"target_address\":\"192.0.2.30\",\"target_port\":80,\"protocol\":\"TCP\",\"action\":\"blocked\"}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 54568,
+            "dst": "192.0.2.30",
+            "dpt": 80,
+            "shost": "pc1",
+            "act": "denied",
+            "event_code": "FirewallAggregated_Event"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_defender_logon",
+      "description": "Microsoft Defender XDR, logons to a device.",
+      "match": "msg",
+      "contains": [
+        "AdvancedHunting-DeviceLogonEvents",
+        "\"properties\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"AdvancedHunting-DeviceLogonEvents\")(?=.{0,20000}\"properties\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "properties.RemoteIP",
+        "spt": "properties.RemotePort",
+        "dhost": "properties.DeviceName",
+        "act": "properties.ActionType",
+        "reason": "properties.FailureReason",
+        "event_code": [
+          "properties.ActionType",
+          "category"
+        ],
+        "event_name": [
+          "properties.ActionType",
+          "properties.Title",
+          "category"
+        ],
+        "duser": [
+          "properties.AccountUpn",
+          "properties.AccountName",
+          "properties.RecipientEmailAddress"
+        ],
+        "suser": [
+          "properties.InitiatingProcessAccountUpn",
+          "properties.InitiatingProcessAccountName",
+          "properties.SenderFromAddress"
+        ],
+        "fname": "properties.FileName",
+        "fileHash": [
+          "properties.SHA256",
+          "properties.SHA1"
+        ],
+        "sproc": "properties.InitiatingProcessFileName",
+        "command": "properties.ProcessCommandLine",
+        "proto": "properties.Protocol",
+        "cat": "category"
+      },
+      "values": {
+        "act": {
+          "LogonFailed": "denied",
+          "LogonSuccess": "permitted"
+        }
+      },
+      "vendor": "Microsoft",
+      "product": "Defender XDR",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"tenantId\":\"t1\",\"operationName\":\"Publish\",\"category\":\"AdvancedHunting-DeviceLogonEvents\",\"properties\":{\"ActionType\":\"LogonFailed\",\"AccountName\":\"alice\",\"DeviceName\":\"pc1\",\"FailureReason\":\"InvalidUserNameOrPassword\",\"RemoteIP\":\"192.0.2.30\",\"RemotePort\":51000}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 51000,
+            "dhost": "pc1",
+            "duser": "alice",
+            "act": "denied",
+            "event_code": "LogonFailed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_defender_inbound",
+      "description": "Microsoft Defender XDR, connections from outside.",
+      "match": "msg",
+      "contains": [
+        "AdvancedHunting-Device",
+        "Inbound"
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"AdvancedHunting-\\w)(?=.{0,20000}\"ActionType\" ?: ?\"Inbound)",
+      "format": "json",
+      "fields": {
+        "src": "properties.RemoteIP",
+        "spt": "properties.RemotePort",
+        "dst": "properties.LocalIP",
+        "dpt": "properties.LocalPort",
+        "dhost": "properties.DeviceName",
+        "event_code": [
+          "properties.ActionType",
+          "category"
+        ],
+        "event_name": [
+          "properties.ActionType",
+          "properties.Title",
+          "category"
+        ],
+        "duser": [
+          "properties.AccountUpn",
+          "properties.AccountName",
+          "properties.RecipientEmailAddress"
+        ],
+        "suser": [
+          "properties.InitiatingProcessAccountUpn",
+          "properties.InitiatingProcessAccountName",
+          "properties.SenderFromAddress"
+        ],
+        "fname": "properties.FileName",
+        "fileHash": [
+          "properties.SHA256",
+          "properties.SHA1"
+        ],
+        "sproc": "properties.InitiatingProcessFileName",
+        "command": "properties.ProcessCommandLine",
+        "proto": "properties.Protocol",
+        "cat": "category"
+      },
+      "vendor": "Microsoft",
+      "product": "Defender XDR",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"tenantId\":\"t1\",\"operationName\":\"Publish\",\"category\":\"AdvancedHunting-DeviceNetworkEvents\",\"properties\":{\"ActionType\":\"InboundConnectionAccepted\",\"DeviceName\":\"pc1\",\"LocalIP\":\"192.0.2.30\",\"LocalPort\":445,\"RemoteIP\":\"198.51.100.8\",\"RemotePort\":54022,\"Protocol\":\"Tcp\"}}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 54022,
+            "dst": "192.0.2.30",
+            "dpt": 445,
+            "dhost": "pc1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_defender_hunting",
+      "description": "Microsoft Defender XDR events, streamed by Azure.",
+      "match": "msg",
+      "contains": [
+        "AdvancedHunting-",
+        "\"properties\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"AdvancedHunting-\\w)(?=.{0,20000}\"properties\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "properties.LocalIP",
+          "properties.IPAddress",
+          "properties.IpAddress",
+          "properties.SenderIPv4"
+        ],
+        "spt": [
+          "properties.LocalPort",
+          "properties.Port"
+        ],
+        "dst": [
+          "properties.RemoteIP",
+          "properties.DestinationIPAddress"
+        ],
+        "dpt": [
+          "properties.RemotePort",
+          "properties.DestinationPort"
+        ],
+        "shost": "properties.DeviceName",
+        "event_code": [
+          "properties.ActionType",
+          "category"
+        ],
+        "event_name": [
+          "properties.ActionType",
+          "properties.Title",
+          "category"
+        ],
+        "duser": [
+          "properties.AccountUpn",
+          "properties.AccountName",
+          "properties.RecipientEmailAddress"
+        ],
+        "suser": [
+          "properties.InitiatingProcessAccountUpn",
+          "properties.InitiatingProcessAccountName",
+          "properties.SenderFromAddress"
+        ],
+        "fname": "properties.FileName",
+        "fileHash": [
+          "properties.SHA256",
+          "properties.SHA1"
+        ],
+        "sproc": "properties.InitiatingProcessFileName",
+        "command": "properties.ProcessCommandLine",
+        "proto": "properties.Protocol",
+        "cat": "category"
+      },
+      "vendor": "Microsoft",
+      "product": "Defender XDR",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"tenantId\":\"t1\",\"operationName\":\"Publish\",\"category\":\"AdvancedHunting-DeviceProcessEvents\",\"properties\":{\"ActionType\":\"ProcessCreated\",\"DeviceName\":\"pc1\",\"AccountName\":\"alice\",\"InitiatingProcessAccountName\":\"system\",\"FileName\":\"cmd.exe\",\"InitiatingProcessFileName\":\"explorer.exe\"}}",
+          "expect": {
+            "shost": "pc1",
+            "duser": "alice",
+            "suser": "system",
+            "event_code": "ProcessCreated",
+            "fname": "cmd.exe"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_defender_alert",
+      "description": "Microsoft Defender XDR alerts from Microsoft Graph.",
+      "match": "msg",
+      "contains": [
+        "\"providerAlertId\"",
+        "\"detectorId\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"providerAlertId\" ?:)(?=.{0,20000}\"detectorId\" ?:)",
+      "format": "json",
+      "fields": {
+        "event_code": [
+          "detectorId"
+        ],
+        "event_name": "title",
+        "cat": "category",
+        "externalId": "id",
+        "threat": [
+          "threatDisplayName",
+          "threatFamilyName"
+        ],
+        "outcome": "status",
+        "shost": [
+          "evidence.0.deviceDnsName",
+          "evidence.1.deviceDnsName"
+        ],
+        "duser": [
+          "evidence.0.userAccount.accountName",
+          "evidence.0.loggedOnUsers.0.accountName",
+          "evidence.1.userAccount.accountName",
+          "evidence.1.loggedOnUsers.0.accountName",
+          "evidence.2.userAccount.accountName"
+        ]
+      },
+      "vendor": "Microsoft",
+      "product": "Defender XDR",
+      "examples": [
+        {
+          "line": "{\"id\":\"a1\",\"providerAlertId\":\"p1\",\"detectorId\":\"d1\",\"title\":\"Suspicious PowerShell command line\",\"category\":\"Execution\",\"status\":\"new\",\"evidence\":[{\"deviceDnsName\":\"pc1\",\"loggedOnUsers\":[{\"accountName\":\"alice\"}]}]}",
+          "expect": {
+            "event_code": "d1",
+            "event_name": "Suspicious PowerShell command line",
+            "shost": "pc1",
+            "duser": "alice"
+          }
+        }
+      ]
+    }
+  ]
+}

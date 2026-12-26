@@ -149,3 +149,16 @@ def test_translate_ignores_case():
 ])
 def test_anchored(regex, anchored):
     assert _is_anchored(regex) is anchored
+
+
+@pytest.mark.parametrize("value, address, port", [
+    ("192.0.2.7:443", "src=192.0.2.7", "spt=443"),
+    ("[2001:db8::7]:443", "c6a2=2001:db8::7", "spt=443"),
+    ("192.0.2.7", "src=192.0.2.7", None),
+    ("2001:db8::7", "c6a2=2001:db8::7", None),
+])
+def test_an_address_is_split_from_its_port(load, value, address, port):
+    load({"name": "acme", "match": "msg", "contains": '"acme"', "format": "json", "fields": {"src": "peer"}, "vendor": "Acme", "product": "X"})
+    head = convert_line(json.dumps({"acme": 1, "peer": value})).split(" cs1Label=")[0] + " "
+    assert f" {address} " in head
+    assert f" {port} " in head if port else " spt=" not in head

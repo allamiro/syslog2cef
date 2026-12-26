@@ -1,0 +1,136 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_duo_auth",
+      "description": "Duo authentication events.",
+      "match": "msg",
+      "contains": [
+        "\"access_device\"",
+        "\"txid\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"access_device\" ?:)(?=.{0,20000}\"txid\" ?:)(?=.{0,20000}\"factor\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "access_device.ip",
+        "duser": [
+          "user.name",
+          "username"
+        ],
+        "shost": "access_device.hostname",
+        "act": "result",
+        "reason": "reason",
+        "event_code": "event_type",
+        "event_name": "factor",
+        "externalId": "txid"
+      },
+      "values": {
+        "act": {
+          "success": "permitted",
+          "denied": "denied",
+          "failure": "denied",
+          "fraud": "denied"
+        }
+      },
+      "vendor": "Cisco",
+      "product": "Duo",
+      "examples": [
+        {
+          "line": "{\"access_device\":{\"ip\":\"192.0.2.30\",\"hostname\":null},\"event_type\":\"authentication\",\"factor\":\"duo_push\",\"reason\":\"user_approved\",\"result\":\"success\",\"txid\":\"t1\",\"user\":{\"name\":\"alice\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "permitted",
+            "event_code": "authentication"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_duo_activity",
+      "description": "Duo activity log.",
+      "match": "msg",
+      "contains": [
+        "\"activity_id\"",
+        "\"akey\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"activity_id\" ?:)(?=.{0,20000}\"akey\" ?:)(?=.{0,20000}\"actor\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "access_device.ip.address",
+        "duser": "actor.name",
+        "event_code": "action.name",
+        "event_name": "action.name",
+        "outcome": "outcome.result",
+        "externalId": "activity_id"
+      },
+      "vendor": "Cisco",
+      "product": "Duo",
+      "examples": [
+        {
+          "line": "{\"access_device\":{\"ip\":{\"address\":\"192.0.2.30\"}},\"action\":{\"name\":\"webauthncredential_create\"},\"activity_id\":\"a1\",\"actor\":{\"name\":\"alice\",\"type\":\"user\"},\"akey\":\"DA1\",\"outcome\":{\"result\":\"SUCCESS\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_code": "webauthncredential_create"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_duo_trust_monitor",
+      "description": "Duo Trust Monitor events.",
+      "match": "msg",
+      "contains": [
+        "\"surfaced_auth\"",
+        "\"sekey\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"surfaced_auth\" ?:)(?=.{0,20000}\"sekey\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "surfaced_auth.access_device.ip",
+        "duser": "surfaced_auth.user.name",
+        "event_code": "type",
+        "event_name": "explanations.0.summary",
+        "externalId": "sekey"
+      },
+      "vendor": "Cisco",
+      "product": "Duo",
+      "examples": [
+        {
+          "line": "{\"explanations\":[{\"summary\":\"alice has not logged in from this location recently.\",\"type\":\"NEW_COUNTRY_CODE\"}],\"sekey\":\"SE1\",\"type\":\"auth\",\"surfaced_auth\":{\"access_device\":{\"ip\":\"192.0.2.30\"},\"user\":{\"name\":\"alice\"}}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cisco_duo_admin",
+      "description": "Duo administrator actions.",
+      "match": "msg",
+      "contains": [
+        "\"isotimestamp\"",
+        "\"username\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"isotimestamp\" ?:)(?=.{0,20000}\"username\" ?:)(?=.{0,20000}\"object\" ?:)(?=.{0,20000}\"action\" ?:)",
+      "format": "json",
+      "fields": {
+        "duser": "username",
+        "event_code": "action",
+        "event_name": "action"
+      },
+      "vendor": "Cisco",
+      "product": "Duo",
+      "examples": [
+        {
+          "line": "{\"action\":\"user_update\",\"description\":null,\"isotimestamp\":\"2026-12-24T10:11:12+00:00\",\"object\":\"bob\",\"timestamp\":1798107072,\"username\":\"alice\"}",
+          "expect": {
+            "duser": "alice",
+            "event_code": "user_update"
+          }
+        }
+      ]
+    }
+  ]
+}

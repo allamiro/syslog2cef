@@ -552,6 +552,8 @@ CEF:0|Acme|WAF|auto|942100|SQL injection|...|... act=denied src=192.0.2.7 ...
 - The object form carries the options:
   `"format": {"type": "kv", "pair_separator": "; ", "value_separator": ": "}`.
 - A list of names means "the first one that has a value".
+- A `src` or `dst` written with its port (`192.0.2.7:443`, `[2001:db8::7]:443`)
+  is split. The port goes to `spt` or `dpt` unless the entry fills that itself.
 - Without `fields`, every top-level JSON key or pair becomes a field under its
   own name, and so does every CSV column named in `columns`.
 - `values` replaces what a device writes, ignoring case. Values it does not

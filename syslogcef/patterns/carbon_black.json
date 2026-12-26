@@ -1,0 +1,233 @@
+{
+  "patterns": [
+    {
+      "name": "carbon_black_inbound",
+      "description": "Carbon Black Cloud, connections from outside.",
+      "match": "msg",
+      "contains": [
+        "\"org_key\"",
+        "\"process_guid\"",
+        "endpoint.event."
+      ],
+      "regex": "^\\{(?=.{0,20000}\"org_key\" ?:)(?=.{0,20000}\"type\" ?: ?\"endpoint\\.event\\.)(?=.{0,20000}\"netconn_inbound\" ?: ?true)",
+      "format": "json",
+      "fields": {
+        "src": "remote_ip",
+        "spt": "remote_port",
+        "dst": "local_ip",
+        "dpt": "local_port",
+        "dhost": "device_name",
+        "duser": "process_username",
+        "event_code": "type",
+        "event_name": [
+          "action",
+          "type"
+        ],
+        "act": "sensor_action",
+        "proto": "netconn_protocol",
+        "destinationDnsDomain": "netconn_domain",
+        "filePath": "process_path",
+        "command": "process_cmdline"
+      },
+      "values": {
+        "act": {
+          "ACTION_ALLOW": "permitted",
+          "ACTION_BLOCK": "denied",
+          "ACTION_DENY": "denied",
+          "ALLOW": "permitted",
+          "ALLOWED": "permitted",
+          "BLOCK": "denied",
+          "DENY": "denied"
+        }
+      },
+      "vendor": "VMware",
+      "product": "Carbon Black Cloud",
+      "examples": [
+        {
+          "line": "{\"type\":\"endpoint.event.netconn\",\"org_key\":\"ABCD1234\",\"process_guid\":\"g1\",\"device_name\":\"pc1\",\"device_timestamp\":\"2026-12-24 10:11:12 +0000 UTC\",\"process_username\":\"alice\",\"sensor_action\":\"ACTION_ALLOW\",\"local_ip\":\"192.0.2.30\",\"local_port\":62909,\"remote_ip\":\"198.51.100.8\",\"remote_port\":443,\"netconn_inbound\":true}",
+          "expect": {
+            "src": "198.51.100.8",
+            "spt": 443,
+            "dst": "192.0.2.30",
+            "dpt": 62909,
+            "dhost": "pc1",
+            "act": "permitted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "carbon_black_event",
+      "description": "Carbon Black Cloud endpoint events.",
+      "match": "msg",
+      "contains": [
+        "\"org_key\"",
+        "\"process_guid\"",
+        "endpoint.event."
+      ],
+      "regex": "^\\{(?=.{0,20000}\"org_key\" ?:)(?=.{0,20000}\"type\" ?: ?\"endpoint\\.event\\.)",
+      "format": "json",
+      "fields": {
+        "src": "local_ip",
+        "spt": "local_port",
+        "dst": "remote_ip",
+        "dpt": "remote_port",
+        "shost": "device_name",
+        "duser": "process_username",
+        "event_code": "type",
+        "event_name": [
+          "action",
+          "type"
+        ],
+        "act": "sensor_action",
+        "proto": "netconn_protocol",
+        "destinationDnsDomain": "netconn_domain",
+        "filePath": "process_path",
+        "command": "process_cmdline"
+      },
+      "values": {
+        "act": {
+          "ACTION_ALLOW": "permitted",
+          "ACTION_BLOCK": "denied",
+          "ACTION_DENY": "denied",
+          "ALLOW": "permitted",
+          "ALLOWED": "permitted",
+          "BLOCK": "denied",
+          "DENY": "denied"
+        }
+      },
+      "vendor": "VMware",
+      "product": "Carbon Black Cloud",
+      "examples": [
+        {
+          "line": "{\"type\":\"endpoint.event.netconn\",\"org_key\":\"ABCD1234\",\"process_guid\":\"g1\",\"device_name\":\"pc1\",\"device_timestamp\":\"2026-12-24 10:11:12 +0000 UTC\",\"process_username\":\"alice\",\"sensor_action\":\"ACTION_ALLOW\",\"local_ip\":\"192.0.2.30\",\"local_port\":62909,\"remote_ip\":\"198.51.100.8\",\"remote_port\":443,\"netconn_inbound\":false}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 62909,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "shost": "pc1",
+            "duser": "alice"
+          }
+        }
+      ]
+    },
+    {
+      "name": "carbon_black_alert",
+      "description": "Carbon Black Cloud alerts.",
+      "match": "msg",
+      "contains": [
+        "\"org_key\"",
+        "\"alert_url\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"org_key\" ?:)(?=.{0,20000}\"alert_url\" ?:)(?=.{0,20000}\"reason\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "device_internal_ip",
+        "shost": "device_name",
+        "duser": "device_username",
+        "event_code": "type",
+        "event_name": "reason",
+        "act": "sensor_action",
+        "rule": "watchlists.0.name",
+        "fname": "process_name",
+        "fileHash": "process_sha256",
+        "externalId": "id"
+      },
+      "values": {
+        "act": {
+          "ACTION_ALLOW": "permitted",
+          "ACTION_BLOCK": "denied",
+          "ACTION_DENY": "denied",
+          "ALLOW": "permitted",
+          "ALLOWED": "permitted",
+          "BLOCK": "denied",
+          "DENY": "denied"
+        }
+      },
+      "vendor": "VMware",
+      "product": "Carbon Black Cloud",
+      "examples": [
+        {
+          "line": "{\"org_key\":\"ABCD1234\",\"alert_url\":\"https://example.com/alerts\",\"id\":\"a1\",\"type\":\"CB_ANALYTICS\",\"reason\":\"The application powershell.exe acted as a network server.\",\"device_name\":\"pc1\",\"device_username\":\"alice\",\"device_internal_ip\":\"192.0.2.30\",\"sensor_action\":\"ALLOW\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "shost": "pc1",
+            "duser": "alice",
+            "event_code": "CB_ANALYTICS",
+            "act": "permitted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "carbon_black_watchlist",
+      "description": "Carbon Black Cloud watchlist hits.",
+      "match": "msg",
+      "contains": [
+        "\"org_key\"",
+        "\"ioc_hit\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"org_key\" ?:)(?=.{0,20000}\"ioc_hit\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "device_internal_ip",
+        "shost": "device_name",
+        "duser": "process_username",
+        "event_code": "type",
+        "event_name": [
+          "watchlists.0.name",
+          "report_name",
+          "type"
+        ],
+        "threat": "report_name",
+        "filePath": "process_path",
+        "command": "process_cmdline",
+        "externalId": "ioc_id"
+      },
+      "vendor": "VMware",
+      "product": "Carbon Black Cloud",
+      "examples": [
+        {
+          "line": "{\"org_key\":\"ABCD1234\",\"ioc_hit\":\"process_name:cmd.exe\",\"ioc_id\":\"5-0\",\"type\":\"watchlist.hit\",\"report_name\":\"Shell\",\"device_name\":\"pc1\",\"device_internal_ip\":\"192.0.2.30\",\"process_username\":\"alice\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "shost": "pc1",
+            "duser": "alice",
+            "event_code": "watchlist.hit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "carbon_black_audit",
+      "description": "Carbon Black Cloud audit log.",
+      "match": "msg",
+      "contains": [
+        "\"orgName\"",
+        "\"loginName\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"orgName\" ?:)(?=.{0,20000}\"loginName\" ?:)(?=.{0,20000}\"flagged\" ?:)(?=.{0,20000}\"eventId\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "clientIp",
+        "duser": "loginName",
+        "event_name": "description",
+        "externalId": "eventId",
+        "request": "requestUrl"
+      },
+      "vendor": "VMware",
+      "product": "Carbon Black Cloud",
+      "examples": [
+        {
+          "line": "{\"orgName\":\"example.com\",\"requestUrl\":null,\"eventTime\":1798107072000,\"eventId\":\"e1\",\"loginName\":\"alice\",\"flagged\":false,\"clientIp\":\"192.0.2.30\",\"verbose\":false,\"description\":\"Logged in successfully\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_name": "Logged in successfully"
+          }
+        }
+      ]
+    }
+  ]
+}

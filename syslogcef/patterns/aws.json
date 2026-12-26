@@ -351,6 +351,197 @@
           }
         }
       ]
+    },
+    {
+      "name": "aws_cloudtrail",
+      "description": "AWS CloudTrail events.",
+      "match": "msg",
+      "contains": [
+        "\"awsRegion\"",
+        "\"eventSource\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"eventVersion\" ?:)(?=.{0,20000}\"eventSource\" ?:)(?=.{0,20000}\"awsRegion\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "sourceIPAddress",
+        "suser": [
+          "userIdentity.userName",
+          "userIdentity.sessionContext.sessionIssuer.userName",
+          "userIdentity.arn"
+        ],
+        "duser": [
+          "requestParameters.userName",
+          "userIdentity.userName",
+          "userIdentity.sessionContext.sessionIssuer.userName"
+        ],
+        "event_code": "eventName",
+        "event_name": "eventName",
+        "cat": "eventSource",
+        "reason": "errorCode",
+        "outcome": "responseElements.ConsoleLogin",
+        "request": "additionalEventData.requestUri",
+        "requestMethod": "additionalEventData.httpMethod",
+        "requestClientApplication": "userAgent",
+        "externalId": "eventID"
+      },
+      "vendor": "AWS",
+      "product": "CloudTrail",
+      "examples": [
+        {
+          "line": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"accountId\":\"111122223333\",\"userName\":\"alice\"},\"eventTime\":\"2026-12-24T10:11:12Z\",\"eventSource\":\"iam.amazonaws.com\",\"eventName\":\"CreateUser\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.30\",\"userAgent\":\"aws-cli/2.17\",\"requestParameters\":{\"userName\":\"bob\"},\"eventID\":\"e-1\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice",
+            "duser": "bob",
+            "event_code": "CreateUser",
+            "cat": "iam.amazonaws.com"
+          }
+        },
+        {
+          "line": "{\"eventVersion\":\"1.08\",\"userIdentity\":{\"type\":\"IAMUser\",\"userName\":\"alice\"},\"eventSource\":\"signin.amazonaws.com\",\"eventName\":\"ConsoleLogin\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.30\",\"responseElements\":{\"ConsoleLogin\":\"Failure\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice",
+            "duser": "alice",
+            "outcome": "Failure"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_waf",
+      "description": "AWS WAF web ACL traffic.",
+      "match": "msg",
+      "contains": [
+        "\"webaclId\"",
+        "\"terminatingRuleId\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"webaclId\" ?:)(?=.{0,20000}\"terminatingRuleId\" ?:)(?=.{0,20000}\"httpRequest\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "httpRequest.clientIp",
+        "act": "action",
+        "event_code": "terminatingRuleId",
+        "event_name": "terminatingRuleId",
+        "rule": "terminatingRuleId",
+        "request": "httpRequest.uri",
+        "requestMethod": "httpRequest.httpMethod",
+        "outcome": "responseCodeSent",
+        "externalId": "httpRequest.requestId"
+      },
+      "values": {
+        "act": {
+          "ALLOW": "permitted",
+          "BLOCK": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "WAF",
+      "examples": [
+        {
+          "line": "{\"timestamp\":1798107072000,\"formatVersion\":1,\"webaclId\":\"arn:aws:wafv2:us-east-1:111122223333:regional/webacl/a/b\",\"terminatingRuleId\":\"SQLi\",\"terminatingRuleType\":\"REGULAR\",\"action\":\"BLOCK\",\"httpRequest\":{\"clientIp\":\"192.0.2.30\",\"uri\":\"/login\",\"httpMethod\":\"POST\",\"requestId\":\"r1\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "act": "denied",
+            "event_code": "SQLi",
+            "request": "/login",
+            "requestMethod": "POST"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_network_firewall",
+      "description": "AWS Network Firewall alert and flow logs.",
+      "match": "msg",
+      "contains": [
+        "\"firewall_name\"",
+        "\"availability_zone\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"firewall_name\" ?:)(?=.{0,20000}\"availability_zone\" ?:)(?=.{0,20000}\"event\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "event.src_ip",
+        "spt": "event.src_port",
+        "dst": "event.dest_ip",
+        "dpt": "event.dest_port",
+        "proto": "event.proto",
+        "act": "event.alert.action",
+        "event_code": [
+          "event.alert.signature_id",
+          "event.event_type"
+        ],
+        "event_name": [
+          "event.alert.signature",
+          "event.event_type"
+        ],
+        "requestMethod": "event.http.http_method",
+        "request": "event.http.url",
+        "destinationDnsDomain": [
+          "event.tls.sni",
+          "event.http.hostname"
+        ]
+      },
+      "values": {
+        "act": {
+          "allowed": "permitted",
+          "blocked": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "Network Firewall",
+      "examples": [
+        {
+          "line": "{\"firewall_name\":\"edge\",\"availability_zone\":\"us-east-2a\",\"event_timestamp\":\"1798107072\",\"event\":{\"event_type\":\"alert\",\"src_ip\":\"192.0.2.30\",\"src_port\":51254,\"dest_ip\":\"198.51.100.8\",\"dest_port\":80,\"proto\":\"TCP\",\"alert\":{\"action\":\"blocked\",\"signature_id\":1000003,\"signature\":\"Deny all other TCP traffic\"}}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 51254,
+            "dst": "198.51.100.8",
+            "dpt": 80,
+            "act": "denied",
+            "event_code": "1000003"
+          }
+        }
+      ]
+    },
+    {
+      "name": "aws_route53_resolver",
+      "description": "Route 53 Resolver query logs of a VPC.",
+      "match": "msg",
+      "contains": [
+        "\"query_timestamp\"",
+        "\"srcaddr\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"query_timestamp\" ?:)(?=.{0,20000}\"srcaddr\" ?:)(?=.{0,20000}\"vpc_id\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "srcaddr",
+        "spt": "srcport",
+        "proto": "transport",
+        "act": "firewall_rule_action",
+        "destinationDnsDomain": "query_name",
+        "event_name": "query_type",
+        "outcome": "rcode"
+      },
+      "values": {
+        "act": {
+          "ALLOW": "permitted",
+          "BLOCK": "denied"
+        }
+      },
+      "vendor": "AWS",
+      "product": "Route 53 Resolver",
+      "examples": [
+        {
+          "line": "{\"version\":\"1.100000\",\"account_id\":\"111122223333\",\"region\":\"us-east-1\",\"vpc_id\":\"vpc-1\",\"query_timestamp\":\"2026-12-24T10:11:12Z\",\"query_name\":\"www.example.com.\",\"query_type\":\"A\",\"query_class\":\"IN\",\"rcode\":\"NXDOMAIN\",\"srcaddr\":\"192.0.2.30\",\"srcport\":\"48701\",\"transport\":\"UDP\",\"firewall_rule_action\":\"BLOCK\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 48701,
+            "act": "denied",
+            "destinationDnsDomain": "www.example.com."
+          }
+        }
+      ]
     }
   ]
 }

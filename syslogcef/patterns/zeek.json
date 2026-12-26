@@ -1,0 +1,61 @@
+{
+  "patterns": [
+    {
+      "name": "zeek",
+      "description": "Zeek logs in JSON.",
+      "match": "msg",
+      "contains": [
+        "\"id.orig_h\"",
+        "\"id.resp_h\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"id\\.orig_h\" ?:)(?=.{0,20000}\"id\\.resp_h\" ?:)(?=.{0,20000}\"ts\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "id.orig_h",
+        "spt": "id.orig_p",
+        "dst": "id.resp_h",
+        "dpt": "id.resp_p",
+        "proto": "proto",
+        "event_code": [
+          "note",
+          "_path"
+        ],
+        "event_name": [
+          "note",
+          "_path"
+        ],
+        "app_name": "service",
+        "out": "orig_bytes",
+        "in": "resp_bytes",
+        "duser": [
+          "username",
+          "user"
+        ],
+        "requestMethod": "method",
+        "request": "uri",
+        "dhost": "host",
+        "outcome": "status_code",
+        "destinationDnsDomain": [
+          "query",
+          "server_name"
+        ],
+        "externalId": "uid"
+      },
+      "vendor": "Zeek",
+      "product": "Zeek",
+      "examples": [
+        {
+          "line": "{\"_path\":\"conn\",\"ts\":1798107072.8,\"uid\":\"C1\",\"id.orig_h\":\"192.0.2.30\",\"id.orig_p\":38339,\"id.resp_h\":\"198.51.100.8\",\"id.resp_p\":53,\"proto\":\"udp\",\"service\":\"dns\",\"orig_bytes\":75,\"resp_bytes\":178}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 38339,
+            "dst": "198.51.100.8",
+            "dpt": 53,
+            "event_code": "conn",
+            "app_name": "dns"
+          }
+        }
+      ]
+    }
+  ]
+}

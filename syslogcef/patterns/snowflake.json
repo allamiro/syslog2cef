@@ -1,0 +1,43 @@
+{
+  "patterns": [
+    {
+      "name": "snowflake_login",
+      "description": "Snowflake login history.",
+      "match": "msg",
+      "contains": [
+        "\"REPORTED_CLIENT_TYPE\"",
+        "\"IS_SUCCESS\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"REPORTED_CLIENT_TYPE\" ?:)(?=.{0,20000}\"IS_SUCCESS\" ?:)(?=.{0,20000}\"USER_NAME\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "CLIENT_IP",
+        "duser": "USER_NAME",
+        "act": "IS_SUCCESS",
+        "event_code": "EVENT_TYPE",
+        "event_name": "EVENT_TYPE",
+        "reason": "ERROR_MESSAGE",
+        "externalId": "EVENT_ID"
+      },
+      "values": {
+        "act": {
+          "YES": "permitted",
+          "NO": "denied"
+        }
+      },
+      "vendor": "Snowflake",
+      "product": "Snowflake",
+      "examples": [
+        {
+          "line": "{\"EVENT_ID\":\"1\",\"EVENT_TYPE\":\"LOGIN\",\"USER_NAME\":\"alice\",\"CLIENT_IP\":\"192.0.2.30\",\"REPORTED_CLIENT_TYPE\":\"JDBC_DRIVER\",\"IS_SUCCESS\":\"NO\",\"ERROR_MESSAGE\":\"INCORRECT_USERNAME_PASSWORD\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "denied",
+            "event_code": "LOGIN"
+          }
+        }
+      ]
+    }
+  ]
+}

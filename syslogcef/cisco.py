@@ -57,7 +57,12 @@ _FTD_KEYS = {
     "IngressInterface": "deviceInboundInterface",
     "EgressInterface": "deviceOutboundInterface",
     "AccessControlRuleName": "accessList",
+    "User": "duser",
 }
+# What a client sent. It may hold ", User: admin" itself, so a user behind one
+# of these is not read; FTD writes the user before them.
+_FTD_CLIENT_KEYS = frozenset({"UserAgent", "URL", "ReferencedHost", "HTTPReferer", "HTTP_Hostname", "HTTP_URI", "DNSQuery", "FileName", "Client", "ClientVersion"})
+_FTD_NO_USER = frozenset({"No Authentication Required", "Not Found", "Unknown", "N/A"})
 
 # Dictionary limits of the free-text values above (accessList is rendered in
 # cs2, which allows 4000).
@@ -67,6 +72,7 @@ _FTD_MAX_LEN = {
     "deviceInboundInterface": 128,
     "deviceOutboundInterface": 128,
     "accessList": 1023,
+    "duser": 1023,
 }
 
 _ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted", "rejected": "denied", "successful": "permitted", "authenticated": "permitted",
@@ -74,6 +80,7 @@ _ACTIONS = {"deny": "denied", "failed": "denied", "success": "permitted", "rejec
 
 _CODE_RE = re.compile(r"(?P<facility>[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*)-\d-(?P<mnemonic>[A-Z0-9_]+)")
 _IDENTITY_RE = re.compile(r"\([^()]*[^()\d][^()]*\)$")
+_IDENTITY_USER_RE = re.compile(r"\([\w.-]{1,64}\\([^()\\,\s]{1,256})(?:,[^()]{0,200})?\)$")
 _IPV4_PORT_RE = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})")
 _HOST_NAME_RE = re.compile(r"[^:/\s]{1,128}:([A-Za-z_][\w.-]{0,254})(?:/\w{1,32}|\(\w{1,32}\))?", re.ASCII)
 _PORT_RE = re.compile(r"^(?P<head>.+?)(?:/(?P<slash>\d{1,5})|\((?P<paren>\d{1,5})\))$", re.DOTALL)
@@ -180,6 +187,11 @@ def _from_match(match: "re.Match[str]") -> Dict[str, str]:
         # The lower-security endpoint is always written first; "outbound"
         # says the second one opened the connection.
         src_token, src_nat, dst_token, dst_nat = dst_token, dst_nat, src_token, src_nat
+    if "duser" not in fields:
+        # Identity firewall: "outside:198.51.100.7/5555(DOM\\bob)".
+        identity = _IDENTITY_USER_RE.search(src_token or "")
+        if identity:
+            fields["duser"] = identity.group(1)
     src_if, src, spt = _endpoint(src_token)
     dst_if, dst, dpt = _endpoint(dst_token)
     if fields.get("proto") == "ICMP":
@@ -215,9 +227,11 @@ def _from_match(match: "re.Match[str]") -> Dict[str, str]:
 def from_ftd_event(body: str) -> Dict[str, str]:
     keys: List["re.Match[str]"] = list(_FTD_KEY_RE.finditer(body))
     fields: Dict[str, str] = {}
+    from_client = False
     for index, match in enumerate(keys):
         name = _FTD_KEYS.get(match.group("key"))
-        if name is None or name in fields:
+        from_client = from_client or match.group("key") in _FTD_CLIENT_KEYS
+        if name is None or name in fields or (name == "duser" and from_client):
             continue
         end = keys[index + 1].start() if index + 1 < len(keys) else len(body)
         value = body[match.end():end].strip()
@@ -227,7 +241,7 @@ def from_ftd_event(body: str) -> Dict[str, str]:
             port = _port(value)
             if port is not None:
                 fields[name] = port
-        elif value:
+        elif value and not (name == "duser" and value in _FTD_NO_USER):
             value = value[:_FTD_MAX_LEN[name]]
             fields[name] = value.upper() if name == "proto" else value
     if fields.get("proto") in ("ICMP", "IPV6-ICMP"):

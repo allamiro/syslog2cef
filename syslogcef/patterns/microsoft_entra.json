@@ -1,0 +1,86 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_entra_signin",
+      "description": "Microsoft Entra ID (Azure AD) sign-ins.",
+      "match": "msg",
+      "contains": [
+        "SignInLogs\"",
+        "\"operationName\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"\\w{0,40}SignInLogs\")(?=.{0,20000}\"operationName\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "callerIpAddress",
+          "properties.ipAddress"
+        ],
+        "duser": [
+          "properties.userPrincipalName",
+          "properties.servicePrincipalName"
+        ],
+        "event_code": "category",
+        "event_name": "operationName",
+        "outcome": "resultType",
+        "reason": [
+          "resultDescription",
+          "properties.status.failureReason"
+        ],
+        "app_name": "properties.appDisplayName",
+        "externalId": "correlationId"
+      },
+      "vendor": "Microsoft",
+      "product": "Entra ID",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"resourceId\":\"/tenants/t1/providers/Microsoft.aadiam\",\"tenantId\":\"t1\",\"category\":\"SignInLogs\",\"operationName\":\"Sign-in activity\",\"resultType\":\"50126\",\"resultDescription\":\"Invalid username or password\",\"callerIpAddress\":\"192.0.2.30\",\"correlationId\":\"c1\",\"properties\":{\"userPrincipalName\":\"alice@example.com\",\"ipAddress\":\"192.0.2.30\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "outcome": "50126",
+            "event_code": "SignInLogs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_entra_audit",
+      "description": "Microsoft Entra ID (Azure AD) directory changes.",
+      "match": "msg",
+      "contains": [
+        "\"AuditLogs\"",
+        "\"operationName\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"category\" ?: ?\"AuditLogs\")(?=.{0,20000}\"operationName\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "callerIpAddress",
+          "properties.initiatedBy.user.ipAddress"
+        ],
+        "duser": [
+          "properties.initiatedBy.user.userPrincipalName",
+          "properties.initiatedBy.app.displayName"
+        ],
+        "event_code": "operationName",
+        "event_name": "operationName",
+        "outcome": "properties.result",
+        "reason": "properties.resultReason",
+        "externalId": "correlationId"
+      },
+      "vendor": "Microsoft",
+      "product": "Entra ID",
+      "examples": [
+        {
+          "line": "{\"time\":\"2026-12-24T10:11:12Z\",\"resourceId\":\"/tenants/t1/providers/Microsoft.aadiam\",\"tenantId\":\"t1\",\"category\":\"AuditLogs\",\"operationName\":\"Add member to role\",\"callerIpAddress\":\"192.0.2.30\",\"correlationId\":\"c2\",\"properties\":{\"result\":\"success\",\"initiatedBy\":{\"user\":{\"userPrincipalName\":\"alice@example.com\"}}}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "Add member to role",
+            "outcome": "success"
+          }
+        }
+      ]
+    }
+  ]
+}

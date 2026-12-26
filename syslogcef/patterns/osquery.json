@@ -1,0 +1,50 @@
+{
+  "patterns": [
+    {
+      "name": "osquery_result",
+      "description": "Results of osquery's scheduled queries.",
+      "match": "msg",
+      "contains": [
+        "\"hostIdentifier\"",
+        "\"calendarTime\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"hostIdentifier\" ?:)(?=.{0,20000}\"calendarTime\" ?:)(?=.{0,20000}\"name\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "columns.local_address",
+          "columns.address"
+        ],
+        "spt": "columns.local_port",
+        "dst": "columns.remote_address",
+        "dpt": "columns.remote_port",
+        "shost": "hostIdentifier",
+        "duser": [
+          "columns.username",
+          "columns.user",
+          "decorations.username"
+        ],
+        "event_code": "name",
+        "event_name": "name",
+        "act": "action",
+        "filePath": "columns.path"
+      },
+      "vendor": "osquery",
+      "product": "osquery",
+      "examples": [
+        {
+          "line": "{\"name\":\"open_sockets\",\"hostIdentifier\":\"web1\",\"calendarTime\":\"Thu Dec 24 10:11:12 2026 UTC\",\"unixTime\":1798107072,\"action\":\"added\",\"columns\":{\"local_address\":\"192.0.2.30\",\"local_port\":\"50000\",\"remote_address\":\"198.51.100.8\",\"remote_port\":\"443\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 50000,
+            "dst": "198.51.100.8",
+            "dpt": 443,
+            "shost": "web1",
+            "act": "added",
+            "event_code": "open_sockets"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -7,15 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- The README is short: installation, a first conversion, the recognized products
-  and links. Its reference parts are guides now: `docs/install.md`,
-  `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.
-- The animated picture shows three devices with the real output of the
-  converter. It stands still for people who switched motion off, and phones get
-  a narrow version.
-
 ### Security
 
 - `--allow-from ADDRESS` limits which addresses and networks may send to
@@ -28,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `packaging/debian/official/`. Each release builds and tests it on Debian sid
   and uploads it to mentors.debian.net for review by Debian. The `.deb` of the
   GitHub releases does not change.
+
+### Changed
+
+- The README is short: installation, a first conversion, the recognized products
+  and links. Its reference parts are guides now: `docs/install.md`,
+  `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.
+- The animated picture shows three devices with the real output of the
+  converter. It stands still for people who switched motion off, and phones get
+  a narrow version.
 
 ### Fixed
 

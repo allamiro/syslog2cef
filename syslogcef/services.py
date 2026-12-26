@@ -426,8 +426,9 @@ def _json(text: str) -> Optional[Fields]:
                 if not meaning or not isinstance(value, (str, int)) or isinstance(value, bool):
                     continue
                 for field, rank in meaning:
-                    if asked and field in _OWN_FIRST:
-                        # It may be a parameter: the record's own name comes first.
+                    if depth and field in _OWN_FIRST:
+                        # An object may hold what a client sent: what the
+                        # record states itself comes first.
                         rank += len(_JSON_NAMES)
                     found = (rank, depth, parent, str(value), key)
                     if field in best and best[field][:2] <= found[:2]:
@@ -442,6 +443,9 @@ def _json(text: str) -> Optional[Fields]:
                     else:
                         best[field] = found
         level = inner
+    if "src" in best and best["src"][1] and "remote" in best and not best["remote"][1]:
+        # The same for a record that calls its client "remote_ip".
+        del best["src"]
     return _json_fields(best, ports, web)
 
 

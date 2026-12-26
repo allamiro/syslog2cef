@@ -190,3 +190,11 @@ def test_a_request_parameter_is_not_the_source(request_object, source):
     assert reported(json.dumps(record))[1]["src"] == source
     del record["request"]["remote_ip"]
     assert "src" not in reported(json.dumps(record))[1]
+
+
+@pytest.mark.parametrize("name", ["requestBody", "post_data", "payload", "data", "event", "details", "attributes"])
+@pytest.mark.parametrize("own", ["src_ip", "client_ip", "remote_addr", "remote_ip", "ip"])
+def test_the_source_a_json_record_states_itself_comes_first(own, name):
+    record = {own: "198.51.100.9", "method": "POST", name: {"sourceIp": "192.0.2.66", "SourceAddress": "192.0.2.66"}}
+    _, extensions = reported(json.dumps(record))
+    assert extensions["src"] == "198.51.100.9" and extensions.get("dst") != "192.0.2.66"

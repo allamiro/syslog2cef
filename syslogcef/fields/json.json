@@ -1,5 +1,5 @@
 {
-  "description": "What JSON logs call an address, port or user, best name first. Names are compared without case, '_', '-' and '.': \"client_ip\", \"clientIp\" and {\"client\": {\"ip\": ...}} are all \"clientip\". A name that starts with a dot counts only at the top of the record. Between a \"local\" and a \"remote\" address, the remote one is the source when a key listed in \"web\" shows that a request was served. Nothing below a key listed in 'untrusted' is read: a client chooses what stands there. In an object listed in 'request', an address, user or verdict counts only when the record states none itself, and only the objects listed in 'in_request' are looked into.",
+  "description": "What JSON logs call an address, port or user, best name first. Names are compared without case, '_', '-' and '.': \"client_ip\", \"clientIp\" and {\"client\": {\"ip\": ...}} are all \"clientip\". A name that starts with a dot counts only at the top of the record. Between a \"local\" and a \"remote\" address, the remote one is the source when a key listed in \"web\" shows that a request was served. Nothing below a key listed in 'untrusted' is read: a client chooses what stands there. An address, user or verdict within an object counts only when the record states none itself. In an object listed in 'request', only the objects listed in 'in_request' are looked into.",
   "fields": {
     "src": [
       "sourceip",
@@ -205,6 +205,21 @@
     "labels",
     "tags",
     "annotations",
-    "useragent"
+    "useragent",
+    "requestbody",
+    "reqbody",
+    "responsebody",
+    "requestparams",
+    "postdata",
+    "post",
+    "formdata",
+    "queryparams",
+    "queryparameters",
+    "urlparams",
+    "pathparams",
+    "pathparameters",
+    "variables",
+    "input",
+    "arguments"
   ]
 }

@@ -194,6 +194,14 @@ def _json_integer(digits: str) -> Any:
 
 
 _JSON_DECODER = json.JSONDecoder(parse_int=_json_integer)
+
+
+def record_in_list(text: str) -> str:
+    """Drop the comma after a record of a JSON list with one record per line."""
+    end = text.rstrip()
+    return end[:-1] if end.endswith("},") and text[:1] == "{" else text
+
+
 _last_json: Tuple[Optional[str], Any] = (None, None)
 
 
@@ -208,7 +216,7 @@ def load_json(text: str) -> Any:
     if text == last_text:
         return last_data
     try:
-        data = _JSON_DECODER.decode(text)
+        data = _JSON_DECODER.decode(record_in_list(text))
     except RecursionError:
         raise ValueError("JSON is nested too deeply") from None
     _last_json = (text, data)

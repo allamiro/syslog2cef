@@ -418,6 +418,47 @@
           }
         }
       ]
+    },
+    {
+      "name": "cloudflare_api_audit",
+      "description": "Cloudflare audit logs from the API.",
+      "match": "msg",
+      "contains": [
+        "\"actor\"",
+        "\"newValue\"",
+        "\"owner\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"action\" ?:)(?=.{0,20000}\"actor\" ?:)(?=.{0,20000}\"newValue\" ?:)(?=.{0,20000}\"owner\" ?:)(?=.{0,20000}\"when\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "actor.ip",
+        "suser": [
+          "actor.email",
+          "actor.id"
+        ],
+        "duser": [
+          "actor.email",
+          "actor.id"
+        ],
+        "event_code": "action.type",
+        "event_name": "action.type",
+        "outcome": "action.result",
+        "cat": "resource.type",
+        "externalId": "id"
+      },
+      "vendor": "Cloudflare",
+      "product": "Audit Logs",
+      "examples": [
+        {
+          "line": "{\"action\":{\"result\":true,\"type\":\"rec_del\"},\"actor\":{\"email\":\"alice@example.com\",\"id\":\"a1\",\"ip\":\"192.0.2.30\",\"type\":\"user\"},\"id\":\"e1\",\"interface\":\"UI\",\"newValue\":\"null\",\"oldValue\":\"null\",\"owner\":{\"id\":\"o1\"},\"resource\":{\"id\":\"1\",\"type\":\"DNS_record\"},\"when\":\"2026-12-24T10:11:12.289876Z\"}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice@example.com",
+            "event_code": "rec_del",
+            "cat": "DNS_record"
+          }
+        }
+      ]
     }
   ]
 }

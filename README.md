@@ -443,31 +443,34 @@ configuration.
 ## Other products
 
 Products that need no code of their own are described by pattern files in
-[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP Server
-error logs, Arista (Untangle) NG Firewall, Atlassian audit events (Cloud and
-Data Center), authentik, AWS (CloudTrail, WAF, Network Firewall, load
-balancers, CloudFront, Route 53 with its Resolver, VPC and transit gateway flow
-logs, GuardDuty, Security Hub), Azure Firewall, network security groups and
-virtual networks, Barracuda WAF, Blue Coat ProxySG, Box, Cisco Duo, Secure
+[syslogcef/patterns/](syslogcef/patterns/), one per product: Apache HTTP
+Server error logs, Arista (Untangle) NG Firewall, Atlassian audit events
+(organization, Jira and Confluence Cloud, Data Center), authentik, AWS
+(CloudTrail, WAF, Network Firewall, load balancers, CloudFront, Route 53 with
+its Resolver, VPC and transit gateway flow logs, GuardDuty, Security Hub),
+Azure Firewall, network security groups and virtual networks, Barracuda WAF,
+Blue Coat ProxySG, Box, Cisco Duo, Firepower Management Center (audit), Secure
 Email Gateway (web interface), Secure Endpoint, Stealthwatch and Umbrella,
 Claroty, Cloudflare Logpush (firewall, HTTP requests, Spectrum, Gateway,
 Access, audit, network analytics and device monitoring), CoreDNS, Cortex XDR,
-CrowdStrike Falcon, CyberArk Vault and Identity Security Platform, ESET
-PROTECT, Exchange HttpProxy, F5 BIG-IP ASM and Telemetry Streaming, Falco,
-GitHub, GitLab, Google Cloud (audit, DNS, firewall and flow logs) and
-Workspace, HashiCorp Vault, HPE Aruba CX, Infoblox (audit), Istio and Envoy,
-Ivanti (Pulse) Connect Secure, Jamf Pro, Juniper firewall filters, Keycloak,
-Kubernetes audit events (also from Azure), LastPass, Mattermost, Menlo
-Security, Microsoft Defender XDR, DHCP, Entra ID and IIS, Mimecast,
-ModSecurity, Mosquitto, MySQL Enterprise Audit, Netskope, Nozomi Networks,
-Okta, OpenCanary, osquery, pfSense web logins, PingDirectory, PingFederate,
-PingOne, Pleasant Password Server, PostgreSQL, Proofpoint on Demand, QNAP,
-SentinelOne, Slack, Snort and Suricata, Snowflake, Sophos Web Appliance, Squid,
-Stormshield, Sublime Security, Symantec Endpoint Security (cloud), Teleport,
+CrowdStrike Falcon, Cursor (audit), CyberArk Vault and Identity Security
+Platform, ESET PROTECT, Exchange HttpProxy, F5 BIG-IP ASM and Telemetry
+Streaming, Falco, GitHub, GitLab, Google Cloud (audit, DNS, firewall and flow
+logs) and Workspace, HashiCorp Vault, HPE Aruba CX, Infoblox (audit), Istio
+and Envoy, Ivanti (Pulse) Connect Secure, Jamf Pro, Protect and Compliance
+Reporter, Juniper firewall filters and NetScreen, Keycloak, Kubernetes audit
+events (also from Azure), LastPass, Mattermost, Menlo Security, Microsoft
+Defender XDR, DHCP, Entra ID, IIS and SQL Server (logins), Mimecast,
+ModSecurity, MongoDB, Mosquitto, MySQL (Enterprise Audit, error log and
+refused logins, also of MariaDB), Netskope, Nozomi Networks, Okta, OpenCanary,
+osquery, pfSense web logins, PingDirectory, PingFederate, PingOne, Pleasant
+Password Server, PostgreSQL, Proofpoint on Demand, QNAP, SentinelOne, Slack,
+Snort and Suricata, Snowflake, Sophos Web Appliance, Squid, Stormshield,
+Sublime Security, Symantec Endpoint Security (cloud), Tanium, Teleport,
 Trellix ePO and Network Security, Trend Vision One, Unbound, Vectra, Veeam,
-VMware Carbon Black Cloud, vCenter and ESXi (shared secret), Wiz Defend, Zeek
-and Zscaler (also Private Access). They
-are used when the message fits and no other rule knows the device.
+VMware Carbon Black Cloud, vCenter (all events) and ESXi (shared secret), Wiz
+Defend, Zeek and Zscaler (also Private Access). They are used when the message
+fits and no other rule knows the device.
 
 Any other JSON message reports the addresses, ports, user, request and
 status that it states under a usual name, such as `client_ip`, `srcIp` or

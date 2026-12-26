@@ -1,0 +1,42 @@
+{
+  "patterns": [
+    {
+      "name": "cursor_audit",
+      "description": "Audit log of the Cursor editor for teams.",
+      "match": "msg",
+      "contains": [
+        "\"event_id\"",
+        "\"event_data\"",
+        "\"user_email\"",
+        "\"event_type\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"event_id\" ?:)(?=.{0,20000}\"event_data\" ?:)(?=.{0,20000}\"event_type\" ?:)(?=.{0,20000}\"user_email\" ?:)(?=.{0,20000}\"ip_address\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "ip_address",
+        "suser": "user_email",
+        "duser": [
+          "event_data.user_email",
+          "user_email"
+        ],
+        "event_code": "event_type",
+        "event_name": "event_type",
+        "externalId": "event_id",
+        "outcome": "event_data.success"
+      },
+      "vendor": "Cursor",
+      "product": "Cursor",
+      "examples": [
+        {
+          "line": "{\"event_id\":\"e1\",\"timestamp\":\"2026-12-24T10:11:12.100Z\",\"ip_address\":\"192.0.2.30\",\"user_email\":\"alice@example.com\",\"event_type\":\"add_user\",\"event_data\":{\"user_email\":\"bob@example.com\",\"role\":\"MEMBER\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "suser": "alice@example.com",
+            "duser": "bob@example.com",
+            "event_code": "add_user"
+          }
+        }
+      ]
+    }
+  ]
+}

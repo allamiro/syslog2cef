@@ -1,0 +1,129 @@
+{
+  "patterns": [
+    {
+      "name": "jamf_protect_telemetry",
+      "description": "Telemetry of Jamf Protect.",
+      "match": "msg",
+      "contains": [
+        "\"Device Telemetry Stream\"",
+        "\"event_type\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"metadata\" ?: ?\\{[^{}]{0,512}\"Device Telemetry Stream\")(?=.{0,20000}\"event_type\" ?:)",
+      "format": "json",
+      "fields": {
+        "event_code": "event_type",
+        "duser": [
+          "event.lw_session_login.username",
+          "event.lw_session_logout.username",
+          "event.lw_session_lock.username",
+          "event.lw_session_unlock.username",
+          "event.openssh_login.username",
+          "event.login_login.username",
+          "event.login_logout.username",
+          "event.screensharing_attach.authentication_username",
+          "event.od_enable_user.user_name",
+          "event.od_disable_user.user_name",
+          "event.od_create_user.user_name",
+          "event.od_delete_user.user_name",
+          "event.od_modify_password.account_name"
+        ],
+        "src": [
+          "event.openssh_login.source_address",
+          "event.screensharing_attach.source_address"
+        ],
+        "sproc": "process.executable.path",
+        "externalId": "uuid",
+        "cat": "metadata.product"
+      },
+      "vendor": "Jamf",
+      "product": "Protect",
+      "examples": [
+        {
+          "line": "{\"action_type\":1,\"event\":{\"lw_session_unlock\":{\"graphical_session_id\":257,\"username\":\"alice\"}},\"event_type\":117,\"glob_seq_num\":16676,\"host\":{\"hostname\":\"mac1\",\"ips\":[\"192.0.2.30\"]},\"metadata\":{\"product\":\"Device Telemetry Stream\",\"schemaVersion\":\"1.0\",\"vendor\":\"Jamf\"},\"process\":{\"executable\":{\"path\":\"/System/loginwindow\"}},\"seq_num\":2,\"uuid\":\"u1\",\"version\":7}",
+          "expect": {
+            "duser": "alice",
+            "event_code": "117",
+            "externalId": "u1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "jamf_protect_alert",
+      "description": "Alerts of Jamf Protect.",
+      "match": "msg",
+      "contains": [
+        "\"caid\"",
+        "\"certid\"",
+        "\"input\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"caid\" ?:)(?=.{0,20000}\"certid\" ?:)(?=.{0,20000}\"input\" ?: ?\\{)",
+      "format": "json",
+      "fields": {
+        "shost": "input.host.hostname",
+        "src": "input.host.ips",
+        "event_code": [
+          "input.eventType",
+          "input.match.event.type"
+        ],
+        "event_name": [
+          "input.match.facts.0.human",
+          "input.match.facts.0.name",
+          "input.eventType"
+        ],
+        "fname": "input.match.event.path",
+        "duser": "input.related.users.0.name",
+        "externalId": "input.match.uuid"
+      },
+      "vendor": "Jamf",
+      "product": "Protect",
+      "examples": [
+        {
+          "line": "{\"caid\":\"c1\",\"certid\":\"d1\",\"input\":{\"eventType\":\"GPFSEvent\",\"host\":{\"hostname\":\"mac1\",\"ips\":[\"192.0.2.30\"],\"os\":\"Version 14.2\"},\"match\":{\"uuid\":\"m1\",\"event\":{\"type\":3,\"path\":\"/Applications/Example.app\"},\"facts\":[{\"name\":\"CustomURLHandlerCreation\",\"human\":\"Application that uses custom url handler created\",\"severity\":0}],\"severity\":0},\"related\":{\"users\":[{\"uid\":501,\"name\":\"alice\"}]}}}",
+          "expect": {
+            "shost": "mac1",
+            "event_code": "GPFSEvent",
+            "event_name": "Application that uses custom url handler created",
+            "fname": "/Applications/Example.app",
+            "duser": "alice",
+            "externalId": "m1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "jamf_compliance_reporter",
+      "description": "Jamf Compliance Reporter events.",
+      "match": "msg",
+      "contains": [
+        "\"host_info\"",
+        "\"header\"",
+        "\"event_name\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"host_info\" ?:)(?=.{0,20000}\"header\" ?: ?\\{[^{}]{0,512}\"event_name\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "subject.terminal_id.ip_address",
+        "duser": "subject.effective_user_name",
+        "shost": "host_info.host_name",
+        "event_code": "header.event_name",
+        "event_name": "header.event_name",
+        "outcome": "return.description",
+        "sproc": "subject.process_name"
+      },
+      "vendor": "Jamf",
+      "product": "Compliance Reporter",
+      "examples": [
+        {
+          "line": "{\"_event_score\":0,\"header\":{\"event_id\":45023,\"event_name\":\"AUE_auth_user\",\"time_seconds_epoch\":1798107072,\"version\":11},\"host_info\":{\"host_name\":\"mac1\",\"host_uuid\":\"h1\"},\"return\":{\"description\":\"success\",\"error\":0},\"subject\":{\"audit_user_name\":\"alice\",\"effective_user_name\":\"alice\",\"process_name\":\"/usr/bin/login\"}}",
+          "expect": {
+            "duser": "alice",
+            "shost": "mac1",
+            "event_code": "AUE_auth_user",
+            "outcome": "success"
+          }
+        }
+      ]
+    }
+  ]
+}

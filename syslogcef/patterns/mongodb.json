@@ -1,0 +1,96 @@
+{
+  "patterns": [
+    {
+      "name": "mongodb_login",
+      "description": "Logins to MongoDB.",
+      "match": "msg",
+      "contains": [
+        "\"ctx\"",
+        "\"msg\"",
+        "\"attr\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ctx\" ?:)(?=.{0,20000}\"t\" ?: ?\\{)(?=.{0,20000}\"id\" ?: ?\\d)(?=.{0,20000}\"msg\" ?: ?\"(?:Authentication (?:failed|succeeded)|Successfully authenticated|Failed to authenticate)\")",
+      "format": "json",
+      "fields": {
+        "act": "msg",
+        "src": [
+          "attr.remote",
+          "attr.client"
+        ],
+        "duser": [
+          "attr.user",
+          "attr.principalName"
+        ],
+        "event_code": "id",
+        "event_name": "msg",
+        "cat": "c",
+        "reason": [
+          "attr.error.errmsg",
+          "attr.error",
+          "attr.result"
+        ]
+      },
+      "values": {
+        "act": {
+          "Authentication failed": "denied",
+          "Failed to authenticate": "denied",
+          "Authentication succeeded": "permitted",
+          "Successfully authenticated": "permitted"
+        }
+      },
+      "vendor": "MongoDB",
+      "product": "MongoDB",
+      "examples": [
+        {
+          "line": "{\"t\":{\"$date\":\"2026-12-24T10:11:12.363+00:00\"},\"s\":\"I\",\"c\":\"ACCESS\",\"id\":20249,\"ctx\":\"conn12\",\"msg\":\"Authentication failed\",\"attr\":{\"mechanism\":\"SCRAM-SHA-256\",\"principalName\":\"alice\",\"authenticationDatabase\":\"admin\",\"remote\":\"192.0.2.30:52114\",\"error\":\"AuthenticationFailed: SCRAM authentication failed\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 52114,
+            "duser": "alice",
+            "act": "denied",
+            "event_code": "20249",
+            "cat": "ACCESS"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mongodb",
+      "description": "Log of MongoDB 4.4 and later.",
+      "match": "msg",
+      "contains": [
+        "\"ctx\"",
+        "\"msg\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ctx\" ?:)(?=.{0,20000}\"t\" ?: ?\\{)(?=.{0,20000}\"id\" ?: ?\\d)(?=.{0,20000}\"msg\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": [
+          "attr.remote",
+          "attr.client"
+        ],
+        "duser": [
+          "attr.user",
+          "attr.principalName"
+        ],
+        "event_code": "id",
+        "event_name": "msg",
+        "cat": "c"
+      },
+      "vendor": "MongoDB",
+      "product": "MongoDB",
+      "examples": [
+        {
+          "line": "{\"t\":{\"$date\":\"2026-12-24T10:11:12.363+00:00\"},\"s\":\"I\",\"c\":\"NETWORK\",\"id\":22943,\"ctx\":\"listener\",\"msg\":\"Connection accepted\",\"attr\":{\"remote\":\"192.0.2.30:52114\",\"connectionId\":12,\"connectionCount\":3}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "spt": 52114,
+            "event_code": "22943",
+            "event_name": "Connection accepted",
+            "cat": "NETWORK"
+          }
+        }
+      ]
+    }
+  ]
+}

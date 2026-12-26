@@ -389,7 +389,7 @@ _ISE_RE = re.compile(
     r"(?P<code>\d{5}|\d{4}) (?P<level>[A-Z]{4,8})\s+(?P<name>[^,]{1,256})"
 )
 # A long message comes in parts; only the first says what happened.
-_ISE_PART_RE = re.compile(r"(?:(?P<category>CISE_\w{1,64}):? )?\d{10} \d{1,3} [1-9]\d{0,2} (?=[A-Za-z][\w -]{0,63}=)")
+_ISE_PART_RE = re.compile(r"(?:(?P<category>CISE_\w{1,64}):? )?\d{10} \d{1,3} [1-9]\d{0,2} {1,2}(?=[^\s=])")
 _ISE_LOGIN_RE = re.compile(r"(?P<result>Accepted|Failed) \S{1,32} for (?:invalid user )?(?P<suser>\S{1,256}) from (?P<src>[0-9A-Fa-f:.]{2,45}) port (?P<spt>\d{1,5}) ssh2$")
 _ISE_PAIR_RE = re.compile(r",\s*(?P<key>[A-Za-z][\w -]{0,63})=(?P<value>(?:\\.|[^,\\])*)")
 

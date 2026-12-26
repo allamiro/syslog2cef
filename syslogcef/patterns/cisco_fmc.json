@@ -1,0 +1,32 @@
+{
+  "patterns": [
+    {
+      "name": "cisco_fmc_audit",
+      "description": "Audit log of Cisco Firepower Management Center.",
+      "match": "msg",
+      "contains": [
+        "@"
+      ],
+      "regex": "^(?P<duser>[^\\s@,<>]{1,128})@(?P<src>[0-9A-Fa-f:.]{2,45}), (?P<event_name>(?:Login|Logout|[\\w &/-]{1,64}(?: > [^,<>]{1,512}){1,8}), [\\w -]{1,128})",
+      "vendor": "Cisco",
+      "product": "Firepower Management Center",
+      "examples": [
+        {
+          "line": "<14>Dec 24 10:11:12 mojo_server.pl: fmc1: alice@192.0.2.30, System > Monitoring > Syslog, Page View",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "event_name": "System > Monitoring > Syslog, Page View"
+          }
+        },
+        {
+          "line": "<14>Dec 24 10:11:12 sfdccsm: fmc1: alice@192.0.2.30, Login, Login Success",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice"
+          }
+        }
+      ]
+    }
+  ]
+}

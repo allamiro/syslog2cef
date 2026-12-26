@@ -139,6 +139,13 @@ jobs:
               -v "$PWD/packaging/rpm-any/test-rpm-any.sh:/test.sh:ro" \
               "$image" sh /test.sh /syslog2cef.rpm /key
           done
+      - name: Remove the RPM while its services run
+        run: |
+          docker run -d --rm --privileged --name systemd -v "$PWD:/src:ro" \
+            registry.access.redhat.com/ubi8/ubi-init /sbin/init
+          sleep 5
+          docker exec systemd sh -c 'sh /src/packaging/rpm-any/test-service-removal.sh /src/rpms/*.any.noarch.rpm'
+          docker stop -t 2 systemd
 
   docker:
     runs-on: ubuntu-24.04

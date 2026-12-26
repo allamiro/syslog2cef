@@ -42,6 +42,7 @@ Or as a package for your system:
 | --- | --- |
 | [Container](https://github.com/allamiro/syslog2cef/pkgs/container/syslog2cef), Intel and ARM | `docker pull ghcr.io/allamiro/syslog2cef` |
 | Fedora, CentOS Stream, RHEL, AlmaLinux and Rocky 9 and 10 ([COPR](https://copr.fedorainfracloud.org/coprs/allamiro/syslogcef/)) | `sudo dnf copr enable allamiro/syslogcef`<br>`sudo dnf install syslog2cef` |
+| RHEL 8 and its rebuilds, Amazon Linux 2023, openSUSE, any RPM system with Python 3.9 or later ([download the `.any.noarch.rpm`](https://github.com/allamiro/syslog2cef/releases/latest)) | `sudo dnf install ./syslog2cef-*.any.noarch.rpm` |
 | Debian, Ubuntu ([download the `.deb`](https://github.com/allamiro/syslog2cef/releases/latest)) | `sudo apt install ./syslog2cef_*_all.deb` |
 | Alpine ([download the `.apk`](https://github.com/allamiro/syslog2cef/releases/latest)) | `apk add --allow-untrusted ./syslog2cef-*.apk` |
 | One file, nothing to install ([download the `.pyz`](https://github.com/allamiro/syslog2cef/releases/latest)) | `python3 syslog2cef-*.pyz` |

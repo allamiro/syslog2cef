@@ -33,5 +33,7 @@ getent passwd syslogcef >/dev/null || { echo "no system user"; exit 1; }
 if rpm -V syslog2cef | grep -v /var/log/syslogcef; then echo "installed files differ"; exit 1; fi
 
 rpm -e syslog2cef
-[ ! -e /usr/bin/syslogcef ] && [ ! -e /usr/lib/syslog2cef ] && [ ! -e /etc/syslogcef ] || { echo "files left behind"; exit 1; }
+for file in /usr/bin/syslogcef /usr/lib/syslog2cef /etc/syslogcef; do
+    if [ -e "$file" ]; then echo "$file is left behind"; exit 1; fi
+done
 echo "removed"

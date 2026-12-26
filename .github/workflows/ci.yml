@@ -18,6 +18,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    # A pull request that changes only documentation needs no package builds.
+    # Pushes to main always run everything.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      documentation-only: ${{ steps.changes.outputs.documentation-only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          answer="$(bash packaging/documentation-only.sh)"
+          echo "documentation-only=$answer" | tee -a "$GITHUB_OUTPUT"
+
   test:
     # Pinned: ubuntu-latest moved to 26.04, where actions/setup-python has
     # no CPython 3.9 build, failing the declared-minimum matrix entry.
@@ -33,6 +50,8 @@ jobs:
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
@@ -46,7 +65,16 @@ jobs:
         # package from inside a zip archive — the package-data / zipimport
         # smoke test that differs across versions (notably 3.9's legacy
         # zipimport) — so every matrix Python exercises it here.
-        run: pytest
+        #
+        # These jobs are required for a merge, so they run for documentation
+        # too, with the tests that read it. Asking the script here, not the
+        # job "changes", saves waiting for a second machine.
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$(bash packaging/documentation-only.sh)" = true ]; then
+            pytest tests/test_documentation.py tests/test_release_packaging.py tests/test_dictionary.py tests/test_cli.py
+          else
+            pytest
+          fi
 
   lint:
     runs-on: ubuntu-24.04
@@ -80,6 +108,8 @@ jobs:
     # strict mode with only the reviewed false positives filtered. Catches
     # spec, packaging and sdist problems on the pull request rather than
     # at release time.
+    needs: changes
+    if: needs.changes.outputs.documentation-only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container: fedora:44
@@ -148,6 +178,8 @@ jobs:
           docker stop -t 2 systemd
 
   docker:
+    needs: changes
+    if: needs.changes.outputs.documentation-only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A pull request that changes only documentation runs the tests that read it and
+  skips the package and container builds.
 - The README is short: installation, a first conversion, the recognized products
   and links. Its reference parts are guides now: `docs/install.md`,
   `docs/usage.md`, `docs/devices.md` and `docs/mappings.md`.

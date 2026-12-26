@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The RPM packages of the COPR repository contain released code only. A change to
+  the packaging files between two releases rebuilt the package from `main`, with
+  unreleased changes under the version number of the last release. This happened
+  with 0.8.1 and 0.9.0.
+
 ## [0.11.0] - 2026-12-26
 
 ### Upgrade notes

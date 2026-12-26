@@ -83,6 +83,80 @@
           }
         }
       ]
+    },
+    {
+      "name": "atlassian_jira_cloud_audit",
+      "description": "Audit records of Jira Cloud.",
+      "match": "msg",
+      "contains": [
+        "\"summary\"",
+        "\"eventSource\"",
+        "\"category\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"summary\" ?:)(?=.{0,20000}\"eventSource\" ?:)(?=.{0,20000}\"category\" ?:)(?=.{0,20000}\"id\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "remoteAddress",
+        "duser": [
+          "authorAccountId",
+          "authorKey"
+        ],
+        "event_code": "summary",
+        "event_name": "summary",
+        "cat": "category",
+        "externalId": "id",
+        "fname": "objectItem.name"
+      },
+      "vendor": "Atlassian",
+      "product": "Jira",
+      "examples": [
+        {
+          "line": "{\"id\":11932,\"summary\":\"Workflow updated\",\"remoteAddress\":\"192.0.2.30\",\"authorKey\":\"ug:1\",\"authorAccountId\":\"5ff328f2\",\"created\":\"2026-12-24T10:11:12.418+0000\",\"category\":\"workflows\",\"eventSource\":\"\",\"objectItem\":{\"name\":\"Example workflow\",\"typeName\":\"WORKFLOW\"}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "5ff328f2",
+            "event_code": "Workflow updated",
+            "cat": "workflows",
+            "fname": "Example workflow"
+          }
+        }
+      ]
+    },
+    {
+      "name": "atlassian_confluence_cloud_audit",
+      "description": "Audit records of Confluence Cloud.",
+      "match": "msg",
+      "contains": [
+        "\"affectedObject\"",
+        "\"associatedObjects\"",
+        "\"creationDate\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"affectedObject\" ?:)(?=.{0,20000}\"associatedObjects\" ?:)(?=.{0,20000}\"creationDate\" ?:)(?=.{0,20000}\"author\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "remoteAddress",
+        "duser": [
+          "author.username",
+          "author.displayName"
+        ],
+        "event_code": "summary",
+        "event_name": "summary",
+        "cat": "category",
+        "fname": "affectedObject.name"
+      },
+      "vendor": "Atlassian",
+      "product": "Confluence",
+      "examples": [
+        {
+          "line": "{\"author\":{\"type\":\"user\",\"displayName\":\"Alice\",\"accountType\":\"\"},\"remoteAddress\":\"192.0.2.30\",\"creationDate\":1798107072000,\"summary\":\"Space logo uploaded\",\"description\":\"\",\"category\":\"Spaces\",\"sysAdmin\":false,\"affectedObject\":{\"name\":\"Example\",\"objectType\":\"Space\"},\"changedValues\":[],\"associatedObjects\":[]}",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "Alice",
+            "event_code": "Space logo uploaded",
+            "cat": "Spaces"
+          }
+        }
+      ]
     }
   ]
 }

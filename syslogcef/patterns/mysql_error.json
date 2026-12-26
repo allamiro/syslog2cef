@@ -1,0 +1,59 @@
+{
+  "patterns": [
+    {
+      "name": "mysql_access_denied",
+      "description": "Refused logins in the error log of MySQL and MariaDB.",
+      "match": "msg",
+      "contains": [
+        "Access denied for user '"
+      ],
+      "regex": "^(?:(?:\\d{4}-\\d\\d-\\d\\d[T ][ \\d]\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?(?:Z|[+-]\\d\\d:\\d\\d)?|\\d{6} [ \\d]\\d:\\d\\d:\\d\\d) {1,4})?(?:\\d{1,20} )?(?:\\[\\w{1,16}\\] )?(?:\\[(?P<event_code>MY-\\d{4,8})\\] )?(?:\\[\\w{1,16}\\] )?(?P<event_name>(?P<act>Access denied) for user) '(?P<duser>[^\\r\\n]{0,128})'@'(?:(?P<src>[0-9A-Fa-f:.]{2,45})|[^'\\s]{1,255})' \\(using password: (?:YES|NO)\\)\\s*$",
+      "values": {
+        "act": {
+          "Access denied": "denied"
+        }
+      },
+      "vendor": "Oracle",
+      "product": "MySQL",
+      "examples": [
+        {
+          "line": "2026-12-24T10:11:12.335060Z 12 [Note] [MY-010926] [Server] Access denied for user 'alice'@'192.0.2.30' (using password: YES)",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "denied",
+            "event_code": "MY-010926"
+          }
+        },
+        {
+          "line": "<29>Dec 24 10:11:12 db1 mysqld[812]: 2026-12-24 10:11:12 12 [Warning] Access denied for user 'alice'@'192.0.2.30' (using password: NO)",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "denied"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mysql_error",
+      "description": "Error log of MySQL 8.",
+      "match": "msg",
+      "contains": [
+        "] [MY-"
+      ],
+      "regex": "^(?:(?:\\d{4}-\\d\\d-\\d\\d[T ][ \\d]\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?(?:Z|[+-]\\d\\d:\\d\\d)?|\\d{6} [ \\d]\\d:\\d\\d:\\d\\d) {1,4})?(?:\\d{1,20} )?\\[(?:System|Warning|Error|Note|ERROR)\\] \\[(?P<event_code>MY-\\d{4,8})\\] \\[(?P<cat>\\w{1,16})\\] (?P<event_name>[^\\r\\n]{1,1023})",
+      "vendor": "Oracle",
+      "product": "MySQL",
+      "examples": [
+        {
+          "line": "2026-12-24T10:11:12.572158Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections.",
+          "expect": {
+            "event_code": "MY-010931",
+            "cat": "Server"
+          }
+        }
+      ]
+    }
+  ]
+}

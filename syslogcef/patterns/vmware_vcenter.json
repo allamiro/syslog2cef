@@ -87,6 +87,60 @@
           }
         }
       ]
+    },
+    {
+      "name": "vmware_vcenter_event",
+      "description": "Any other event of vCenter. The user is left out of failed logins, whose name anyone can type.",
+      "match": "msg",
+      "contains": [
+        "Event ["
+      ],
+      "regex": "^(?:(?:info|warning|error|verbose) \\w{1,32}\\[\\w{1,16}\\] \\[Originator@\\d{1,8}[^\\[\\]]{0,256}\\] )?Event \\[\\d{1,12}\\] \\[[^\\[\\]]{1,16}\\] \\[[^\\[\\]]{1,40}\\] \\[(?:[\\w.-]{1,64}\\.)?(?P<event_code>\\w{1,128})\\] \\[\\w{1,16}\\](?: \\[(?P<duser>[^\\s\\[\\]]{1,256})\\](?! .{0,4096}(?:[Ff]ailed login|[Cc]annot login|[Ii]nvalid user))| \\[[^\\[\\]]{0,256}\\])(?=.{0,1024}? \\[\\d{1,12}\\] \\[(?P<event_name>[^\\r\\n]{1,1000}[^\\]\\r\\n]))",
+      "vendor": "VMware",
+      "product": "vCenter",
+      "examples": [
+        {
+          "line": "<14>1 2026-12-24T10:11:12Z vcenter vpxd 58650 - - Event [575802] [1-1] [2026-12-24T10:11:12.299219Z] [vim.event.VmPoweredOnEvent] [info] [EXAMPLE\\alice] [Home] [575802] [web01 on esxi01.example.com in Home is powered on]",
+          "expect": {
+            "duser": "EXAMPLE\\alice",
+            "event_code": "VmPoweredOnEvent",
+            "event_name": "web01 on esxi01.example.com in Home is powered on"
+          }
+        },
+        {
+          "line": "<14>1 2026-12-24T10:11:12Z vcenter vpxd 58650 - - Event [575801] [1-1] [2026-12-24T10:11:12.298457Z] [vim.event.EventEx] [error] [] [Home] [575801] [Alarm 'Host error' on esxi01.example.com triggered by event 575800]",
+          "expect": {
+            "event_code": "EventEx"
+          }
+        }
+      ]
+    },
+    {
+      "name": "vmware_vcenter_authorization",
+      "description": "Rights checked by the appliance management of vCenter.",
+      "match": "msg",
+      "contains": [
+        "Authorization Result: User="
+      ],
+      "regex": "^(?:[\\dT:.-]{19,30}: )?INFO Authorization Result: User=(?P<duser>[^\\s,]{1,256}), priv=(?P<event_name>\\w{1,128}), authorized=(?P<act>True|False)\\s*$",
+      "values": {
+        "act": {
+          "True": "permitted",
+          "False": "denied"
+        }
+      },
+      "vendor": "VMware",
+      "product": "vCenter",
+      "examples": [
+        {
+          "line": "<14>1 2026-12-24T10:11:12.802908+00:00 vcenter applmgmt-audit - - - 2026-12-24T10:11:12.802: INFO Authorization Result: User=alice@vsphere.local, priv=ModifyConfiguration, authorized=True",
+          "expect": {
+            "duser": "alice@vsphere.local",
+            "event_name": "ModifyConfiguration",
+            "act": "permitted"
+          }
+        }
+      ]
     }
   ]
 }

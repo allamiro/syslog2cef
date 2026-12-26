@@ -1,0 +1,68 @@
+{
+  "patterns": [
+    {
+      "name": "microsoft_sql_server_login",
+      "description": "Logins to Microsoft SQL Server, from its error log or the Windows event log.",
+      "match": "msg",
+      "contains": [
+        " for user '",
+        "[CLIENT: "
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d\\d )?(?:(?:Logon|spid\\d{1,6}s?) {1,16})?(?P<event_name>Login (?P<act>failed|succeeded) for user) '(?P<duser>[^']{1,128})'\\.(?: (?:Reason: )?(?P<reason>(?:[^'\\[\\]]{1,256}|Failed to open the (?:explicitly specified )?database '[^']{1,128}'(?: configured in the login object[\\w ]{0,80})?)\\.))? ?\\[CLIENT: (?:(?P<src>[0-9A-Fa-f:.]{2,45})|[^\\[\\]]{1,64})\\]\\s*$",
+      "values": {
+        "act": {
+          "failed": "denied",
+          "succeeded": "permitted"
+        }
+      },
+      "vendor": "Microsoft",
+      "product": "SQL Server",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12.07 Logon       Login failed for user 'alice'. Reason: Password did not match that for the login provided. [CLIENT: 192.0.2.30]",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "alice",
+            "act": "denied",
+            "reason": "Password did not match that for the login provided."
+          }
+        },
+        {
+          "line": "<13>Dec 24 10:11:12 db1 MSSQLSERVER: Login succeeded for user 'EXAMPLE\\alice'. Connection made using Windows authentication. [CLIENT: 192.0.2.30]",
+          "expect": {
+            "src": "192.0.2.30",
+            "duser": "EXAMPLE\\alice",
+            "act": "permitted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "microsoft_sql_server_login_other",
+      "description": "Logins to Microsoft SQL Server with a name that cannot be told from the text.",
+      "match": "msg",
+      "contains": [
+        " for user '",
+        "[CLIENT: "
+      ],
+      "regex": "^(?:\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d\\d )?(?:(?:Logon|spid\\d{1,6}s?) {1,16})?(?P<event_name>Login (?P<act>failed|succeeded) for user) '[^\\r\\n]{0,1024}\\[CLIENT: (?:(?P<src>[0-9A-Fa-f:.]{2,45})|[^\\[\\]]{1,64})\\]\\s*$",
+      "values": {
+        "act": {
+          "failed": "denied",
+          "succeeded": "permitted"
+        }
+      },
+      "vendor": "Microsoft",
+      "product": "SQL Server",
+      "examples": [
+        {
+          "line": "2026-12-24 10:11:12.07 Logon       Login failed for user 'a'. Reason: x. [CLIENT: 203.0.113.5]'. Reason: Could not find a login matching the name provided. [CLIENT: 192.0.2.30]",
+          "expect": {
+            "src": "192.0.2.30",
+            "act": "denied"
+          }
+        }
+      ]
+    }
+  ]
+}

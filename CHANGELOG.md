@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- Events of the products listed under Added had the header `Linux|Syslog` and
+  the event class ID `linux.syslog`. They now have the vendor, the product and
+  the event ID of the device, and the name of the syslog host moves from `shost`
+  to `dvchost`. Adapt SIEM rules that select on these.
+
+### Added
+
+- Logins to databases: refused logins of MySQL and MariaDB, failed and
+  successful logins of Microsoft SQL Server and MongoDB. The address, the user
+  and the verdict are reported. They were left in the message only.
+- Every event of VMware vCenter has its own event class ID, such as
+  `VmPoweredOnEvent`, and the user. Only logins and file transfers had.
+- Pattern files for the audit logs of Jira and Confluence Cloud, Cisco Firepower
+  Management Center and Cursor, for Jamf Protect and Compliance Reporter, Juniper
+  NetScreen, MongoDB, the error log of MySQL 8 and Tanium, and for Cloudflare
+  audit logs from the API.
+
+### Fixed
+
+- A JSON record with a comma after it, as in a list with one record per line,
+  was not read as JSON. MySQL Enterprise Audit writes its log like this.
+- The later parts of a long Cisco ISE message were not recognized when two
+  spaces came before the first field, or when a part started within a value.
+
 ## [0.10.0] - 2026-12-26
 
 ### Security

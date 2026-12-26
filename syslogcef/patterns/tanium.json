@@ -1,0 +1,114 @@
+{
+  "patterns": [
+    {
+      "name": "tanium_threat_response",
+      "description": "Alerts of Tanium Threat Response.",
+      "match": "msg",
+      "contains": [
+        "\"Computer IP\"",
+        "\"Computer Name\"",
+        "Id\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"Computer IP\" ?:)(?=.{0,20000}\"Computer Name\" ?:)(?=.{0,20000}\"(?:Alert|Event) Id\" ?:)",
+      "format": "json",
+      "fields": {
+        "src": "Computer IP",
+        "shost": "Computer Name",
+        "duser": [
+          "Match Details.match.properties.process.user",
+          "User Name"
+        ],
+        "dst": "Match Details.match.properties.remote_ip",
+        "dpt": "Match Details.match.properties.remote_port",
+        "event_code": [
+          "Event Name",
+          "Intel Type"
+        ],
+        "event_name": [
+          "Intel Name",
+          "Event Name"
+        ],
+        "externalId": [
+          "Alert Id",
+          "Event Id"
+        ]
+      },
+      "vendor": "Tanium",
+      "product": "Threat Response",
+      "examples": [
+        {
+          "line": "{\"Alert Id\":\"a-1\",\"Timestamp\":\"2026-12-24T10:11:12.609Z\",\"Computer Name\":\"pc1.example.com\",\"Computer IP\":\"192.0.2.30\",\"Intel Id\":714,\"Intel Type\":\"openioc\",\"Intel Name\":\"Netsh discovery\",\"Match Details\":{}}",
+          "expect": {
+            "src": "192.0.2.30",
+            "shost": "pc1.example.com",
+            "event_code": "openioc",
+            "event_name": "Netsh discovery",
+            "externalId": "a-1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tanium_audit",
+      "description": "Audit log of Tanium Threat Response.",
+      "match": "msg",
+      "contains": [
+        "\"table\"",
+        "\"userName\"",
+        "\"rowId\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"table\" ?:)(?=.{0,20000}\"rowId\" ?:)(?=.{0,20000}\"userName\" ?:)(?=.{0,20000}\"action\" ?:)",
+      "format": "json",
+      "fields": {
+        "duser": "userName",
+        "event_code": "table",
+        "event_name": "action",
+        "externalId": "id"
+      },
+      "vendor": "Tanium",
+      "product": "Threat Response",
+      "examples": [
+        {
+          "line": "{\"id\":1181,\"table\":\"LiveConnection\",\"rowId\":null,\"revision\":null,\"state\":\"{}\",\"userId\":5,\"userName\":\"alice\",\"action\":\"create\",\"createdAt\":\"2026-12-24T10:11:12.002Z\",\"updatedAt\":\"2026-12-24T10:11:12.002Z\"}",
+          "expect": {
+            "duser": "alice",
+            "event_code": "LiveConnection",
+            "event_name": "create"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tanium_action",
+      "description": "Actions that Tanium runs on computers.",
+      "match": "msg",
+      "contains": [
+        "\"ActionName\"",
+        "\"PackageName\"",
+        "\"Issuer\""
+      ],
+      "regex": "^\\{(?=.{0,20000}\"ActionName\" ?:)(?=.{0,20000}\"PackageName\" ?:)(?=.{0,20000}\"Issuer\" ?:)(?=.{0,20000}\"ActionId\" ?:)",
+      "format": "json",
+      "fields": {
+        "duser": "Issuer",
+        "event_code": "Status",
+        "event_name": "ActionName",
+        "externalId": "ActionId",
+        "fname": "PackageName"
+      },
+      "vendor": "Tanium",
+      "product": "Core",
+      "examples": [
+        {
+          "line": "{\"Issuer\":\"alice\",\"SourceId\":12,\"ActionName\":\"Deploy Client Support\",\"Command\":\"/bin/true\",\"Approver\":\"bob\",\"Status\":\"Closed\",\"PackageName\":\"Client Support\",\"Comment\":\"\",\"ActionId\":6058}",
+          "expect": {
+            "duser": "alice",
+            "event_name": "Deploy Client Support",
+            "fname": "Client Support",
+            "externalId": "6058"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import re
 import shutil
 import stat
 import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -241,3 +242,80 @@ def test_the_release_key_is_not_given_to_the_debian_build():
     jobs = _jobs(".github/workflows/debian.yml")
     assert "secrets." not in jobs["build"] and "secrets.GPG_PRIVATE_KEY" in jobs["upload"]
     assert _needs(jobs["upload"]) == {"build"} and "github.event_name == 'push'" in jobs["upload"]
+
+
+# --- COPR packages released code only -------------------------------------
+
+
+def _git(repo, *args):
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+    return subprocess.run(["git", "-C", str(repo), *identity, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _commit(repo, version, content, extra_source=None):
+    package = repo / "packaging" / "rpm"
+    package.mkdir(parents=True, exist_ok=True)
+    sources = "Source0:        %{pypi_source syslog2cef}\nSource1:        syslogcef.1\nSource2:        syslogcef@.service\n"
+    if extra_source:
+        sources += f"Source3:        {extra_source}\n"
+        (package / extra_source).write_text(content)
+    (package / "syslog2cef.spec").write_text(f"Name: syslog2cef\nVersion:        {version}\n{sources}")
+    (repo / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n')
+    for name in ("code.py", "packaging/rpm/syslogcef.1", "packaging/rpm/syslogcef@.service"):
+        (repo / name).write_text(content)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", content)
+
+
+def _run_macro(repo, out):
+    """Run the macro as rpkg does, with its helper functions replaced."""
+    out.mkdir()
+    script = (
+        "git_check_repo() { :; }; output() { echo \"$1\"; }; log_error() { echo \"$1\" >&2; }\n"
+        f"source '{_checkout_file('packaging/rpm/rpkg.macros')}'\nsyslog2cef_git_sdist\n"
+    )
+    env = {**os.environ, "GIT_ROOT": str(repo), "INPUT_PATH": str(repo / "packaging/rpm/syslog2cef.spec"), "OUTDIR": str(out)}
+    done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+    packaged = {}
+    for tarball in out.glob("*.tar.gz"):
+        with tarfile.open(tarball) as archive:
+            packaged["code"] = archive.extractfile(f"{tarball.name[:-len('.tar.gz')]}/code.py").read().decode()
+    for name in ("syslogcef.1", "syslogcef@.service", "syslogcef.new"):
+        if (out / name).exists():
+            packaged[name] = (out / name).read_text()
+    return done, packaged
+
+
+@pytest.fixture
+def release_repo(tmp_path):
+    if not shutil.which("git") or not shutil.which("bash"):
+        pytest.skip("needs git and bash")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _commit(repo, "1.0.0", "released")
+    return repo
+
+
+def test_copr_packages_the_tag_between_releases(release_repo, tmp_path):
+    _git(release_repo, "tag", "-a", "v1.0.0", "-m", "1.0.0")
+    _commit(release_repo, "1.0.0", "unreleased", extra_source="syslogcef.new")
+    done, packaged = _run_macro(release_repo, tmp_path / "out")
+    assert done.returncode == 0, done.stderr
+    # A file the release does not have is not written: rpkg links it, as before.
+    assert packaged == {"code": "released", "syslogcef.1": "released", "syslogcef@.service": "released"}
+
+
+def test_copr_packages_the_pushed_commit_while_the_version_has_no_tag(release_repo, tmp_path):
+    _git(release_repo, "tag", "-a", "v1.0.0", "-m", "1.0.0")
+    _commit(release_repo, "1.1.0", "next")
+    done, packaged = _run_macro(release_repo, tmp_path / "out")
+    assert done.returncode == 0, done.stderr
+    assert packaged == {"code": "next", "syslogcef.1": "next", "syslogcef@.service": "next"}
+
+
+def test_copr_build_fails_when_the_versions_disagree(release_repo, tmp_path):
+    (release_repo / "pyproject.toml").write_text('version = "2.0.0"\n')
+    _git(release_repo, "commit", "-q", "-a", "-m", "wrong")
+    done, packaged = _run_macro(release_repo, tmp_path / "out")
+    assert done.returncode != 0 and "does not match" in done.stderr and not packaged

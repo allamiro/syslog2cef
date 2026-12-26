@@ -39,20 +39,26 @@ The built package appears under `~/rpmbuild/RPMS/noarch/`.
 The [COPR project](https://copr.fedorainfracloud.org/coprs/allamiro/syslogcef/)
 rebuilds the package on every push to `main`, using rpkg with this
 directory as the package directory. Because that happens before a new
-version reaches PyPI (and for commits that never do), `rpkg.macros`
-provides the `syslog2cef_git_sdist` macro, invoked from a comment line in
-the spec, which generates `syslog2cef-X.Y.Z.tar.gz` from the git tree at
-`HEAD`. rpm only downloads sources that are missing, so the build never
+version reaches PyPI, `rpkg.macros` provides the `syslog2cef_git_sdist`
+macro, invoked from a comment line in the spec, which generates
+`syslog2cef-X.Y.Z.tar.gz` from git. rpm only downloads sources that are missing, so the build never
 contacts PyPI. Outside rpkg the line is an ordinary comment and the spec
 builds from the PyPI sdist as above. The macro fails the build if the spec
 `Version:` and the `pyproject.toml` version disagree, so bump both together.
+
+Only released code is packaged. When the tag `vX.Y.Z` of the spec `Version:`
+exists, the tarball, the man page, the units and the configuration files come
+from that tag, so a rebuild between two releases gives the released package
+again. Without the tag the version is being released, and the pushed commit is
+packaged. The spec itself is always the pushed one: raise `Release:` when a
+change to it must reach installed systems before the next version.
 
 To reproduce a COPR build locally:
 
 ```bash
 sudo dnf install rpkg
 cd packaging/rpm
-rpkg srpm --outdir /tmp/out          # SRPM with the tarball built from git
+rpkg srpm --outdir /tmp/out          # SRPM of the tag, or of HEAD without a tag
 rpmbuild --rebuild /tmp/out/syslog2cef-*.src.rpm
 ```
 

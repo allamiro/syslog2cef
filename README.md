@@ -113,7 +113,7 @@ that name is retired, so pull `ghcr.io/allamiro/syslog2cef` instead.
 
 Fedora, RHEL/Alma/Rocky 9 and 10, and CentOS Stream users can install
 from the [COPR repository](https://copr.fedorainfracloud.org/coprs/allamiro/syslogcef/),
-which rebuilds automatically from every commit:
+which has every release:
 
 ```bash
 sudo dnf copr enable allamiro/syslogcef

@@ -16,29 +16,46 @@
           "protoPayload.authenticationInfo.principalEmail",
           "protoPayload.authenticationInfo.principalSubject"
         ],
-        "act": "protoPayload.authorizationInfo.0.granted",
         "event_code": "protoPayload.methodName",
         "event_name": "protoPayload.methodName",
         "cat": "protoPayload.serviceName",
-        "reason": "protoPayload.status.message",
+        "reason": [
+          "protoPayload.status.message",
+          "protoPayload.status.code"
+        ],
         "requestClientApplication": "protoPayload.requestMetadata.callerSuppliedUserAgent",
         "externalId": "insertId"
       },
       "values": {
-        "act": {
-          "true": "permitted",
-          "false": "denied"
+        "reason": {
+          "0": "OK",
+          "1": "CANCELLED",
+          "2": "UNKNOWN",
+          "3": "INVALID_ARGUMENT",
+          "4": "DEADLINE_EXCEEDED",
+          "5": "NOT_FOUND",
+          "6": "ALREADY_EXISTS",
+          "7": "PERMISSION_DENIED",
+          "8": "RESOURCE_EXHAUSTED",
+          "9": "FAILED_PRECONDITION",
+          "10": "ABORTED",
+          "11": "OUT_OF_RANGE",
+          "12": "UNIMPLEMENTED",
+          "13": "INTERNAL",
+          "14": "UNAVAILABLE",
+          "15": "DATA_LOSS",
+          "16": "UNAUTHENTICATED"
         }
       },
       "vendor": "Google",
       "product": "Cloud Audit Logs",
       "examples": [
         {
-          "line": "{\"insertId\":\"a1\",\"logName\":\"projects/example/logs/x\",\"receiveTimestamp\":\"2026-12-24T10:11:13Z\",\"timestamp\":\"2026-12-24T10:11:12Z\",\"resource\":{\"type\":\"project\"},\"protoPayload\":{\"authenticationInfo\":{\"principalEmail\":\"alice@example.com\"},\"requestMetadata\":{\"callerIp\":\"192.0.2.30\"},\"serviceName\":\"compute.googleapis.com\",\"methodName\":\"v1.compute.instances.delete\",\"authorizationInfo\":[{\"permission\":\"compute.instances.delete\",\"granted\":true}]}}",
+          "line": "{\"insertId\":\"a1\",\"logName\":\"projects/example/logs/x\",\"receiveTimestamp\":\"2026-12-24T10:11:13Z\",\"timestamp\":\"2026-12-24T10:11:12Z\",\"resource\":{\"type\":\"project\"},\"protoPayload\":{\"authenticationInfo\":{\"principalEmail\":\"alice@example.com\"},\"requestMetadata\":{\"callerIp\":\"192.0.2.30\"},\"serviceName\":\"compute.googleapis.com\",\"methodName\":\"v1.compute.instances.delete\",\"authorizationInfo\":[{\"permission\":\"compute.instances.get\",\"granted\":true},{\"permission\":\"compute.instances.delete\",\"granted\":false}],\"status\":{\"code\":7}}}",
           "expect": {
             "src": "192.0.2.30",
             "duser": "alice@example.com",
-            "act": "permitted",
+            "reason": "PERMISSION_DENIED",
             "event_code": "v1.compute.instances.delete"
           }
         }

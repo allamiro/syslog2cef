@@ -122,3 +122,12 @@ def test_pulse_secure_names_are_not_read_as_text(name):
     assert users(line).get("src") in (None, "192.0.2.30")
     assert users(line).get("act") != "permitted"
     assert "duser" not in users(line)
+
+
+def test_google_cloud_does_not_call_a_refused_request_permitted():
+    # The first permission was granted, the second one was not.
+    line = ('{"insertId":"i1","logName":"projects/p/logs/cloudaudit.googleapis.com%2Factivity","protoPayload":{"methodName":"m","requestMetadata":{"callerIp":"192.0.2.30"},'
+            '"authorizationInfo":[{"granted":true},{"granted":false}],"status":{"code":7}}}')
+    head = convert_line(line).split(" cs1Label=")[0]
+    assert head.startswith("CEF:0|Google|Cloud Audit Logs|")
+    assert " act=" not in head and " reason=PERMISSION_DENIED" in head

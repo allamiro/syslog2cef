@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   openSUSE. The `fcNN` file works on that Fedora release only.
 - Every release page starts with the install command of each package, and the
   container, PyPI, Debian and the release page are linked under "Deployments".
+- `brew install allamiro/tap/syslog2cef` installs the converter on macOS and
+  Linux from a [Homebrew tap](https://github.com/allamiro/homebrew-tap) that
+  follows the releases.
 
 ### Changed
 

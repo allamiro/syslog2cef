@@ -58,6 +58,26 @@ docker run -i ghcr.io/allamiro/syslog2cef < /var/log/syslog
 Releases before 0.4.1 published the image as `ghcr.io/allamiro/syslogcef`;
 that name is retired, so pull `ghcr.io/allamiro/syslog2cef` instead.
 
+## Homebrew
+
+On macOS and Linux:
+
+```bash
+brew install allamiro/tap/syslog2cef
+```
+
+To use the short name, add the tap once:
+
+```bash
+brew tap allamiro/tap
+brew trust --tap allamiro/tap
+brew install syslog2cef
+```
+
+The [tap](https://github.com/allamiro/homebrew-tap) follows the releases on PyPI
+within a few hours, after installing and testing each one on macOS and Linux.
+The formula installs the command only, without a service.
+
 ## COPR repository
 
 Fedora, RHEL/Alma/Rocky 9 and 10, and CentOS Stream users can install

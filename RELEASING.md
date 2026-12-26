@@ -58,6 +58,10 @@ by hand. A push after a release packages the tag of that release again, never
 the unreleased commits. While a version has no tag, the pushed commit is
 packaged, so tag the merge commit of the version bump right away.
 
+The [Homebrew tap](https://github.com/allamiro/homebrew-tap) looks for a new
+release on PyPI every four hours, installs and tests it on macOS and Linux, and
+then changes its formula. To skip the wait, start its workflow "Formula" by hand.
+
 ## One-Time Setup
 
 ### PyPI publishing

@@ -67,6 +67,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     container: debian:sid
+    environment:
+      name: debian
+      url: https://mentors.debian.net/package/syslog2cef/
     env:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

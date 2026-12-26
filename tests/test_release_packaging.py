@@ -319,3 +319,41 @@ def test_copr_build_fails_when_the_versions_disagree(release_repo, tmp_path):
     _git(release_repo, "commit", "-q", "-a", "-m", "wrong")
     done, packaged = _run_macro(release_repo, tmp_path / "out")
     assert done.returncode != 0 and "does not match" in done.stderr and not packaged
+
+
+# --- the RPM for every distribution ----------------------------------------
+
+
+def test_the_launcher_runs_the_first_python_that_is_new_enough(tmp_path):
+    launcher = _checkout_file("packaging/rpm-any/syslogcef.sh").read_text()
+    for name, version in (("python3", 6), ("python3.12", 12), ("python3.11", 11)):
+        fake = tmp_path / name
+        fake.write_text(f'#!/bin/sh\n[ "$1" = -S ] && exit {int(version < 9)}\necho {name} "$@"\n')
+        fake.chmod(0o755)
+    script = tmp_path / "syslogcef"
+    script.write_text(launcher.replace("/usr/bin/", f"{tmp_path}/"))
+    run = subprocess.run(["sh", str(script), "--mode", "a b"], capture_output=True, text=True)
+    assert run.stdout == "python3.12 -s /usr/lib/syslog2cef/syslogcef --mode a b\n"
+    for name in ("python3.12", "python3.11"):
+        (tmp_path / name).unlink()
+    run = subprocess.run(["sh", str(script)], capture_output=True, text=True)
+    assert run.returncode == 1
+    assert "needs Python 3.9 or later" in run.stderr
+
+
+def test_both_rpms_install_the_same_files_for_the_service():
+    fedora = _checkout_file("packaging/rpm/syslog2cef.spec").read_text()
+    everywhere = _checkout_file("packaging/rpm-any/syslog2cef-any.spec").read_text()
+    for name in ("syslogcef.service", "syslogcef@.service", "syslogcef.conf", "syslogcef-instance.conf",
+                 "syslogcef.logrotate", "syslogcef.sysusers", "syslogcef.1"):
+        assert name in fedora and name in everywhere, name
+
+
+def test_release_page_names_files_that_the_release_builds():
+    text = _checkout_file(".github/release-install.md").read_text()
+    workflow = _checkout_file(".github/workflows/release.yml").read_text()
+    assert ".github/release-install.md" in workflow
+    assert "syslog2cef-VERSION-1.any.noarch.rpm" in text
+    assert "Release:        1.any" in _checkout_file("packaging/rpm-any/syslog2cef-any.spec").read_text()
+    # Every other mention of a version is a placeholder that the release fills in.
+    assert not re.search(r"syslog2cef[-_:=]+\d", text)

@@ -1,0 +1,2 @@
+packaging/rpm/syslogcef.service usr/lib/systemd/system
+packaging/rpm/syslogcef@.service usr/lib/systemd/system

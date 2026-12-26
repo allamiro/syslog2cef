@@ -227,6 +227,23 @@ def test_fuzz_corpus_exercises_rsyslog_json_priority_and_program_fields():
     assert any(e.pri is not None and e.app and e.ts for e in events)
 
 
+# --- Debian source package ------------------------------------------------
+
+
+def test_debian_changelog_has_the_version():
+    changelog = _checkout_file("packaging/debian/official/debian/changelog").read_text()
+    pyproject = _checkout_file("pyproject.toml").read_text()
+    version = re.search(r'^version = "([^"]+)"', pyproject, flags=re.M).group(1)
+    assert re.match(rf"syslog2cef \({re.escape(version)}-\d+\) unstable; ", changelog)
+
+
+def test_the_release_key_is_not_given_to_the_debian_build():
+    # The build installs and runs many packages, also for pull requests.
+    jobs = _jobs(".github/workflows/debian.yml")
+    assert "secrets." not in jobs["build"] and "secrets.GPG_PRIVATE_KEY" in jobs["upload"]
+    assert _needs(jobs["upload"]) == {"build"} and "github.event_name == 'push'" in jobs["upload"]
+
+
 # --- COPR packages released code only -------------------------------------
 
 

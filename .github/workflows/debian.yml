@@ -1,0 +1,84 @@
+name: Debian package
+
+# Builds the package for the official Debian archive on Debian sid, installs
+# and tests it. A release tag also signs it and uploads it to
+# mentors.debian.net, where Debian developers take packages from. See
+# packaging/debian/official/README.md.
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "packaging/debian/**"
+      - "packaging/rpm/syslogcef*"
+      - ".github/workflows/debian.yml"
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Sign and upload to mentors.debian.net"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test on Debian sid
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: debian:sid
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -q
+          apt-get install -yq --no-install-recommends \
+            build-essential ca-certificates debhelper devscripts dh-python git lintian \
+            pybuild-plugin-pyproject python3-all python3-hypothesis python3-pytest python3-setuptools
+      - uses: actions/checkout@v7
+        with:
+          # The upstream tarball is made from the tag of the version.
+          fetch-depth: 0
+      - name: Build the source and binary packages
+        # Not as root, like the machines of Debian.
+        run: |
+          useradd --create-home builder
+          chown -R builder .
+          install -d -o builder out
+          su builder -c 'bash packaging/debian/build-source-package.sh out'
+      - name: Install the package and run its tests
+        run: |
+          apt-get install -yq --no-install-recommends ./out/syslog2cef_*_all.deb
+          su builder -c '
+            set -e
+            for test in convert upstream; do
+              AUTOPKGTEST_TMP="$(mktemp -d)" sh packaging/debian/official/debian/tests/$test
+            done'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debian-source
+          path: out/*
+
+  upload:
+    name: Sign and upload to mentors.debian.net
+    needs: build
+    if: github.repository == 'allamiro/syslog2cef' && (github.event_name == 'push' || inputs.upload)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: debian:sid
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - name: Install upload tools
+        run: |
+          apt-get update -q
+          apt-get install -yq --no-install-recommends ca-certificates devscripts dput gnupg
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: debian-source
+          path: out
+      - name: Sign and upload
+        run: bash packaging/debian/sign-and-upload.sh out

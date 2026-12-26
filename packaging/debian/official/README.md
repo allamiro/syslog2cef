@@ -46,7 +46,11 @@ first version that enters Debian.
 
 ## Later versions
 
-Add an entry for the version to `debian/changelog` in the pull request of the
+Until Debian has accepted a first version, change the version and date of the one
+entry in `debian/changelog`: reviewers expect a single "Initial release", and it
+closes the ITP.
+
+Afterwards, add an entry for the version to `debian/changelog` in the pull request of the
 version bump (`dch -v X.Y.Z-1 "New upstream release."`; a test checks it). The
 release tag does the rest. Tell the sponsor that the new version is there.
 

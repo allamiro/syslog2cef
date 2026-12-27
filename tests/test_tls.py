@@ -200,6 +200,39 @@ def counted(text):
 def test_counted_messages_need_no_newline():
     data = counted("<13>one ü") + counted("<13>two") + b"<13>three\n" + counted("<13>four")
     assert net._split_messages(data) == (["<13>one ü".encode(), b"<13>two", b"<13>three", b"<13>four"], b"")
+    assert net._split_messages(counted("<13>a\nb") + b"<13>c\n") == ([b"<13>a\nb", b"<13>c"], b"")
+
+
+def test_a_counted_message_keeps_its_line_breaks():
+    from syslogcef import convert_line
+
+    text = "<34>1 2026-10-11T22:14:15.003Z web1 app 77 - - Traceback:\n  File x, line 1\r\n"
+    receiver = Receiver(2)
+    raw = client_context(ca=ROOT).wrap_socket(socket.create_connection(("127.0.0.1", receiver.port)), server_hostname="localhost")
+    raw.sendall(counted(text) + counted("<13>next"))
+    raw.close()
+    first, second = receiver.result()
+    assert (first, second) == (text.rstrip(), "<13>next")
+    record = convert_line(first)
+    assert "\n" not in record
+    assert "|msg=Traceback:\\n  File x, line 1 shost=web1 " in record and " sproc=app " in record
+
+
+def test_an_unfinished_counted_message_is_discarded():
+    lines = []
+
+    def send(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as cut:
+            cut.sendall(b"100 <13>1 2026-12-27T00:00:00Z host app - - - truncated")
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as plain:
+            plain.sendall(b"<13>a line without its newline")
+
+    def ready(port):
+        threading.Thread(target=send, args=(port,), daemon=True).start()
+
+    for line in listen_lines("tcp", "127.0.0.1", 0, max_messages=1, ready_callback=ready):
+        lines.append(line)
+    assert lines == ["<13>a line without its newline"]
 
 
 def test_a_counted_message_is_complete_only_with_its_last_byte():

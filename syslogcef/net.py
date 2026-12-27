@@ -202,7 +202,8 @@ def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[s
 def _split_messages(data: bytes) -> Tuple[List[bytes], bytes]:
     """The complete messages in ``data``, and what is left of it.
 
-    A message ends with a newline, or states its length in front.
+    A message ends with a newline, or states its length in front. One that
+    states its length is one message, whatever it holds.
     """
     messages = []
     start = 0
@@ -213,7 +214,7 @@ def _split_messages(data: bytes) -> Tuple[List[bytes], bytes]:
             if end - start <= MAX_TCP_BUFFER:
                 if end > len(data):
                     break
-                messages.extend(data[counted.end():end].splitlines())
+                messages.append(data[counted.end():end])
                 start = end
                 continue
         end = data.find(b"\n", start)
@@ -279,6 +280,12 @@ class _Handshakes:
             )
             self._failed = 0
             self._last_warning = now
+
+
+def _unfinished(rest: bytes) -> bool:
+    """True if ``rest`` starts a message that states more bytes than came."""
+    counted = _COUNTED_RE.match(rest)
+    return bool(counted) and len(counted.group(0)) + int(counted.group(1)) <= MAX_TCP_BUFFER
 
 
 def _peer(sock: socket.socket) -> str:
@@ -437,8 +444,9 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
                 if data is None:
                     continue
                 if not data:
-                    line = drop(sock).decode("utf-8", "replace").strip()
-                    if line and whole:
+                    rest = drop(sock)
+                    line = rest.decode("utf-8", "replace").strip()
+                    if line and whole and not _unfinished(rest):
                         yield line
                         count += 1
                     continue
@@ -450,7 +458,7 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
                     )
                     drop(sock)
                 for raw in messages:
-                    line = raw.decode("utf-8", "replace").rstrip("\r")
+                    line = raw.decode("utf-8", "replace").rstrip("\r\n")
                     if line.strip():
                         yield line
                         count += 1

@@ -16,7 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A destination is verified in full by default; `--send-verify ca` leaves out
   the host name and `--send-verify none` everything.
 - The TCP receiver reads messages that state their length instead of ending with
-  a newline (RFC 5425, RFC 6587), as rsyslog and syslog-ng can send them.
+  a newline (RFC 5425, RFC 6587), as rsyslog and syslog-ng can send them. Such a
+  message stays one event when it holds line breaks, which become `\n` in the
+  record.
 
 ### Changed
 

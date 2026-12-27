@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import socket
 import ssl
+import struct
 import threading
 import time
 from pathlib import Path
@@ -170,16 +171,26 @@ def test_senders_are_filtered_before_the_handshake(no_delays):
     assert receiver.lines == []
 
 
-def test_a_cut_connection_leaves_no_half_message():
+@pytest.mark.parametrize("cut_by", ["end", "reset"])
+def test_a_cut_connection_leaves_no_half_message(cut_by):
     receiver = Receiver(3)
     context = client_context(ca=ROOT)
 
     def connect():
         return context.wrap_socket(socket.create_connection(("127.0.0.1", receiver.port), timeout=5), server_hostname="localhost")
 
+    # Without the closing message of TLS, as somebody on the way would do it.
     cut = connect()
-    cut.sendall(b"<13>whole\n<13>only the sta")
-    cut.close()  # without the closing message of TLS, as an attacker would
+    cut.sendall(b"<13>whole\n")
+    limit = time.monotonic() + 5
+    while not receiver.lines and time.monotonic() < limit:
+        time.sleep(0.01)
+    cut.sendall(b"<13>only the sta")
+    if cut_by == "end":
+        cut.shutdown(socket.SHUT_WR)  # the end of TCP only
+    else:
+        cut.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        cut.close()
     ended = connect()
     ended.sendall(b"<13>also whole\n<13>last")
     try:
@@ -188,6 +199,14 @@ def test_a_cut_connection_leaves_no_half_message():
         pass  # the receiver need not answer
     ended.close()
     assert receiver.result() == ["<13>whole", "<13>also whole", "<13>last"]
+    cut.close()
+
+
+def test_the_end_of_a_connection_is_never_guessed():
+    # Python 3.9 and 3.10 ask OpenSSL 3 to take a connection that just ends
+    # for one that was closed properly.
+    for context in (server_context(*RECEIVER), client_context(ca=ROOT)):
+        assert not context.options & getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
 
 
 # --- messages that state their length (RFC 5425, RFC 6587) --------------------

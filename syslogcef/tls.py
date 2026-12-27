@@ -63,6 +63,10 @@ def _context(protocol: int) -> ssl.SSLContext:
     context = ssl.SSLContext(protocol)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.options |= ssl.OP_NO_COMPRESSION | getattr(ssl, "OP_NO_RENEGOTIATION", 0)
+    # Python 3.9 and 3.10 ask OpenSSL 3 to take a connection that just ends
+    # for one that was closed properly. Then nobody could tell a message that
+    # was cut on the way from a whole one.
+    context.options &= ~getattr(ssl, "OP_IGNORE_UNEXPECTED_EOF", 0)
     return context
 
 

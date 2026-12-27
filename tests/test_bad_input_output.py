@@ -7,6 +7,7 @@ import os
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -114,6 +115,51 @@ def test_a_port_in_use_is_explained(proto, kind, options):
         result = run("--listen", endpoint, *options)
     assert result.returncode == 1
     assert result.stderr.decode().strip() == f"syslogcef: cannot listen on {endpoint}: Address already in use"
+
+
+def test_a_port_in_use_leaves_the_output_alone(tmp_path):
+    output = tmp_path / "archive.cef"
+    output.write_text("kept\n")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        endpoint = f"tcp:127.0.0.1:{taken.getsockname()[1]}"
+        result = run("--listen", endpoint, "--output", output)
+    assert result.returncode == 1
+    assert result.stderr.decode().strip() == f"syslogcef: cannot listen on {endpoint}: Address already in use"
+    assert output.read_text() == "kept\n"
+
+
+def test_the_service_starts_as_a_receiver(tmp_path):
+    # The unit always passes --tail. With INPUT_FILE left empty and --listen in
+    # EXTRA_ARGS, as syslogcef.conf describes it, the run ended with an error.
+    unit = (ROOT / "packaging" / "rpm" / "syslogcef.service").read_text()
+    command = next(line for line in unit.splitlines() if line.startswith("ExecStart=")).split("=", 1)[1]
+    assert command == "/usr/bin/syslogcef $INPUT_FILE --tail --append --output ${OUTPUT_FILE} $EXTRA_ARGS"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    output = tmp_path / "events.cef"
+    output.write_text("kept\n")
+    settings = {"$INPUT_FILE": [], "${OUTPUT_FILE}": [str(output)], "$EXTRA_ARGS": ["--listen", f"udp:127.0.0.1:{port}"]}
+    arguments = [word for part in command.split()[1:] for word in settings.get(part, [part])]
+    service = subprocess.Popen(
+        [sys.executable, "-m", "syslogcef", *arguments], stderr=subprocess.PIPE,
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            limit = time.monotonic() + 20
+            while output.read_text() == "kept\n" and service.poll() is None and time.monotonic() < limit:
+                sender.sendto(LINE.encode() + b"started", ("127.0.0.1", port))
+                time.sleep(0.1)
+        assert service.poll() is None, service.stderr.read().decode()
+        records = output.read_text().splitlines()
+        assert records[0] == "kept" and records[1].startswith("CEF:0|") and "msg=started" in records[1]
+    finally:
+        service.kill()
+        service.wait(10)
+        service.stderr.close()
 
 
 @pytest.mark.parametrize("lines", [1, 20000])

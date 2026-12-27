@@ -751,7 +751,7 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--listen-ca", metavar="FILE", help="Accept only senders with a certificate issued by an authority (CA) in this PEM file; without it senders are not asked for one")
     parser.add_argument("--send", metavar="URL", help="Forward CEF records to udp://HOST:PORT, tcp://HOST:PORT or tls://HOST:PORT (newline-delimited, with reconnect), or kafka://BROKER:PORT/TOPIC (requires the kafka extra)")
     parser.add_argument("--send-ca", metavar="FILE", help="Trust the authorities (CA chain) in this PEM file for --send tls://, instead of those of the system")
-    parser.add_argument("--send-verify", choices=("full", "ca", "none"), help="What to check about the destination of --send tls://: its certificate chain and host name (full, the default), the chain only (ca), or nothing (none)")
+    parser.add_argument("--send-verify", choices=("full", "ca", "none"), help="What to check about the destination of --send tls://: its certificate chain and host name (full, the default), the chain only (ca, with --send-ca), or nothing (none)")
     parser.add_argument("--send-cert", metavar="FILE", help="Certificate to present to a destination of --send tls:// that asks for one, a PEM file")
     parser.add_argument("--send-key", metavar="FILE", help="Private key of --send-cert, if it is not in the same file")
     parser.add_argument("--syslog-header", action="store_true", help="Put a syslog header (time and host of the event) in front of each record sent with --send udp://, tcp:// or tls://, for collectors that need one")
@@ -801,7 +801,9 @@ def _main(argv: Optional[list[str]] = None) -> int:
         parser.error("--listen tls:PORT requires --listen-cert FILE")
     if args.listen and args.paths:
         parser.error("--listen replaces file input; remove the positional paths")
-    if args.tail and not args.paths:
+    if args.tail and not args.paths and not args.listen:
+        # With --listen it has nothing to follow: the service passes --tail
+        # always, and reads from the network when no file is named.
         parser.error("--tail requires input file paths")
     if args.explain:
         for flag, given in (("--send", args.send), ("--output", args.output), ("--multiprocess", args.multiprocess)):

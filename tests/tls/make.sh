@@ -48,3 +48,8 @@ for name in receiver misnamed sender; do
 done
 cat "$work/outsider.pem" "$work/outsider.key" > outsider.pem
 openssl pkcs8 -topk8 -in "$work/receiver.key" -passout pass:test -out encrypted.key
+
+# A certificate that names its host in the subject only, as old ones do.
+openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$work/nameless.key"
+openssl req -new -x509 -key "$work/nameless.key" -subj "/CN=localhost" -days "$days" -sha256 -out "$work/nameless.pem"
+cat "$work/nameless.pem" "$work/nameless.key" > nameless.pem

@@ -48,7 +48,9 @@ is not given, lines are read from standard input.
 .B \-\-tail
 Follow the input files like
 .BR "tail \-f" ;
-all given files are tailed concurrently.
+all given files are tailed concurrently. With
+.B \-\-listen
+there is nothing to follow, and the option changes nothing.
 .TP
 .BI \-\-listen " PROTO:PORT"
 Receive syslog over the network instead of reading files or standard
@@ -248,7 +250,8 @@ destination:
 .B full
 (the default) its certificate chain and host name,
 .B ca
-the chain only,
+the chain only, which needs
+.BR \-\-send\-ca ,
 .B none
 nothing. With
 .B none

@@ -14,7 +14,7 @@ import re
 import selectors
 import socket
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Callable, Iterable, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Iterable, Iterator, List, Optional, Tuple, Union
 
 import time as _time
 
@@ -47,6 +47,9 @@ ACCEPT_PAUSE = 1.0
 REFUSED_WARNING_INTERVAL = 300.0
 # Seconds a client has to complete the TLS handshake.
 TLS_HANDSHAKE_TIMEOUT = 30.0
+# A read gives one TLS record. So many are read from one connection before the
+# others have their turn: a sender of small records costs no round for each.
+TLS_READS = 64
 
 # A message that states its length in bytes, so it needs no newline (RFC 5425,
 # RFC 6587). The priority must follow: other lines may start with a number.
@@ -152,6 +155,9 @@ def listen_lines(
     the addresses and networks that may send; ``None`` allows every sender.
     ``tls`` is required for ``proto`` "tls", see
     :func:`syslogcef.tls.server_context`.
+
+    The port is taken by this call, not when the first line is asked for: a
+    port that cannot be used raises OSError before the caller opens an output.
     """
 
     if (proto == "tls") != (tls is not None):
@@ -159,9 +165,18 @@ def listen_lines(
 
     senders = _Senders(None if allow_from is None else parse_networks(allow_from))
     if proto == "udp":
-        yield from _listen_udp(host, port, max_messages, ready_callback, senders)
-    else:
-        yield from _listen_tcp(host, port, max_messages, ready_callback, senders, tls)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
+        except OSError:
+            pass  # BSD and macOS refuse a size above their limit; keep the default
+        _bind(sock, proto, host, port)
+        return _listen_udp(sock, max_messages, ready_callback, senders)
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    _bind(server, proto, host, port)
+    return _listen_tcp(server, proto, max_messages, ready_callback, senders, tls)
 
 
 def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
@@ -172,19 +187,12 @@ def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
         raise OSError(exc.errno, f"cannot listen on {proto}:{host}:{port}: {exc.strerror}") from exc
 
 
-def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[str]:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
-    except OSError:
-        pass  # BSD and macOS refuse a size above their limit; keep the default
-    _bind(sock, "udp", host, port)
-    if ready_callback:
-        ready_callback(sock.getsockname()[1])
-    logger.info("Listening on udp:%s:%s", *sock.getsockname())
+def _listen_udp(sock, max_messages, ready_callback, senders) -> Iterator[str]:
     count = 0
     try:
+        if ready_callback:
+            ready_callback(sock.getsockname()[1])
+        logger.info("Listening on udp:%s:%s", *sock.getsockname())
         while max_messages is None or count < max_messages:
             data, addr = sock.recvfrom(MAX_DATAGRAM)
             if not senders.allowed(addr[0]):
@@ -199,30 +207,57 @@ def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[s
         sock.close()
 
 
-def _split_messages(data: bytes) -> Tuple[List[bytes], bytes]:
-    """The complete messages in ``data``, and what is left of it.
+class _Pending:
+    """What a connection sent of a message that is not complete yet."""
 
-    A message ends with a newline, or states its length in front. One that
-    states its length is one message, whatever it holds.
-    """
-    messages = []
-    start = 0
-    while start < len(data):
-        counted = _COUNTED_RE.match(data, start)
-        if counted:
-            end = counted.end() + int(counted.group(1))
-            if end - start <= MAX_TCP_BUFFER:
-                if end > len(data):
+    __slots__ = ("data", "searched", "oversized")
+
+    def __init__(self) -> None:
+        self.data = bytearray()
+        # No newline stands before this place. Without it every read would
+        # search the whole of a long message again.
+        self.searched = 0
+        # The length that a message states, if it is above the limit.
+        self.oversized = 0
+
+    def take(self, chunk: bytes) -> List[bytearray]:
+        """Add what arrived; returns the messages that are complete now.
+
+        A message ends with a newline, or states its length in front. One that
+        states its length is one message, whatever it holds.
+        """
+        data = self.data
+        data += chunk
+        messages = []
+        start, searched, size = 0, self.searched, len(data)
+        while start < size:
+            counted = _COUNTED_RE.match(data, start)
+            if counted:
+                end = counted.end() + int(counted.group(1))
+                if end - start > MAX_TCP_BUFFER:
+                    self.oversized = end - start
+                    break
+                if end > size:
                     break
                 messages.append(data[counted.end():end])
-                start = end
+                start = searched = end
                 continue
-        end = data.find(b"\n", start)
-        if end < 0:
-            break
-        messages.append(data[start:end])
-        start = end + 1
-    return messages, data[start:]
+            end = data.find(b"\n", max(start, searched))
+            if end < 0:
+                searched = size
+                break
+            messages.append(data[start:end])
+            start = searched = end + 1
+        if start:
+            del data[:start]
+        self.searched = max(searched - start, 0)
+        return messages
+
+
+def _split_messages(data: bytes) -> Tuple[List[bytes], bytes]:
+    """The complete messages in ``data``, and what is left of it."""
+    pending = _Pending()
+    return [bytes(message) for message in pending.take(data)], bytes(pending.data)
 
 
 class _Handshakes:
@@ -269,6 +304,11 @@ class _Handshakes:
     def forget(self, sock: socket.socket) -> None:
         self._started.pop(sock, None)
 
+    def postpone(self, seconds: float) -> None:
+        """Do not count time in which no client could get an answer."""
+        for sock in self._started:
+            self._started[sock] += seconds
+
     def failed(self, address: str, reason: object) -> None:
         """Report a failed handshake; at most one line per interval."""
         self._failed += 1
@@ -284,8 +324,7 @@ class _Handshakes:
 
 def _unfinished(rest: bytes) -> bool:
     """True if ``rest`` starts a message that states more bytes than came."""
-    counted = _COUNTED_RE.match(rest)
-    return bool(counted) and len(counted.group(0)) + int(counted.group(1)) <= MAX_TCP_BUFFER
+    return _COUNTED_RE.match(rest) is not None
 
 
 def _peer(sock: socket.socket) -> str:
@@ -314,22 +353,45 @@ def _receive(sock: socket.socket) -> Optional[bytes]:
         raise
 
 
-def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> Iterator[str]:
-    proto = "tcp" if tls is None else "tls"
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    _bind(server, proto, host, port)
-    server.listen(128)
-    server.setblocking(False)
-    if ready_callback:
-        ready_callback(server.getsockname()[1])
-    logger.info("Listening on %s:%s:%s", proto, *server.getsockname())
+def _read(sock: socket.socket, secure: bool) -> Tuple[bytes, Optional[bool]]:
+    """What has arrived, and how the connection ended.
 
-    sel = selectors.DefaultSelector()
-    sel.register(server, selectors.EVENT_READ)
-    buffers: dict[socket.socket, bytes] = {}
+    None while it is open, True if the sender closed it, False if it broke.
+    Over TLS somebody on the way can cut a connection, and with it a message:
+    only the sender can end it properly. Without TLS nobody can tell.
+    """
+    parts: List[bytes] = []
+    ended = None
+    for _ in range(TLS_READS if secure else 1):
+        try:
+            data = _receive(sock)
+        except OSError:  # reset, timed out, unreachable
+            ended = not secure
+            break
+        if data is None:
+            break
+        if not data:
+            ended = True
+            break
+        parts.append(data)
+    return b"".join(parts), ended
+
+
+def _listen_tcp(server, proto, max_messages, ready_callback, senders, tls=None) -> Iterator[str]:
+    buffers: dict[socket.socket, _Pending] = {}
     last_seen: dict[socket.socket, float] = {}
-    handshakes = _Handshakes(tls, sel)
+    try:
+        server.listen(128)
+        server.setblocking(False)
+        if ready_callback:
+            ready_callback(server.getsockname()[1])
+        logger.info("Listening on %s:%s:%s", proto, *server.getsockname())
+        sel = selectors.DefaultSelector()
+        sel.register(server, selectors.EVENT_READ)
+        handshakes = _Handshakes(tls, sel)
+    except BaseException:
+        server.close()
+        raise
 
     def drop(sock: socket.socket) -> bytes:
         """Close a connection; returns what it sent of an unfinished message."""
@@ -337,9 +399,12 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
         sock.close()
         last_seen.pop(sock, None)
         handshakes.forget(sock)
-        return buffers.pop(sock, b"")
+        pending = buffers.pop(sock, None)
+        return bytes(pending.data) if pending is not None else b""
 
     count = 0
+    # When the last round began to pass on what it read.
+    selected = _time.monotonic()
     # -inf, not 0.0: within the first TCP_IDLE_TIMEOUT seconds of process
     # uptime monotonic() is small, and a 0.0 seed would suppress the very
     # first capacity warning. -inf guarantees the first refusal logs.
@@ -356,6 +421,11 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
             # sees EPIPE). This is inherent to reaping and acceptable —
             # syslog delivery is best-effort and TCP clients reconnect.
             now = _time.monotonic()
+            if now - selected > 1:
+                # The program that takes the lines was busy, for example with
+                # a destination that is down. No client could get an answer
+                # in that time, so it is not theirs.
+                handshakes.postpone(now - selected)
             if accept_after is not None and now >= accept_after:
                 sel.register(server, selectors.EVENT_READ)
                 accept_after = None
@@ -379,7 +449,9 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
             for sock in handshakes.expired(now):
                 handshakes.failed(_peer(sock), "not completed in time")
                 drop(sock)
-            for key, _events in sel.select(timeout=1):
+            events = sel.select(timeout=1)
+            selected = _time.monotonic()
+            for key, _events in events:
                 sock = key.fileobj
                 if sock is server:
                     try:
@@ -418,7 +490,7 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
                         conn.close()
                         continue
                     sel.register(conn, selectors.EVENT_READ)
-                    buffers[conn] = b""
+                    buffers[conn] = _Pending()
                     last_seen[conn] = _time.monotonic()
                     logger.debug("Connection from %s", addr)
                     continue
@@ -433,30 +505,27 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
                     if sock in handshakes:
                         continue
                     # Messages may have come along with the last step.
-                whole = True
-                try:
-                    data = _receive(sock)
-                except OSError:  # reset, timed out, unreachable
-                    data = b""
-                    # Over TLS somebody on the way can cut a connection, and
-                    # with it a message. Only the sender can end it properly.
-                    whole = tls is None
-                if data is None:
-                    continue
-                if not data:
+                data, ended = _read(sock, tls is not None)
+                messages: List[Union[bytes, bytearray]] = []
+                if data:
+                    pending = buffers[sock]
+                    messages.extend(pending.take(data))
+                    if pending.oversized:
+                        logger.warning(
+                            "Dropping connection %s: a message of %d bytes is larger than %d",
+                            _peer(sock), pending.oversized, MAX_TCP_BUFFER,
+                        )
+                        drop(sock)
+                    elif len(pending.data) > MAX_TCP_BUFFER:
+                        logger.warning(
+                            "Dropping connection %s: %d bytes without a newline",
+                            _peer(sock), len(pending.data),
+                        )
+                        drop(sock)
+                if ended is not None and sock in buffers:
                     rest = drop(sock)
-                    line = rest.decode("utf-8", "replace").strip()
-                    if line and whole and not _unfinished(rest):
-                        yield line
-                        count += 1
-                    continue
-                messages, buffers[sock] = _split_messages(buffers[sock] + data)
-                if len(buffers[sock]) > MAX_TCP_BUFFER:
-                    logger.warning(
-                        "Dropping connection %s: %d bytes without a newline",
-                        _peer(sock), len(buffers[sock]),
-                    )
-                    drop(sock)
+                    if ended and rest.strip() and not _unfinished(rest):
+                        messages.append(rest)
                 for raw in messages:
                     line = raw.decode("utf-8", "replace").rstrip("\r\n")
                     if line.strip():

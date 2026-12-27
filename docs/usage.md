@@ -33,14 +33,14 @@ Options:
 | `--mapping FILE` | Mapping JSON file. Auto-selected from message content when omitted. |
 | `--patterns FILE` | Custom parser patterns (see the [pattern file guide](patterns.md)); may be repeated. |
 | `--check-patterns` | Run the `examples` in every `--patterns` file, print `PASS`/`FAIL` per example (and a `FAIL` line per unknown key), and exit 1 if any fail. Takes no input. |
-| `--tail` | Follow input files like `tail -f`. |
+| `--tail` | Follow input files like `tail -f`. With `--listen` there is nothing to follow, and it changes nothing. |
 | `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, `tls:6514`, or `udp:10.0.0.5:514`. |
 | `--allow-from ADDRESS` | Read `--listen` messages only from this IPv4 address or network, such as `10.0.0.0/8`. May be repeated or hold several separated by commas. Without it, every sender that can reach the port is accepted, and a warning says so. |
 | `--listen-cert FILE`, `--listen-key FILE` | Certificate and private key of a `tls:` receiver (see [Encrypted connections](#encrypted-connections-tls)). |
 | `--listen-ca FILE` | Accept only senders with a certificate issued by an authority (CA) in this file. |
 | `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, `tls://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
 | `--send-ca FILE` | Trust the authorities (CA chain) in this file for `tls://`, instead of those of the system. |
-| `--send-verify WHAT` | What to check about a `tls://` destination: `full` (certificate chain and host name, the default), `ca` (the chain only), or `none`. |
+| `--send-verify WHAT` | What to check about a `tls://` destination: `full` (certificate chain and host name, the default), `ca` (the chain only; needs `--send-ca`), or `none`. |
 | `--send-cert FILE`, `--send-key FILE` | Certificate and private key to present to a `tls://` destination that asks for them. |
 | `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://`, `tcp://` or `tls://`, for collectors that need one. |
 | `--eps N` | Rate-limit `--send` to at most N events per second. |
@@ -94,7 +94,9 @@ that does not ask for certificates.
 - **CA files** hold one or more authorities: the root, and any intermediate that
   the other side does not send itself. The host name in `--send` must be one of
   the names or addresses in the certificate of the destination
-  (`subjectAltName`).
+  (`subjectAltName`); the name in its subject alone is not enough.
+- **`--send-verify ca`** needs `--send-ca`: without the host name, only an
+  authority of your own tells the destination from others.
 - **New certificates** are read at the start, so restart syslogcef after you
   renew them.
 - **TLS 1.2 or newer** is required on both sides.

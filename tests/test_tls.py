@@ -109,6 +109,23 @@ def test_chain_only_still_refuses_an_unknown_authority(no_delays):
     assert receiver.result() == ["end"]
 
 
+def test_chain_only_needs_the_authority_to_be_named():
+    # Any certificate of any public authority would pass, for any host.
+    with pytest.raises(ValueError, match="--send-verify ca requires --send-ca"):
+        client_context(verify="ca")
+
+
+def test_the_name_in_the_subject_alone_is_not_enough(no_delays):
+    if not getattr(ssl, "HAS_NEVER_CHECK_COMMON_NAME", False):
+        pytest.skip("this Python cannot leave the common name out")
+    nameless = str(CERTS / "nameless.pem")
+    receiver = Receiver(1, cert=(nameless, None))
+    with pytest.raises(SendError, match="(?i)certificate"):
+        send(receiver.port, "secret", ca=nameless)
+    send(receiver.port, "chain only", ca=nameless, verify="ca")
+    assert receiver.result() == ["chain only"]
+
+
 @pytest.mark.parametrize("identity", [{}, {"cert": OUTSIDER}])
 @pytest.mark.parametrize("version", ["TLSv1_2", "TLSv1_3"])
 def test_a_sender_without_a_valid_certificate_learns_it(no_delays, caplog, identity, version):
@@ -262,12 +279,103 @@ def test_a_counted_message_is_complete_only_with_its_last_byte():
         assert (first + second, rest) == ([b"<13>one", b"<13>two"], b"")
 
 
-@pytest.mark.parametrize("line", [b"2026 a year", b"12 <", b"0 <13>x", b"9999999 <13>x", b"83 apples", b"5 <b>bold</b>", b"7 <1234>x"])
+@pytest.mark.parametrize("line", [b"2026 a year", b"12 <", b"0 <13>x", b"83 apples", b"5 <b>bold</b>", b"7 <1234>x"])
 def test_other_lines_that_start_with_a_number_end_with_a_newline(line):
     if line == b"12 <":
         assert net._split_messages(line + b"13>1234567") == ([], b"12 <13>1234567")
         return
     assert net._split_messages(line + b"\nnext\n") == ([line, b"next"], b"")
+
+
+def test_messages_are_the_same_however_they_are_cut():
+    data = (
+        counted("<13>one") + b"<13>two\r\n" + b"\n" + counted("<13>three\nwith a line break") + b"12 <b> is no length\n"
+        + "<13>fünf\n".encode() + b"7 apples\n" + counted("<13>" + "x" * 300) + b"<13>" + b"y" * 300 + b"\n<13>rest"
+    )
+    whole = net._split_messages(data)
+    assert len(whole[0]) == 9 and whole[1] == b"<13>rest"
+    for size in (1, 2, 3, 7, 64):
+        pending = net._Pending()
+        messages = [bytes(m) for start in range(0, len(data), size) for m in pending.take(data[start:start + size])]
+        assert (messages, bytes(pending.data)) == whole
+
+
+@pytest.mark.parametrize("start", [b"<13>", b"1000000 <13>"])
+def test_a_long_message_is_not_read_again_with_every_byte(start):
+    # Otherwise a few connections that send single bytes of a long message
+    # take the receiver from all the others.
+    pending = net._Pending()
+    pending.take(start + b"x" * 800_000)
+    began = time.process_time()
+    for _ in range(100_000):
+        assert pending.take(b"x") == []
+    assert time.process_time() - began < 2  # it was 20 seconds and more
+
+
+def test_small_tls_records_make_one_message():
+    receiver = Receiver(2)
+    raw = client_context(ca=ROOT).wrap_socket(socket.create_connection(("127.0.0.1", receiver.port)), server_hostname="localhost")
+    text = b"<13>" + b"abcdefghij" * 30
+    for position in range(len(text)):
+        raw.send(text[position:position + 1])  # a record for each byte
+    raw.sendall(b"\n<13>next\n")
+    assert receiver.result() == [text.decode(), "<13>next"]
+    raw.close()
+
+
+def test_a_stated_length_above_the_limit_closes_the_connection(caplog):
+    lines = []
+
+    def send(port):
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as long:
+            long.sendall(counted("<13>before") + b"2000000 <13>too long\n<13>never read\n")
+            assert long.recv(1) == b""  # closed by the receiver
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as other:
+            other.sendall(b"<13>from another connection\n")
+
+    def ready(port):
+        threading.Thread(target=send, args=(port,), daemon=True).start()
+
+    with caplog.at_level("WARNING"):
+        for line in listen_lines("tcp", "127.0.0.1", 0, max_messages=2, ready_callback=ready):
+            lines.append(line)
+    assert lines == ["<13>before", "<13>from another connection"]
+    assert "a message of 2000008 bytes is larger than 1048576" in caplog.text
+
+
+def test_time_that_the_reader_took_is_not_the_clients(monkeypatch):
+    # A destination that is down holds the program up. A client that was in
+    # the middle of its handshake then must not be dropped for being slow.
+    monkeypatch.setattr(net, "TLS_HANDSHAKE_TIMEOUT", 1.0)
+    ready = threading.Event()
+    lines = []
+
+    def read():
+        def started(port):
+            lines.append(port)
+            ready.set()
+
+        for line in listen_lines("tls", "127.0.0.1", 0, max_messages=2, ready_callback=started, tls=server_context(*RECEIVER)):
+            lines.append(line)
+            if len(lines) == 2:
+                time.sleep(2.5)  # busy with the first line
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    assert ready.wait(5)
+    port = lines[0]
+    context = client_context(ca=ROOT)
+    waiting = socket.create_connection(("127.0.0.1", port), timeout=10)
+    time.sleep(0.3)  # accepted, and its handshake not begun
+    first = context.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10), server_hostname="localhost")
+    first.sendall(b"<13>first\n")
+    time.sleep(0.3)  # the reader is busy now
+    late = context.wrap_socket(waiting, server_hostname="localhost")
+    late.sendall(b"<13>late\n")
+    reader.join(10)
+    assert lines[1:] == ["<13>first", "<13>late"]
+    first.close()
+    late.close()
 
 
 def test_a_newline_after_a_counted_message_is_no_message():
@@ -289,6 +397,9 @@ def test_a_newline_after_a_counted_message_is_no_message():
     (["--send", "tls://localhost:1", "--send-verify", "maybe"], "invalid choice"),
     (["--send", "tls://localhost:1", "--send-verify", "none", "--send-ca", ROOT], "no effect"),
     (["--send", "tls://localhost:1", "--send-key", SENDER[1]], "--send-key requires --send-cert"),
+    (["--send", "tls://localhost:1", "--send-verify", "ca"], "--send-verify ca requires --send-ca FILE"),
+    (["--send", "tls://localhost:1", "--send-cert", SENDER[0]], "holds no private key; name the file of the key with --send-key"),
+    (["--listen", "tls:0", "--listen-cert", RECEIVER[0]], "holds no private key; name the file of the key with --listen-key"),
     (["--send", "tls://localhost:1", "--send-ca", "missing.pem"], "missing.pem: No such file"),
     (["--send", "tls://localhost:1", "--send-ca", __file__], "no usable PEM data"),
     (["--listen", "tls:0", "--listen-cert", RECEIVER[0], "--listen-key", SENDER[1]], "does not belong"),

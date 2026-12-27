@@ -42,6 +42,11 @@ def _load_certificate(context: ssl.SSLContext, side: str, cert: str, key: Option
     _check_readable(f"--{side}-cert", cert)
     if key is not None:
         _check_readable(f"--{side}-key", key)
+    else:
+        with open(cert, "rb") as handle:
+            text = handle.read()
+        if b"-----BEGIN CERTIFICATE-----" in text and b"PRIVATE KEY-----" not in text:
+            raise ValueError(f"--{side}-cert {cert}: holds no private key; name the file of the key with --{side}-key")
     try:
         context.load_cert_chain(cert, key, password=_no_password)
     except (OSError, ValueError) as exc:
@@ -101,8 +106,15 @@ def client_context(
         raise ValueError("--send-ca has no effect with --send-verify none; remove one of them")
     if key is not None and cert is None:
         raise ValueError("--send-key requires --send-cert")
+    if verify == "ca" and ca is None:
+        # Any certificate of any public authority would pass, for any host.
+        raise ValueError("--send-verify ca requires --send-ca FILE: without the host name, only your own authority tells the destination from others")
     context = _context(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = verify == "full"
+    if getattr(ssl, "HAS_NEVER_CHECK_COMMON_NAME", False):
+        # The name must be among the subject alternative names. OpenSSL 4
+        # refuses the common name by itself; older ones would accept it.
+        context.hostname_checks_common_name = False
     if verify == "none":
         context.verify_mode = ssl.CERT_NONE
     elif ca is not None:

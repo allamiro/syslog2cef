@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very
+  rarely, print a traceback and end with status 1.
 - The COPR and Debian packages of 0.12.0 build on machines without `git`. A test
   of the packaging scripts needed it, which stopped the build. The converter
   is not affected.

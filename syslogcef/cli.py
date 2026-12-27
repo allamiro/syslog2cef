@@ -690,6 +690,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         return status
     except KeyboardInterrupt:
         return EXIT_INTERRUPTED
+    except RuntimeError as exc:
+        # Ctrl-C inside a lock of the threading module: leaving the lock then
+        # fails too, and that error takes the place of the interrupt.
+        if _caused_by_interrupt(exc):
+            return EXIT_INTERRUPTED
+        raise
     except BrokenPipeError:
         _discard_output()
         return EXIT_BROKEN_PIPE
@@ -698,6 +704,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         where = f"{exc.filename}: " if exc.filename else ""
         print(f"syslogcef: {where}{exc.strerror or exc}", file=sys.stderr)
         return 1
+
+
+def _caused_by_interrupt(exc: BaseException) -> bool:
+    """True if ``exc`` was raised while a KeyboardInterrupt was handled."""
+    cause: Optional[BaseException] = exc
+    while cause is not None:
+        if isinstance(cause, KeyboardInterrupt):
+            return True
+        cause = cause.__context__
+    return False
 
 
 def _discard_output() -> None:

@@ -375,6 +375,8 @@ def test_release_page_names_files_that_the_release_builds():
 )
 def test_only_documentation_skips_the_package_builds(tmp_path, change, expected):
     script = _checkout_file("packaging/documentation-only.sh")
+    if not shutil.which("git") or not shutil.which("bash"):
+        pytest.skip("needs git and bash")
 
     def git(*args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path, check=True)

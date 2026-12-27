@@ -106,26 +106,164 @@ when they use common field names.
 
 ## Run it
 
+Each picture shows a command and what it prints. The commands below it are for
+copying.
+
+### A line from a pipe
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/pipe-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/pipe.svg" alt="The last line of /var/log/secure, a refused login, is piped into syslogcef, which prints one CEF record with the address, port, user and verdict in named fields" width="100%">
+  </picture>
+</p>
+
 ```bash
-# Convert files
-syslogcef /var/log/messages /var/log/secure --output events.cef
+tail -n 1 /var/log/secure | syslogcef
+syslogcef < /var/log/messages > events.cef
+```
 
-# Follow files as they grow
-syslogcef /var/log/asa.log /var/log/messages --tail
+### Whole files
 
-# Receive from the network and forward to a SIEM
-syslogcef --listen udp:514 --allow-from 10.0.0.0/8 --send tcp://siem.example.com:514
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/files-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/files.svg" alt="syslogcef converts two log files into events.cef and, with --stats, reports four lines and the parser that recognized each" width="100%">
+  </picture>
+</p>
 
-# The same, encrypted and verified with your own certificates
-syslogcef --listen tls:6514 --listen-cert receiver.pem --listen-key receiver.key --listen-ca ca-chain.pem \
+```bash
+syslogcef /var/log/secure /var/log/firewall.log --output events.cef --stats
+
+# Large files, on four processor cores
+syslogcef big.log --output events.cef --multiprocess --pool-size 4
+```
+
+### Files that grow
+
+With `--tail`, syslogcef follows files the way `tail -f` does: a line becomes a
+record as soon as a device writes it. The first window shows the logs, the
+second what syslogcef prints.
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow.svg" alt="tail -f shows three lines as they are written to two log files: a refused Linux login, a connection denied by a Cisco ASA firewall and a FortiGate traffic log. syslogcef --tail follows the same files and prints each line as a CEF record a moment later" width="100%">
+  </picture>
+</p>
+
+```bash
+syslogcef --tail /var/log/secure /var/log/firewall.log
+
+# Keep the records in a file
+syslogcef --tail /var/log/secure --append --output /var/log/syslogcef/events.cef
+```
+
+With `--send`, the records go to a SIEM instead of the terminal. Over TCP or
+UDP:
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tcp-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tcp.svg" alt="A refused login is written to /var/log/secure. syslogcef --tail reads the line and sends it as a CEF record over TCP, port 514, to a SIEM" width="100%">
+  </picture>
+</p>
+
+```bash
+syslogcef --tail /var/log/secure --send tcp://siem.example.com:514
+syslogcef --tail /var/log/secure --send udp://siem.example.com:514
+```
+
+Encrypted, over TLS (version 0.13.0 or newer):
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tls-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tls.svg" alt="A Cisco ASA firewall writes a denied connection to /var/log/firewall.log. syslogcef --tail reads the line and sends it as a CEF record over TLS, port 6514, to a SIEM, which it verifies with ca-chain.pem" width="100%">
+  </picture>
+</p>
+
+```bash
+syslogcef --tail /var/log/firewall.log \
+  --send tls://siem.example.com:6514 --send-ca ca-chain.pem
+```
+
+To a Kafka topic:
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-kafka-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-kafka.svg" alt="A FortiGate firewall writes a traffic log to /var/log/firewall.log. syslogcef --tail reads the line and publishes it as a CEF record to the Kafka topic cef" width="100%">
+  </picture>
+</p>
+
+```bash
+pip install 'syslog2cef[kafka]'
+syslogcef --tail /var/log/firewall.log --send kafka://broker.example.com:9092/cef
+```
+
+### From the network to a SIEM
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/network-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/network.svg" alt="A FortiGate firewall sends a log line over UDP port 514, syslogcef receives it and forwards the CEF record over TLS port 6514 to a SIEM" width="100%">
+  </picture>
+</p>
+
+```bash
+# UDP in, TCP out
+syslogcef --listen udp:514 --allow-from 192.0.2.0/24 --send tcp://siem.example.com:514
+
+# TCP in, a file and UDP out, at most 5,000 records per second
+syslogcef --listen tcp:5514 --append --output events.cef \
+  --send udp://siem.example.com:514 --eps 5000
+
+# TLS in and out, verified with your own certificates
+syslogcef --listen tls:6514 \
+  --listen-cert receiver.pem --listen-key receiver.key --listen-ca ca-chain.pem \
   --send tls://siem.example.com:6514 --send-ca siem-ca-chain.pem
+```
 
-# See how a line was read, field by field
+TLS needs version 0.13.0 or newer.
+[Encrypted connections](https://github.com/allamiro/syslog2cef/blob/main/docs/usage.md#encrypted-connections-tls)
+explains the certificates and how much is verified.
+
+### In a container
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/container-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/container.svg" alt="A line is piped into docker run with the syslog2cef image, which prints the same CEF record" width="100%">
+  </picture>
+</p>
+
+```bash
+tail -n 1 /var/log/secure | docker run --rm -i ghcr.io/allamiro/syslog2cef
+
+# Files of the host. Log files are often readable by root only.
+docker run --rm --user root -v /var/log:/logs:ro \
+  ghcr.io/allamiro/syslog2cef /logs/secure
+
+# A receiver that forwards
+docker run -d --name syslogcef -p 514:514/udp ghcr.io/allamiro/syslog2cef \
+  --listen udp:514 --send tcp://siem.example.com:514
+```
+
+### How a line was read
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/explain-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/explain.svg" alt="With --explain, syslogcef names the parser and mapping it chose for a line, lists the fields it read, and prints the CEF record" width="100%">
+  </picture>
+</p>
+
+```bash
 syslogcef --explain < sample.log
 ```
 
-[Encrypted connections](https://github.com/allamiro/syslog2cef/blob/main/docs/usage.md#encrypted-connections-tls)
-explains the certificates and how much is verified.
+### As a service
 
 The packages install a service. Choose the input and the output in one file, then
 start it:
@@ -135,7 +273,9 @@ sudo vi /etc/syslogcef/syslogcef.conf
 sudo systemctl enable --now syslogcef
 ```
 
-From Python, one call converts one line:
+### From Python
+
+One call converts one line:
 
 ```python
 from syslogcef import convert_line

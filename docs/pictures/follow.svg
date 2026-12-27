@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="880" viewBox="0 0 1120 880" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef following two log files</title>
+<desc id="desc">tail -f shows three lines as they are written to two log files: a refused Linux login, a connection denied by a Cisco ASA firewall and a FortiGate traffic log. syslogcef --tail follows the same files and prints each line as a CEF record a moment later.</desc>
+<style>text{font:17px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.p{fill:#34d399;font-weight:700}.c{fill:#f8fafc;font-weight:700}
+.dot{opacity:0}
+/* Without motion the picture shows the finished result. */
+@media (prefers-reduced-motion:no-preference){
+.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.b1{animation:b1 15.1s infinite}@keyframes b1{0%,5.30%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}8.28%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.b2{animation:b2 15.1s infinite}@keyframes b2{0%,25.17%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}28.15%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.b3{animation:b3 15.1s infinite}@keyframes b3{0%,45.03%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}48.01%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.b4{animation:b4 15.1s infinite}@keyframes b4{0%,11.92%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}14.90%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.b5{animation:b5 15.1s infinite}@keyframes b5{0%,31.79%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}34.77%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.b6{animation:b6 15.1s infinite}@keyframes b6{0%,51.66%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}54.64%,92.05%{opacity:1;transform:none}94.70%,100%{opacity:0;transform:none}}
+.c1{animation:blink 1.2s steps(1) infinite,c1 15.1s step-end infinite}@keyframes c1{0%{transform:translateY(-234px)}5.30%{transform:translateY(-156px)}25.17%{transform:translateY(-52px)}45.03%{transform:none}94.70%,100%{transform:translateY(-234px)}}
+.c2{animation:blink 1.2s steps(1) infinite,c2 15.1s step-end infinite}@keyframes c2{0%{transform:translateY(-390px)}11.92%{transform:translateY(-286px)}31.79%{transform:translateY(-156px)}51.66%{transform:none}94.70%,100%{transform:translateY(-390px)}}
+}</style>
+<rect x="1" y="1" width="1118" height="352" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 40V15A13 13 0 0 1 15 2H1105A13 13 0 0 1 1118 15V40Z" fill="#1e293b"/><circle cx="24" cy="21" r="6" fill="#f87171"/><circle cx="44" cy="21" r="6" fill="#fbbf24"/><circle cx="64" cy="21" r="6" fill="#34d399"/><text x="560" y="26" text-anchor="middle" class="t" style="font-size:14px">The logs grow</text>
+<text x="28" y="72" textLength="481.0"><tspan class="p">$ </tspan><tspan class="c">tail -f /var/log/secure /var/log/firewall.log</tspan></text>
+<g class="b1"><text x="28" y="98" textLength="235.4"><tspan class="m">==&gt; /var/log/secure &lt;==</tspan></text>
+<text x="28" y="124" textLength="1043.9">2026-12-24T10:11:14.201943+00:00 web1 sshd[2214]: Failed password for root from 203.0.113.9 port 52144</text>
+<text x="28" y="150" textLength="40.9">ssh2</text></g>
+<g class="b2"><text x="28" y="202" textLength="296.8"><tspan class="m">==&gt; /var/log/firewall.log &lt;==</tspan></text>
+<text x="28" y="228" textLength="1054.1">Dec 24 2026 10:11:15 fw1 : %ASA-2-106006: Deny inbound UDP from 198.51.100.7/5353 to 192.0.2.2/53 on in</text>
+<text x="28" y="254" textLength="153.5">terface outside</text></g>
+<g class="b3"><text x="28" y="280" textLength="1054.1">&lt;189&gt;date=2026-12-24 time=10:11:16 devname="fg1" logid="0000000013" type="traffic" srcip=192.0.2.15 dst</text>
+<text x="28" y="306" textLength="450.3">ip=198.51.100.20 dstport=443 action="accept"</text></g>
+<rect class="blink c1" x="28" y="317" width="10.2" height="17" fill="#e2e8f0"/>
+<rect x="1" y="371" width="1118" height="508" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 410V385A13 13 0 0 1 15 372H1105A13 13 0 0 1 1118 385V410Z" fill="#1e293b"/><circle cx="24" cy="391" r="6" fill="#f87171"/><circle cx="44" cy="391" r="6" fill="#fbbf24"/><circle cx="64" cy="391" r="6" fill="#34d399"/><text x="560" y="396" text-anchor="middle" class="t" style="font-size:14px">syslogcef follows them</text>
+<text x="28" y="442" textLength="573.1"><tspan class="p">$ </tspan><tspan class="c">syslogcef --tail /var/log/secure /var/log/firewall.log</tspan></text>
+<g class="b4"><text x="28" y="468" textLength="1054.1"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Linux<tspan class="m">|</tspan>Syslog<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>linux.syslog<tspan class="m">|</tspan>Failed password for root from 203.0.113.9 port 52144 ssh2<tspan class="m">|</tspan>3<tspan class="m">|</tspan><tspan class="m">msg=</tspan>Fa</text>
+<text x="28" y="494" textLength="1054.1">iled password for root from 203.0.113.9 port 52144 ssh2 <tspan class="m">shost=</tspan>web1 <tspan class="m">rt=</tspan>1798107074201 <tspan class="m">sproc=</tspan>sshd <tspan class="m">dvcpid=</tspan>2</text>
+<text x="28" y="520" textLength="1054.1">214 <tspan class="m">act=</tspan><tspan class="a">denied </tspan><tspan class="m">src=</tspan><tspan class="s">203.0.113.9 </tspan><tspan class="m">spt=</tspan><tspan class="s">52144 </tspan><tspan class="m">duser=</tspan><tspan class="u">root</tspan><tspan class="m"> cs1Label=rawEvent cs1=2026-12-24T10:11:14.201943+00</tspan></text>
+<text x="28" y="546" textLength="798.3"><tspan class="m">:00 web1 sshd[2214]: Failed password for root from 203.0.113.9 port 52144 ssh2</tspan></text></g>
+<g class="b5"><text x="28" y="572" textLength="1054.1"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Cisco<tspan class="m">|</tspan>ASA<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>asa.ASA-2-106006<tspan class="m">|</tspan>%ASA-2-106006: Deny inbound UDP from 198.51.100.7/5353 to 192.0.2</text>
+<text x="28" y="598" textLength="1054.1">.2/53 on interface outside<tspan class="m">|</tspan>7<tspan class="m">|</tspan><tspan class="m">msg=</tspan>%ASA-2-106006: Deny inbound UDP from 198.51.100.7/5353 to 192.0.2.2/53</text>
+<text x="38.234" y="624" textLength="1043.9">on interface outside <tspan class="m">rt=</tspan>1798107075000 <tspan class="m">dvchost=</tspan>fw1 <tspan class="m">act=</tspan><tspan class="a">denied </tspan><tspan class="m">proto=</tspan>UDP <tspan class="m">src=</tspan><tspan class="s">198.51.100.7 </tspan><tspan class="m">spt=</tspan><tspan class="s">5353 </tspan><tspan class="m">dst=</tspan><tspan class="d">1</tspan></text>
+<text x="28" y="650" textLength="1054.1"><tspan class="d">92.0.2.2 </tspan><tspan class="m">dpt=</tspan><tspan class="d">53 </tspan><tspan class="m">deviceInboundInterface=</tspan>outside<tspan class="m"> cs1Label=rawEvent cs1=Dec 24 2026 10:11:15 fw1 : %ASA-2-</tspan></text>
+<text x="28" y="676" textLength="859.7"><tspan class="m">106006: Deny inbound UDP from 198.51.100.7/5353 to 192.0.2.2/53 on interface outside</tspan></text></g>
+<g class="b6"><text x="28" y="702" textLength="1054.1"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Fortinet<tspan class="m">|</tspan>FortiGate<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>fortinet.0000000013<tspan class="m">|</tspan>date=2026-12-24 time=10:11:16 devname="fg1" logid="00</text>
+<text x="28" y="728" textLength="1054.1">00000013" type="traffic" srcip=192.0.2.15 dstip=198.51.100.20 dstpo<tspan class="m">|</tspan>3<tspan class="m">|</tspan><tspan class="m">msg=</tspan>date\=2026-12-24 time\=10:11:</text>
+<text x="28" y="754" textLength="1054.1">16 devname\="fg1" logid\="0000000013" type\="traffic" srcip\=192.0.2.15 dstip\=198.51.100.20 dstport\=4</text>
+<text x="28" y="780" textLength="1054.1">43 action\="accept" <tspan class="m">shost=</tspan>fg1 <tspan class="m">rt=</tspan>1798107076000 <tspan class="m">dvchost=</tspan>fg1 <tspan class="m">src=</tspan><tspan class="s">192.0.2.15 </tspan><tspan class="m">dst=</tspan><tspan class="d">198.51.100.20 </tspan><tspan class="m">dpt=</tspan><tspan class="d">443 </tspan><tspan class="m">act</tspan></text>
+<text x="28" y="806" textLength="1054.1"><tspan class="m">=</tspan><tspan class="a">accept </tspan><tspan class="m">cat=</tspan>traffic<tspan class="m"> cs1Label=rawEvent cs1=&lt;189&gt;date\=2026-12-24 time\=10:11:16 devname\="fg1" logid\="0</tspan></text>
+<text x="28" y="832" textLength="972.2"><tspan class="m">000000013" type\="traffic" srcip\=192.0.2.15 dstip\=198.51.100.20 dstport\=443 action\="accept"</tspan></text></g>
+<rect class="blink c2" x="28" y="843" width="10.2" height="17" fill="#e2e8f0"/>
+</svg>

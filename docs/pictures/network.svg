@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="594" viewBox="0 0 1120 594" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef receiving over UDP and forwarding over TLS</title>
+<desc id="desc">A FortiGate firewall sends a log line over UDP. syslogcef receives it on port 514 and forwards it as a CEF record over TLS to a SIEM.</desc>
+<style>text{font:17px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.p{fill:#34d399;font-weight:700}.c{fill:#f8fafc;font-weight:700}
+@media (prefers-reduced-motion:no-preference){.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}}</style>
+<rect x="1" y="1" width="1118" height="118" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 40V15A13 13 0 0 1 15 2H1105A13 13 0 0 1 1118 15V40Z" fill="#1e293b"/><circle cx="24" cy="21" r="6" fill="#f87171"/><circle cx="44" cy="21" r="6" fill="#fbbf24"/><circle cx="64" cy="21" r="6" fill="#34d399"/><text x="560" y="26" text-anchor="middle" class="t" style="font-size:14px">A firewall sends</text>
+<text x="28" y="72" textLength="1054.1">&lt;189&gt;date=2026-12-24 time=10:11:16 devname="fg1" logid="0000000013" type="traffic" srcip=192.0.2.15 dst</text>
+<text x="28" y="98" textLength="450.3">ip=198.51.100.20 dstport=443 action="accept"</text>
+<path d="M560 128V160" stroke="#475569" stroke-width="2"/><path d="M552 152l8 10 8-10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="580" y="150" class="t" style="font-size:14px;fill:#64748b">UDP, port 514</text>
+<rect x="1" y="173" width="1118" height="144" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 212V187A13 13 0 0 1 15 174H1105A13 13 0 0 1 1118 187V212Z" fill="#1e293b"/><circle cx="24" cy="193" r="6" fill="#f87171"/><circle cx="44" cy="193" r="6" fill="#fbbf24"/><circle cx="64" cy="193" r="6" fill="#34d399"/><text x="560" y="198" text-anchor="middle" class="t" style="font-size:14px">syslogcef receives and forwards</text>
+<text x="28" y="244" textLength="931.3"><tspan class="p">$ </tspan><tspan class="c">syslogcef --listen udp:514 --allow-from 192.0.2.0/24 --send tls://siem.example.com:6514 \</tspan></text>
+<text x="68.936" y="270" textLength="225.1"><tspan class="c">--send-ca ca-chain.pem</tspan></text>
+<rect class="blink" x="28" y="281" width="10.2" height="17" fill="#e2e8f0"/>
+<path d="M560 326V358" stroke="#475569" stroke-width="2"/><path d="M552 350l8 10 8-10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="580" y="348" class="t" style="font-size:14px;fill:#64748b">TLS, port 6514</text>
+<rect x="1" y="371" width="1118" height="222" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 410V385A13 13 0 0 1 15 372H1105A13 13 0 0 1 1118 385V410Z" fill="#1e293b"/><circle cx="24" cy="391" r="6" fill="#f87171"/><circle cx="44" cy="391" r="6" fill="#fbbf24"/><circle cx="64" cy="391" r="6" fill="#34d399"/><text x="560" y="396" text-anchor="middle" class="t" style="font-size:14px">The SIEM receives</text>
+<text x="28" y="442" textLength="1054.1"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Fortinet<tspan class="m">|</tspan>FortiGate<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>fortinet.0000000013<tspan class="m">|</tspan>date=2026-12-24 time=10:11:16 devname="fg1" logid="00</text>
+<text x="28" y="468" textLength="1054.1">00000013" type="traffic" srcip=192.0.2.15 dstip=198.51.100.20 dstpo<tspan class="m">|</tspan>3<tspan class="m">|</tspan><tspan class="m">msg=</tspan>date\=2026-12-24 time\=10:11:</text>
+<text x="28" y="494" textLength="1054.1">16 devname\="fg1" logid\="0000000013" type\="traffic" srcip\=192.0.2.15 dstip\=198.51.100.20 dstport\=4</text>
+<text x="28" y="520" textLength="1054.1">43 action\="accept" <tspan class="m">shost=</tspan>fg1 <tspan class="m">rt=</tspan>1798107076000 <tspan class="m">dvchost=</tspan>fg1 <tspan class="m">src=</tspan><tspan class="s">192.0.2.15 </tspan><tspan class="m">dst=</tspan><tspan class="d">198.51.100.20 </tspan><tspan class="m">dpt=</tspan><tspan class="d">443 </tspan><tspan class="m">act</tspan></text>
+<text x="28" y="546" textLength="1054.1"><tspan class="m">=</tspan><tspan class="a">accept </tspan><tspan class="m">cat=</tspan>traffic<tspan class="m"> cs1Label=rawEvent cs1=&lt;189&gt;date\=2026-12-24 time\=10:11:16 devname\="fg1" logid\="0</tspan></text>
+<text x="28" y="572" textLength="972.2"><tspan class="m">000000013" type\="traffic" srcip\=192.0.2.15 dstip\=198.51.100.20 dstport\=443 action\="accept"</tspan></text>
+</svg>

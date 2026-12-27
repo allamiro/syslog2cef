@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -37,6 +38,35 @@ def test_the_picture_shows_the_real_output(picture, number):
     assert end in record
     for pair in " ".join(fields).split():
         assert f" {pair} " in record, pair
+
+
+def _pictures():
+    spec = importlib.util.spec_from_file_location("pictures", ROOT / "docs" / "pictures.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_pictures_show_what_the_program_prints(tmp_path):
+    # They are drawn from the output of the program. One that differs from
+    # its file means the output changed: run "python docs/pictures.py".
+    drawn = _pictures().draw_all(tmp_path)
+    assert len(drawn) == 20
+    stale = [
+        str(path.relative_to(tmp_path)) for path in drawn
+        if (ROOT / "docs" / path.relative_to(tmp_path)).read_text(encoding="utf-8") != path.read_text(encoding="utf-8")
+    ]
+    assert not stale
+
+
+def test_the_readme_shows_every_picture():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in _pictures().PICTURES:
+        for suffix in ("", "-small"):
+            assert f"/main/docs/{name}{suffix}.svg" in text
+    assert sorted(path.stem for path in (ROOT / "docs" / "pictures").glob("*.svg")) == sorted(
+        f"{name.split('/')[1]}{suffix}" for name in _pictures().PICTURES if "/" in name for suffix in ("", "-small")
+    )
 
 
 def test_the_pattern_file_in_the_readme_works(tmp_path):

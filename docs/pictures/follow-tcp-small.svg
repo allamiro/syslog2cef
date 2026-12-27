@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="634" viewBox="0 0 440 634" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef following a log file and forwarding over TCP</title>
+<desc id="desc">A refused login is written to /var/log/secure. syslogcef --tail reads the line and sends it as a CEF record over TCP to a SIEM. UDP works the same way with udp:// in the address.</desc>
+<style>text{font:15px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.p{fill:#34d399;font-weight:700}.c{fill:#f8fafc;font-weight:700}
+.dot{opacity:0}
+/* Without motion the picture shows the finished result. */
+@media (prefers-reduced-motion:no-preference){
+.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.b1{animation:b1 9.7s infinite}@keyframes b1{0%,8.25%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}12.89%,87.63%{opacity:1;transform:none}91.75%,100%{opacity:0;transform:none}}
+.b2{animation:b2 9.7s infinite}@keyframes b2{0%,24.74%{opacity:0;transform:translateY(-6px);animation-timing-function:cubic-bezier(.23,1,.32,1)}29.38%,87.63%{opacity:1;transform:none}91.75%,100%{opacity:0;transform:none}}
+.c1{animation:blink 1.2s steps(1) infinite,c1 9.7s step-end infinite}@keyframes c1{0%{transform:translateY(-66px)}8.25%{transform:none}91.75%,100%{transform:translateY(-66px)}}
+.f1{animation:f1 9.7s infinite}@keyframes f1{0%,18.56%{opacity:0;transform:none}19.38%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.645,.045,.355,1)}24.74%{opacity:1;transform:translateY(24px)}26.29%,100%{opacity:0;transform:none}}
+}</style>
+<rect x="1" y="1" width="438" height="172" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 36V15A13 13 0 0 1 15 2H425A13 13 0 0 1 438 15V36Z" fill="#1e293b"/><circle cx="24" cy="19" r="6" fill="#f87171"/><circle cx="44" cy="19" r="6" fill="#fbbf24"/><circle cx="64" cy="19" r="6" fill="#34d399"/><text x="220" y="24" text-anchor="middle" class="t" style="font-size:14px">The log grows</text>
+<text x="18" y="64" textLength="225.7"><tspan class="p">$ </tspan><tspan class="c">tail -f /var/log/secure</tspan></text>
+<g class="b1"><text x="18" y="86" textLength="397.3">2026-12-24T10:11:14.201943+00:00 web1 sshd[2</text>
+<text x="18" y="108" textLength="397.3">214]: Failed password for root from 203.0.11</text>
+<text x="18" y="130" textLength="171.6">3.9 port 52144 ssh2</text></g>
+<rect class="blink c1" x="18" y="139" width="9.0" height="15" fill="#e2e8f0"/>
+<rect x="1" y="191" width="438" height="128" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 226V205A13 13 0 0 1 15 192H425A13 13 0 0 1 438 205V226Z" fill="#1e293b"/><circle cx="24" cy="209" r="6" fill="#f87171"/><circle cx="44" cy="209" r="6" fill="#fbbf24"/><circle cx="64" cy="209" r="6" fill="#34d399"/><text x="220" y="214" text-anchor="middle" class="t" style="font-size:14px">syslogcef follows and forwards</text>
+<text x="18" y="254" textLength="325.1"><tspan class="p">$ </tspan><tspan class="c">syslogcef --tail /var/log/secure \</tspan></text>
+<text x="54.12" y="276" textLength="298.0"><tspan class="c">--send tcp://siem.example.com:514</tspan></text>
+<rect class="blink" x="18" y="285" width="9.0" height="15" fill="#e2e8f0"/>
+<path d="M220 328V360" stroke="#475569" stroke-width="2"/><path d="M212 352l8 10 8-10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="240" y="350" class="t" style="font-size:14px;fill:#64748b">TCP, port 514</text><circle class="dot f1" cx="220" cy="330" r="4.5" fill="#38bdf8"/>
+<rect x="1" y="373" width="438" height="260" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 408V387A13 13 0 0 1 15 374H425A13 13 0 0 1 438 387V408Z" fill="#1e293b"/><circle cx="24" cy="391" r="6" fill="#f87171"/><circle cx="44" cy="391" r="6" fill="#fbbf24"/><circle cx="64" cy="391" r="6" fill="#34d399"/><text x="220" y="396" text-anchor="middle" class="t" style="font-size:14px">The SIEM receives</text>
+<g class="b2"><text x="18" y="436" textLength="388.3"><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Linux<tspan class="m">|</tspan>Syslog<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>linux.syslog<tspan class="m">|</tspan>Failed</text>
+<text x="18" y="458" textLength="397.3">password for root from 203.0.113.9 port 5214</text>
+<text x="18" y="480" textLength="397.3">4 ssh2<tspan class="m">|</tspan>3<tspan class="m">|</tspan><tspan class="m">msg=</tspan>Failed password for root from 2</text>
+<text x="18" y="502" textLength="397.3">03.0.113.9 port 52144 ssh2 <tspan class="m">shost=</tspan>web1 <tspan class="m">rt=</tspan>179</text>
+<text x="18" y="524" textLength="397.3">8107074201 <tspan class="m">sproc=</tspan>sshd <tspan class="m">dvcpid=</tspan>2214 <tspan class="m">act=</tspan><tspan class="a">denied</tspan></text>
+<text x="27.03" y="546" textLength="388.3"><tspan class="m">src=</tspan><tspan class="s">203.0.113.9 </tspan><tspan class="m">spt=</tspan><tspan class="s">52144 </tspan><tspan class="m">duser=</tspan><tspan class="u">root</tspan><tspan class="m"> cs1Lab</tspan></text>
+<text x="18" y="568" textLength="397.3"><tspan class="m">el=rawEvent cs1=2026-12-24T10:11:14.201943+0</tspan></text>
+<text x="18" y="590" textLength="397.3"><tspan class="m">0:00 web1 sshd[2214]: Failed password for ro</tspan></text>
+<text x="18" y="612" textLength="316.0"><tspan class="m">ot from 203.0.113.9 port 52144 ssh2</tspan></text></g>
+</svg>

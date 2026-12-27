@@ -4,6 +4,7 @@ Maintainer: Tamir Suliman <allamiro@gmail.com>
 Build-Depends:
  debhelper-compat (= 14),
  dh-sequence-python3,
+ git <!nocheck>,
  pybuild-plugin-pyproject,
  python3-all,
  python3-hypothesis <!nocheck>,

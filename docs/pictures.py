@@ -16,7 +16,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
@@ -194,24 +194,116 @@ def draw_row(size: Size, y: float, row: Row, x: Optional[float] = None) -> str:
     return f'<text x="{left:g}" y="{y:g}" textLength="{length * size.character:.1f}">{"".join(parts)}</text>'
 
 
+class Beat(NamedTuple):
+    """The rows after it appear together, this many seconds into the picture."""
+    seconds: float
+
+
 class Terminal(NamedTuple):
-    title: str                  # in the bar of the window; empty where a heading says it
-    rows: List[Optional[Row]]   # None is half a row of room
-    running: bool = False       # the command has not ended: show the cursor
+    title: str                              # in the bar of the window; empty where a heading says it
+    rows: List[Union[Row, Beat, None]]      # None is half a row of room
+    running: bool = False                   # the command has not ended: show the cursor
 
 
-def draw_terminal(size: Size, top: float, terminal: Terminal) -> Tuple[str, float]:
+class Link(NamedTuple):
+    """An arrow from one window down to the next."""
+    label: str                              # what travels along it
+    beats: Sequence[float] = ()             # the seconds at which something does
+
+
+SHOWN = 4.5      # seconds the finished picture stays
+ARRIVE = "cubic-bezier(.23,1,.32,1)"        # what appears settles
+TRAVEL = "cubic-bezier(.645,.045,.355,1)"   # what moves starts and stops in view
+
+
+class Motion:
+    """What moves in a picture: rows that appear, the cursor below them and what travels along an arrow.
+
+    Without motion a picture shows the finished result, so every rule stands
+    inside ``prefers-reduced-motion:no-preference``.
+    """
+
+    def __init__(self) -> None:
+        self.rows: List[float] = []
+        self.cursors: List[List[Tuple[float, float]]] = []
+        self.links: List[Sequence[float]] = []
+
+    def appear(self, seconds: float) -> str:
+        self.rows.append(seconds)
+        return f"b{len(self.rows)}"
+
+    def cursor(self, stops: List[Tuple[float, float]]) -> str:
+        """``stops``: when rows appear, and how far above its last place the cursor stands until then."""
+        self.cursors.append(stops)
+        return f"c{len(self.cursors)}"
+
+    def travel(self, beats: Sequence[float]) -> str:
+        self.links.append(beats)
+        return f"f{len(self.links)}"
+
+    def rules(self, distance: float) -> str:
+        blink = ".blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}"
+        if not self.rows:
+            return blink
+        end = max(self.rows) + 1.6 + SHOWN      # everything fades
+        total = end + 1.2
+
+        def at(seconds: float) -> str:
+            return f"{seconds / total * 100:.2f}%"
+
+        rules = [blink]
+        for number, start in enumerate(self.rows, 1):
+            rules.append(
+                f".b{number}{{animation:b{number} {total:g}s infinite}}"
+                f"@keyframes b{number}{{0%,{at(start)}{{opacity:0;transform:translateY(-6px);animation-timing-function:{ARRIVE}}}"
+                f"{at(start + .45)},{at(end)}{{opacity:1;transform:none}}{at(end + .4)},100%{{opacity:0;transform:none}}}}"
+            )
+        for number, stops in enumerate(self.cursors, 1):
+            places = [f"translateY({-rise:g}px)" for _seconds, rise in stops] + ["none"]
+            frames = f"0%{{transform:{places[0]}}}" + "".join(
+                f"{at(seconds)}{{transform:{places[index + 1]}}}" for index, (seconds, _rise) in enumerate(stops)
+            ) + f"{at(end + .4)},100%{{transform:{places[0]}}}"
+            rules.append(
+                f".c{number}{{animation:blink 1.2s steps(1) infinite,c{number} {total:g}s step-end infinite}}"
+                f"@keyframes c{number}{{{frames}}}"
+            )
+        for number, beats in enumerate(self.links, 1):
+            frames, still = "", "0%"
+            for start in sorted(beats):
+                frames += (
+                    f"{still},{at(start)}{{opacity:0;transform:none}}"
+                    f"{at(start + .08)}{{opacity:1;transform:none;animation-timing-function:{TRAVEL}}}"
+                    f"{at(start + .6)}{{opacity:1;transform:translateY({distance:g}px)}}"
+                )
+                still = at(start + .75)
+            rules.append(f".f{number}{{animation:f{number} {total:g}s infinite}}@keyframes f{number}{{{frames}{still},100%{{opacity:0;transform:none}}}}")
+        return "\n".join(rules)
+
+
+def draw_terminal(size: Size, top: float, terminal: Terminal, motion: Motion) -> Tuple[str, float]:
     """One window; returns it and its height."""
     y = top + size.bar + size.step + 6
-    body = []
+    body: List[str] = []
+    together: Optional[List[str]] = None     # the rows of the beat being drawn
+    stops: List[Tuple[float, float]] = []    # when rows appear, and where the cursor stands until then
     for row in terminal.rows:
+        if isinstance(row, Beat):
+            stops.append((row.seconds, y))
+            together = [motion.appear(row.seconds)]
+            body.append(together)  # type: ignore[arg-type]
+            continue
         if row is None:
             y += size.step / 2
             continue
-        body.append(draw_row(size, y, row))
+        (body if together is None else together).append(draw_row(size, y, row))
         y += size.step
+    body = [
+        part if isinstance(part, str) else f'<g class="{part[0]}">' + "\n".join(drawn for drawn in part[1:] if drawn) + "</g>"
+        for part in body
+    ]
     if terminal.running:
-        body.append(f'<rect class="blink" x="{size.margin}" y="{y - size.font + 2:g}" width="{size.character:.1f}" height="{size.font}" fill="#e2e8f0"/>')
+        moves = " " + motion.cursor([(seconds, y - before) for seconds, before in stops]) if stops else ""
+        body.append(f'<rect class="blink{moves}" x="{size.margin}" y="{y - size.font + 2:g}" width="{size.character:.1f}" height="{size.font}" fill="#e2e8f0"/>')
         y += size.step
     height = y - size.step + 22 - top
     w, bar = size.width, size.bar
@@ -225,23 +317,39 @@ def draw_terminal(size: Size, top: float, terminal: Terminal) -> Tuple[str, floa
     return chrome + "\n" + "\n".join(part for part in body if part), height
 
 
-def draw_link(size: Size, top: float, label: str) -> Tuple[str, float]:
+LINK = 52        # height of an arrow between two windows
+REACH = LINK - 28  # how far a record travels along it
+GAP = 16         # between two windows that no arrow joins
+
+
+def draw_link(size: Size, top: float, link: Link, motion: Motion) -> Tuple[str, float]:
     """An arrow from one window down to the next, with what travels along it."""
-    middle, height = size.width / 2, 52
+    middle, height = size.width / 2, LINK
+    record = f'<circle class="dot {motion.travel(link.beats)}" cx="{middle:g}" cy="{top + 10:g}" r="4.5" fill="#38bdf8"/>' if link.beats else ""
     return (
         f'<path d="M{middle:g} {top + 8:g}V{top + height - 12:g}" stroke="#475569" stroke-width="2"/>'
         f'<path d="M{middle - 8:g} {top + height - 20:g}l8 10 8-10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-        f'<text x="{middle + 20:g}" y="{top + height / 2 + 4:g}" class="t" style="font-size:14px;fill:#64748b">{html.escape(label, False)}</text>'
+        f'<text x="{middle + 20:g}" y="{top + height / 2 + 4:g}" class="t" style="font-size:14px;fill:#64748b">{html.escape(link.label, False)}</text>'
+        + record
     ), height
 
 
 def picture(size: Size, title: str, description: str, parts: Iterable[object], style: str = "") -> str:
-    y, body = 0.0, []
+    y, body, motion = 0.0, [], Motion()
     for part in parts:
-        drawn, height = draw_terminal(size, y, part) if isinstance(part, Terminal) else draw_link(size, y, str(part))
+        if isinstance(part, (int, float)):
+            y += part
+            continue
+        if isinstance(part, Terminal):
+            drawn, height = draw_terminal(size, y, part, motion)
+        else:
+            drawn, height = draw_link(size, y, part if isinstance(part, Link) else Link(str(part)), motion)
         body.append(drawn)
         y += height
-    blink = "@media (prefers-reduced-motion:no-preference){.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}}"
+    moving = motion.rules(REACH)
+    blink = "@media (prefers-reduced-motion:no-preference){" + moving + "}"
+    if motion.rows:
+        blink = ".dot{opacity:0}\n/* Without motion the picture shows the finished result. */\n@media (prefers-reduced-motion:no-preference){\n" + moving + "\n}"
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{size.width}" height="{y:g}" viewBox="0 0 {size.width} {y:g}" role="img" aria-labelledby="title desc">
 <title id="title">{html.escape(title, False)}</title>
 <desc id="desc">{html.escape(description, False)}</desc>
@@ -283,17 +391,84 @@ def files(size: Size) -> str:
     ])])
 
 
+WRITTEN = 0.8    # seconds until the first line is written to a log
+NEXT = 3.0       # seconds from one line to the next
+READ = 1.0       # seconds from a line in the log to its record
+
+
 def follow(size: Size) -> str:
-    arguments = ["/var/log/secure", "/var/log/firewall.log"]
-    out, _ = run(arguments)
-    shown = [line for line in out.splitlines() if "|Linux|" in line][-1:] + [line for line in out.splitlines() if "|Cisco|" in line]
-    return picture(size, "syslogcef following two files", (
-        "syslogcef follows two log files with --tail and prints a CEF record for every new line, "
-        "here a refused login and a connection that a Cisco ASA firewall denied."
-    ), [Terminal("", [
-        *command("syslogcef --tail " + " ".join(arguments), size.columns),
-        *output("\n".join(shown), size.columns),
-    ], running=True)])
+    """Three devices write to two logs; each line becomes a record as it is written."""
+    names = ["/var/log/secure", "/var/log/firewall.log"]
+    out, _ = run(names)
+    records = out.splitlines()[1:]  # the lines of the picture: the last of the first file, both of the second
+    lines = [last_line(names[0]), *FILES[names[1]].splitlines()]
+    assert len(records) == len(lines) == 3
+    grows: List[Union[Row, Beat, None]] = [*command("tail -f " + " ".join(names), size.columns)]
+    follows: List[Union[Row, Beat, None]] = [*command("syslogcef --tail " + " ".join(names), size.columns)]
+    # tail names a file when it goes on with another one.
+    heads = [[[("m", f"==> {names[0]} <==")]], [[], [("m", f"==> {names[1]} <==")]], []]
+    for number, (line, cef) in enumerate(zip(lines, records)):
+        written = WRITTEN + NEXT * number
+        grows += [Beat(written), *heads[number], *output(line, size.columns)]
+        follows += [Beat(written + READ), *output(cef, size.columns)]
+    return picture(size, "syslogcef following two log files", (
+        "tail -f shows three lines as they are written to two log files: a refused Linux login, "
+        "a connection denied by a Cisco ASA firewall and a FortiGate traffic log. "
+        "syslogcef --tail follows the same files and prints each line as a CEF record a moment later."
+    ), [Terminal("The logs grow", grows, running=True), GAP, Terminal("syslogcef follows them", follows, running=True)])
+
+
+class Destination(NamedTuple):
+    log: str            # the file that grows
+    line: str           # what is written to it
+    options: str        # of syslogcef, after --tail and the file
+    carried: str        # on the arrow to the receiver
+    receiver: str       # the title of its window
+    title: str
+    description: str
+
+
+def forwarded(destination: Destination):
+    """A line is written to a log, and its record arrives where --send points."""
+    def draw(size: Size) -> str:
+        written = WRITTEN
+        return picture(size, destination.title, destination.description, [
+            Terminal("The log grows", [
+                *command("tail -f " + destination.log, size.columns),
+                Beat(written), *output(destination.line, size.columns),
+            ], running=True),
+            GAP,
+            Terminal("syslogcef follows and forwards", command(
+                f"syslogcef --tail {destination.log} {destination.options}", size.columns,
+            ), running=True),
+            Link(destination.carried, [written + READ]),
+            Terminal(destination.receiver, [Beat(written + READ + 0.6), *output(convert_line(destination.line), size.columns)]),
+        ])
+    return draw
+
+
+_ASA, _FORTIGATE = FILES["/var/log/firewall.log"].splitlines()
+follow_tcp = forwarded(Destination(
+    "/var/log/secure", last_line("/var/log/secure"),
+    "--send tcp://siem.example.com:514", "TCP, port 514", "The SIEM receives",
+    "syslogcef following a log file and forwarding over TCP",
+    "A refused login is written to /var/log/secure. syslogcef --tail reads the line "
+    "and sends it as a CEF record over TCP to a SIEM. UDP works the same way with udp:// in the address.",
+))
+follow_tls = forwarded(Destination(
+    "/var/log/firewall.log", _ASA,
+    "--send tls://siem.example.com:6514 --send-ca ca-chain.pem", "TLS, port 6514", "The SIEM receives",
+    "syslogcef following a log file and forwarding over TLS",
+    "A Cisco ASA firewall writes a denied connection to /var/log/firewall.log. syslogcef --tail reads the line "
+    "and sends it as a CEF record over an encrypted connection to a SIEM, which it verifies with ca-chain.pem.",
+))
+follow_kafka = forwarded(Destination(
+    "/var/log/firewall.log", _FORTIGATE,
+    "--send kafka://broker.example.com:9092/cef", "Kafka, topic cef", "The topic receives",
+    "syslogcef following a log file and publishing to Kafka",
+    "A FortiGate firewall writes a traffic log to /var/log/firewall.log. syslogcef --tail reads the line "
+    "and publishes it as a CEF record to the Kafka topic cef.",
+))
 
 
 def network(size: Size) -> str:
@@ -375,7 +550,6 @@ ARRIVING = {
 TYPED = "syslogcef --listen udp:514 --send tcp://siem.example.com:514"
 KEY = 0.04       # seconds for a character of the command
 ARRIVES = 3.0    # seconds from one line to the next
-SHOWN = 4.5      # seconds the finished picture stays
 
 
 def marked(text: str) -> Row:
@@ -505,6 +679,9 @@ PICTURES = {
     "pictures/pipe": pipe,
     "pictures/files": files,
     "pictures/follow": follow,
+    "pictures/follow-tcp": follow_tcp,
+    "pictures/follow-tls": follow_tls,
+    "pictures/follow-kafka": follow_kafka,
     "pictures/network": network,
     "pictures/container": container,
     "pictures/explain": explain,

@@ -141,10 +141,14 @@ syslogcef big.log --output events.cef --multiprocess --pool-size 4
 
 ### Files that grow
 
+With `--tail`, syslogcef follows files the way `tail -f` does: a line becomes a
+record as soon as a device writes it. The first window shows the logs, the
+second what syslogcef prints.
+
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-small.svg">
-    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow.svg" alt="syslogcef follows two log files with --tail and prints a CEF record for each new line: a refused login and a connection denied by a Cisco ASA firewall" width="100%">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow.svg" alt="tail -f shows three lines as they are written to two log files: a refused Linux login, a connection denied by a Cisco ASA firewall and a FortiGate traffic log. syslogcef --tail follows the same files and prints each line as a CEF record a moment later" width="100%">
   </picture>
 </p>
 
@@ -153,6 +157,49 @@ syslogcef --tail /var/log/secure /var/log/firewall.log
 
 # Keep the records in a file
 syslogcef --tail /var/log/secure --append --output /var/log/syslogcef/events.cef
+```
+
+With `--send`, the records go to a SIEM instead of the terminal. Over TCP or
+UDP:
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tcp-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tcp.svg" alt="A refused login is written to /var/log/secure. syslogcef --tail reads the line and sends it as a CEF record over TCP, port 514, to a SIEM" width="100%">
+  </picture>
+</p>
+
+```bash
+syslogcef --tail /var/log/secure --send tcp://siem.example.com:514
+syslogcef --tail /var/log/secure --send udp://siem.example.com:514
+```
+
+Encrypted, over TLS (version 0.13.0 or newer):
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tls-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-tls.svg" alt="A Cisco ASA firewall writes a denied connection to /var/log/firewall.log. syslogcef --tail reads the line and sends it as a CEF record over TLS, port 6514, to a SIEM, which it verifies with ca-chain.pem" width="100%">
+  </picture>
+</p>
+
+```bash
+syslogcef --tail /var/log/firewall.log \
+  --send tls://siem.example.com:6514 --send-ca ca-chain.pem
+```
+
+To a Kafka topic:
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-kafka-small.svg">
+    <img src="https://raw.githubusercontent.com/allamiro/syslog2cef/main/docs/pictures/follow-kafka.svg" alt="A FortiGate firewall writes a traffic log to /var/log/firewall.log. syslogcef --tail reads the line and publishes it as a CEF record to the Kafka topic cef" width="100%">
+  </picture>
+</p>
+
+```bash
+pip install 'syslog2cef[kafka]'
+syslogcef --tail /var/log/firewall.log --send kafka://broker.example.com:9092/cef
 ```
 
 ### From the network to a SIEM

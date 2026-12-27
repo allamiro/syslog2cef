@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README shows each way to run the program as a terminal picture with the
   command and what it prints: a pipe, whole files, files that grow, the network,
   a container and `--explain`. The picture at the top types its command first.
+  The pictures of files that grow move: `tail -f` shows a line as a device
+  writes it, and its record appears on the terminal, or arrives over TCP, over
+  TLS or at a Kafka topic.
   The pictures are drawn from the real output by `docs/pictures.py`, and a test
   fails when they no longer match it.
 - The TCP receiver splits what it receives into messages about three times as

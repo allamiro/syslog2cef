@@ -51,7 +51,7 @@ def test_the_pictures_show_what_the_program_prints(tmp_path):
     # They are drawn from the output of the program. One that differs from
     # its file means the output changed: run "python docs/pictures.py".
     drawn = _pictures().draw_all(tmp_path)
-    assert len(drawn) == 14
+    assert len(drawn) == 20
     stale = [
         str(path.relative_to(tmp_path)) for path in drawn
         if (ROOT / "docs" / path.relative_to(tmp_path)).read_text(encoding="utf-8") != path.read_text(encoding="utf-8")

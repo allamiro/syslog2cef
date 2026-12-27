@@ -133,7 +133,10 @@ def test_a_port_in_use_leaves_the_output_alone(tmp_path):
 def test_the_service_starts_as_a_receiver(tmp_path):
     # The unit always passes --tail. With INPUT_FILE left empty and --listen in
     # EXTRA_ARGS, as syslogcef.conf describes it, the run ended with an error.
-    unit = (ROOT / "packaging" / "rpm" / "syslogcef.service").read_text()
+    path = ROOT / "packaging" / "rpm" / "syslogcef.service"
+    if not path.exists():
+        pytest.skip("packaging/rpm/syslogcef.service is not in this source tree")
+    unit = path.read_text()
     command = next(line for line in unit.splitlines() if line.startswith("ExecStart=")).split("=", 1)[1]
     assert command == "/usr/bin/syslogcef $INPUT_FILE --tail --append --output ${OUTPUT_FILE} $EXTRA_ARGS"
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:

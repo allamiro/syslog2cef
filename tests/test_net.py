@@ -643,7 +643,7 @@ def test_a_receiver_open_to_everyone_says_so(monkeypatch, caplog, args, warns):
 
     asked = {}
 
-    def no_lines(*endpoint, allow_from=None):
+    def no_lines(*endpoint, allow_from=None, tls=None):
         asked["allow_from"] = allow_from
         return iter(())
 

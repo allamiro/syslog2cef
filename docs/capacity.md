@@ -102,15 +102,16 @@ sudo sysctl -w net.core.rmem_max=8388608
 | A record is too large for a UDP datagram | Its long values are cut, to 4,000 bytes at first. TCP carries records of any size. |
 | syslogcef is stopped | Lines it has received over the network and not converted yet are lost. |
 | A line cannot be parsed | It is converted as a raw message. |
-| Too many TCP connections | New ones are refused; open ones go on. |
+| Too many TCP or TLS connections | New ones are refused; open ones go on. |
 
 ## Limits
 
 | Limit | Value |
 | --- | --- |
-| TCP connections of one process | 512, or 24 fewer than `ulimit -n` if that is less |
-| TCP line | 1 MiB without a newline, then the connection is closed |
-| TCP connection without data | Closed after 5 minutes |
+| TCP or TLS connections of one process | 512, or 24 fewer than `ulimit -n` if that is less |
+| TCP or TLS message | 1 MiB, then the connection is closed |
+| TCP or TLS connection without data | Closed after 5 minutes |
+| TLS handshake | Closed after 30 seconds |
 | UDP datagram | 65,535 bytes |
 
 Forwarding to Kafka is not part of these measurements.

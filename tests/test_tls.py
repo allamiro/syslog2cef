@@ -1,0 +1,268 @@
+"""--listen tls: and --send tls://, with the certificates of tests/tls."""
+from __future__ import annotations
+
+import socket
+import ssl
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+import syslogcef.net as net
+from syslogcef.cli import main
+from syslogcef.net import SendError, SyslogSender, create_sender, listen_lines
+from syslogcef.tls import client_context, server_context
+
+CERTS = Path(__file__).parent / "tls"
+ROOT, INTERMEDIATE = str(CERTS / "root.pem"), str(CERTS / "intermediate.pem")
+RECEIVER = (str(CERTS / "receiver.pem"), str(CERTS / "receiver.key"))
+MISNAMED = (str(CERTS / "misnamed.pem"), str(CERTS / "misnamed.key"))
+SENDER = (str(CERTS / "sender.pem"), str(CERTS / "sender.key"))
+OUTSIDER = str(CERTS / "outsider.pem")
+
+
+class Receiver:
+    """A listener in a thread that collects what it yields."""
+
+    def __init__(self, count, cert=RECEIVER, ca=None, **options):
+        self.lines = []
+        self._ready = threading.Event()
+        self._count = count
+        self._options = dict(tls=server_context(*cert, ca=ca), **options)
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        assert self._ready.wait(5)
+
+    def _run(self):
+        def ready(port):
+            self.port = port
+            self._ready.set()
+
+        for line in listen_lines("tls", "127.0.0.1", 0, max_messages=self._count, ready_callback=ready, **self._options):
+            self.lines.append(line)
+
+    def result(self):
+        self._thread.join(10)
+        assert not self._thread.is_alive(), f"received only {self.lines}"
+        return self.lines
+
+
+def send(port, *records, host="localhost", **options):
+    sender = create_sender(f"tls://{host}:{port}", tls=client_context(**options))
+    try:
+        for record in records:
+            sender.send(record)
+    finally:
+        sender.close()
+
+
+@pytest.fixture
+def no_delays(monkeypatch):
+    monkeypatch.setattr(SyslogSender, "RETRY_DELAYS", ())
+
+
+# --- who is trusted -----------------------------------------------------------
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
+def test_records_arrive_when_everything_is_verified(host):
+    receiver = Receiver(2, ca=ROOT)
+    send(receiver.port, "one", "zwei ü", host=host, ca=ROOT, cert=SENDER[0], key=SENDER[1])
+    assert receiver.result() == ["one", "zwei ü"]
+
+
+def test_the_authorities_may_be_given_without_their_root():
+    if not hasattr(ssl, "VERIFY_X509_PARTIAL_CHAIN"):
+        pytest.skip("this Python cannot stop at an intermediate authority")
+    receiver = Receiver(1)
+    send(receiver.port, "one", ca=INTERMEDIATE)
+    assert receiver.result() == ["one"]
+
+
+@pytest.mark.parametrize("options", [
+    {"ca": str(CERTS / "outsider.pem")},  # another authority
+    {},                                   # those of the system
+])
+def test_an_unknown_authority_is_refused(no_delays, options):
+    receiver = Receiver(1)
+    with pytest.raises(SendError, match="(?i)certificate verify failed"):
+        send(receiver.port, "secret", **options)
+    send(receiver.port, "end", verify="none")
+    assert receiver.result() == ["end"]
+
+
+def test_the_host_name_is_checked_unless_told_otherwise(no_delays):
+    receiver = Receiver(2, cert=MISNAMED)
+    with pytest.raises(SendError, match="(?i)certificate"):
+        send(receiver.port, "secret", ca=ROOT)
+    send(receiver.port, "chain only", ca=ROOT, verify="ca")
+    send(receiver.port, "nothing", verify="none")
+    assert receiver.result() == ["chain only", "nothing"]
+
+
+def test_chain_only_still_refuses_an_unknown_authority(no_delays):
+    receiver = Receiver(1, cert=(OUTSIDER, None))
+    with pytest.raises(SendError, match="(?i)certificate verify failed"):
+        send(receiver.port, "secret", ca=ROOT, verify="ca")
+    send(receiver.port, "end", verify="none")
+    assert receiver.result() == ["end"]
+
+
+@pytest.mark.parametrize("identity", [{}, {"cert": OUTSIDER}])
+@pytest.mark.parametrize("version", ["TLSv1_2", "TLSv1_3"])
+def test_a_sender_without_a_valid_certificate_learns_it(no_delays, caplog, identity, version):
+    if version == "TLSv1_3" and not ssl.HAS_TLSv1_3:
+        pytest.skip("this Python has no TLS 1.3")
+    receiver = Receiver(1, ca=ROOT)
+    context = client_context(ca=ROOT, **identity)
+    context.maximum_version = ssl.TLSVersion[version]
+    sender = create_sender(f"tls://localhost:{receiver.port}", tls=context)
+    # In TLS 1.3 the refusal arrives after the handshake. The record must not
+    # count as delivered.
+    with pytest.raises(SendError):
+        sender.send("not from us")
+    sender.close()
+    send(receiver.port, "end", ca=ROOT, cert=SENDER[0], key=SENDER[1])
+    assert receiver.result() == ["end"]
+    assert "without a valid TLS handshake" in caplog.text
+
+
+# --- the receiver under trouble -----------------------------------------------
+
+def test_a_silent_or_plain_client_does_not_hold_up_the_others(monkeypatch, caplog):
+    monkeypatch.setattr(net, "TLS_HANDSHAKE_TIMEOUT", 0.5)
+    receiver = Receiver(2)
+    silent = socket.create_connection(("127.0.0.1", receiver.port), timeout=5)
+    plain = socket.create_connection(("127.0.0.1", receiver.port), timeout=5)
+    plain.sendall(b"<13>not encrypted\n")
+    send(receiver.port, "one", ca=ROOT)
+    assert silent.recv(1) == b""  # closed after the time limit
+    send(receiver.port, "two", ca=ROOT)
+    assert receiver.result() == ["one", "two"]
+    assert caplog.text.count("without a valid TLS handshake") == 1
+    silent.close()
+    plain.close()
+
+
+def test_long_records_and_many_of_them_arrive_whole():
+    records = [f"{n} " + "x" * 40_000 for n in range(40)]
+    receiver = Receiver(len(records))
+    send(receiver.port, *records, ca=ROOT)
+    assert receiver.result() == records
+
+
+def test_a_sender_reconnects_after_a_restart():
+    first = Receiver(1)
+    sender = create_sender(f"tls://localhost:{first.port}", tls=client_context(ca=ROOT))
+    sender.send("one")
+    assert first.result() == ["one"]
+    second = Receiver(1)
+    sender.port = second.port
+    sender.send("two")
+    sender.close()
+    assert second.result() == ["two"]
+
+
+def test_senders_are_filtered_before_the_handshake(no_delays):
+    receiver = Receiver(1, allow_from=["192.0.2.0/24"])
+    with pytest.raises(SendError):
+        send(receiver.port, "one", ca=ROOT)
+    assert receiver.lines == []
+
+
+# --- messages that state their length (RFC 5425, RFC 6587) --------------------
+
+def counted(text):
+    raw = text.encode("utf-8")
+    return str(len(raw)).encode() + b" " + raw
+
+
+def test_counted_messages_need_no_newline():
+    data = counted("<13>one ü") + counted("<13>two") + b"<13>three\n" + counted("<13>four")
+    assert net._split_messages(data) == (["<13>one ü".encode(), b"<13>two", b"<13>three", b"<13>four"], b"")
+
+
+def test_a_counted_message_is_complete_only_with_its_last_byte():
+    data = counted("<13>one") + counted("<13>two")
+    for cut in range(len(data) + 1):
+        first, rest = net._split_messages(data[:cut])
+        second, rest = net._split_messages(rest + data[cut:])
+        assert (first + second, rest) == ([b"<13>one", b"<13>two"], b"")
+
+
+@pytest.mark.parametrize("line", [b"2026 a year", b"12 <", b"0 <13>x", b"9999999 <13>x", b"83 apples"])
+def test_other_lines_that_start_with_a_number_end_with_a_newline(line):
+    if line == b"12 <":
+        assert net._split_messages(line + b"13>1234567") == ([], b"12 <13>1234567")
+        return
+    assert net._split_messages(line + b"\nnext\n") == ([line, b"next"], b"")
+
+
+def test_a_newline_after_a_counted_message_is_no_message():
+    receiver = Receiver(2)
+    raw = client_context(ca=ROOT).wrap_socket(socket.create_connection(("127.0.0.1", receiver.port)), server_hostname="localhost")
+    raw.sendall(counted("<13>one") + b"\n" + counted("<13>two"))
+    raw.close()
+    assert receiver.result() == ["<13>one", "<13>two"]
+
+
+# --- the command line ---------------------------------------------------------
+
+@pytest.mark.parametrize("args, message", [
+    (["--listen", "tls:0"], "requires --listen-cert"),
+    (["--listen", "tcp:0", "--listen-cert", "x"], "--listen-cert requires --listen tls:"),
+    (["--listen", "udp:0", "--listen-ca", "x"], "--listen-ca requires --listen tls:"),
+    (["--send", "tcp://localhost:1", "--send-ca", "x"], "--send-ca requires --send tls:"),
+    (["--send", "tcp://localhost:1", "--send-verify", "none"], "--send-verify requires --send tls:"),
+    (["--send", "tls://localhost:1", "--send-verify", "maybe"], "invalid choice"),
+    (["--send", "tls://localhost:1", "--send-verify", "none", "--send-ca", ROOT], "no effect"),
+    (["--send", "tls://localhost:1", "--send-key", SENDER[1]], "--send-key requires --send-cert"),
+    (["--send", "tls://localhost:1", "--send-ca", "missing.pem"], "missing.pem: No such file"),
+    (["--send", "tls://localhost:1", "--send-ca", __file__], "no usable PEM data"),
+    (["--listen", "tls:0", "--listen-cert", RECEIVER[0], "--listen-key", SENDER[1]], "does not belong"),
+    (["--listen", "tls:0", "--listen-cert", RECEIVER[0], "--listen-key", str(CERTS / "encrypted.key")], "encrypted"),
+    (["--listen", "tls:0", "--listen-cert", *RECEIVER[:1], "--listen-key", RECEIVER[1], "--listen-ca", "missing.pem"], "missing.pem"),
+])
+def test_wrong_options_end_before_the_output_is_opened(tmp_path, capsys, args, message):
+    output = tmp_path / "events.cef"
+    output.write_text("kept")
+    with pytest.raises(SystemExit) as stopped:
+        main([*args, "--output", str(output)])
+    assert stopped.value.code == 2
+    assert message in capsys.readouterr().err
+    assert output.read_text() == "kept"
+
+
+def test_a_file_is_sent_over_tls(tmp_path):
+    log = tmp_path / "asa.log"
+    log.write_text("<162>%ASA-2-106006: Deny inbound UDP from 198.51.100.7/5353 to 192.0.2.2/53 on interface outside\n")
+    receiver = Receiver(1, ca=ROOT)
+    assert main([
+        str(log), "--send", f"tls://localhost:{receiver.port}", "--send-ca", ROOT,
+        "--send-cert", SENDER[0], "--send-key", SENDER[1],
+    ]) == 0
+    assert receiver.result()[0].startswith("CEF:0|Cisco|ASA|")
+
+
+@pytest.mark.parametrize("ca, warns", [([], True), (["--listen-ca", ROOT], False)])
+def test_a_receiver_open_to_every_sender_says_so(monkeypatch, caplog, ca, warns):
+    monkeypatch.setattr(net, "listen_lines", lambda *args, **options: iter(()))
+    assert main(["--listen", "tls:6514", "--listen-cert", RECEIVER[0], "--listen-key", RECEIVER[1], *ca]) == 0
+    assert ("Receiving from every sender" in caplog.text) is warns
+
+
+def test_no_verification_is_pointed_out(tmp_path, caplog):
+    receiver = Receiver(1)
+    log = tmp_path / "x.log"
+    log.write_text("<13>Oct 11 22:14:15 web1 app: hello\n")
+    assert main([str(log), "--send", f"tls://127.0.0.1:{receiver.port}", "--send-verify", "none"]) == 0
+    assert "anyone could pose as the destination" in caplog.text
+    assert len(receiver.result()) == 1
+
+
+def test_closing_is_quick():
+    receiver = Receiver(1)
+    started = time.monotonic()
+    send(receiver.port, "one", ca=ROOT)
+    assert receiver.result() == ["one"]
+    assert time.monotonic() - started < 1.5

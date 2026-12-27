@@ -34,10 +34,15 @@ Options:
 | `--patterns FILE` | Custom parser patterns (see the [pattern file guide](patterns.md)); may be repeated. |
 | `--check-patterns` | Run the `examples` in every `--patterns` file, print `PASS`/`FAIL` per example (and a `FAIL` line per unknown key), and exit 1 if any fail. Takes no input. |
 | `--tail` | Follow input files like `tail -f`. |
-| `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, or `udp:10.0.0.5:514`. |
+| `--listen PROTO:PORT` | Receive syslog over the network instead of files/stdin: `udp:514`, `tcp:5514`, `tls:6514`, or `udp:10.0.0.5:514`. |
 | `--allow-from ADDRESS` | Read `--listen` messages only from this IPv4 address or network, such as `10.0.0.0/8`. May be repeated or hold several separated by commas. Without it, every sender that can reach the port is accepted, and a warning says so. |
-| `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
-| `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://` or `tcp://`, for collectors that need one. |
+| `--listen-cert FILE`, `--listen-key FILE` | Certificate and private key of a `tls:` receiver (see [Encrypted connections](#encrypted-connections-tls)). |
+| `--listen-ca FILE` | Accept only senders with a certificate issued by an authority (CA) in this file. |
+| `--send URL` | Forward CEF to `udp://HOST:PORT`, `tcp://HOST:PORT`, `tls://HOST:PORT`, or `kafka://BROKER:PORT/TOPIC` (needs the `kafka` extra). |
+| `--send-ca FILE` | Trust the authorities (CA chain) in this file for `tls://`, instead of those of the system. |
+| `--send-verify WHAT` | What to check about a `tls://` destination: `full` (certificate chain and host name, the default), `ca` (the chain only), or `none`. |
+| `--send-cert FILE`, `--send-key FILE` | Certificate and private key to present to a `tls://` destination that asks for them. |
+| `--syslog-header` | Put a syslog header with the time and host of the event in front of each record sent with `--send` to `udp://`, `tcp://` or `tls://`, for collectors that need one. |
 | `--eps N` | Rate-limit `--send` to at most N events per second. |
 | `--multiprocess` | Convert lines using a process pool. |
 | `--pool-size N` | Worker count for `--multiprocess` (default: CPU count minus one). |
@@ -50,6 +55,67 @@ Options:
 | `--version` | Print the version, copyright, license and author, then exit. |
 
 `python -m syslogcef` is equivalent to the `syslogcef` entry point.
+
+## Encrypted connections (TLS)
+
+Receiving and sending can each use TLS, on any port. 6514 is the usual one for
+syslog. All files are in PEM format, and every one of them is your choice:
+
+```bash
+# Receive over TLS, only from senders with a certificate of our own authority,
+# and forward over TLS with full verification
+syslogcef \
+  --listen tls:6514 \
+  --listen-cert /etc/syslogcef/tls/receiver.pem \
+  --listen-key  /etc/syslogcef/tls/receiver.key \
+  --listen-ca   /etc/syslogcef/tls/ca-chain.pem \
+  --send tls://siem.example.com:6514 \
+  --send-ca     /etc/syslogcef/tls/siem-ca-chain.pem \
+  --send-cert   /etc/syslogcef/tls/sender.pem \
+  --send-key    /etc/syslogcef/tls/sender.key
+```
+
+Choose how much is verified:
+
+| You want | Receiving (`--listen tls:PORT`) | Sending (`--send tls://HOST:PORT`) |
+| --- | --- | --- |
+| Full verification with your own authority | `--listen-ca FILE`: senders need a certificate | `--send-ca FILE` |
+| Full verification with the authorities of the system | | Nothing more; this is the default |
+| The certificate chain, but not the host name | | `--send-ca FILE --send-verify ca` |
+| Encryption without verification | Leave `--listen-ca` out | `--send-verify none` |
+
+Without verification nobody can read along, but anyone could pose as the other
+side. Use it for tests, and `--allow-from` to limit who may send to a receiver
+that does not ask for certificates.
+
+- **Certificate files** hold the certificate first and then the intermediate
+  ones. The private key may be in the same file; then leave out `--listen-key` or
+  `--send-key`. It must not have a passphrase.
+- **CA files** hold one or more authorities: the root, and any intermediate that
+  the other side does not send itself. The host name in `--send` must be one of
+  the names or addresses in the certificate of the destination
+  (`subjectAltName`).
+- **New certificates** are read at the start, so restart syslogcef after you
+  renew them.
+- **TLS 1.2 or newer** is required on both sides.
+- **Messages** may end with a newline or state their length in front, as RFC 5425
+  has it. Both are recognized. Records are sent with a newline.
+
+A wrong file, or a certificate option without `tls`, ends the run at the start
+with a message that names it. To see what a receiver does, connect to it:
+
+```bash
+echo '<13>Oct 11 22:14:15 web1 app: test' |
+  openssl s_client -quiet -no_ign_eof -connect receiver.example.com:6514 -CAfile ca-chain.pem \
+    -cert sender.pem -key sender.key
+```
+
+One process listens on one port and sends to one destination. For several, run
+[one instance for each](#multiple-pipelines-one-input-per-output), each with
+its own port and certificates.
+
+`--send` speaks syslog, not HTTPS. For a collector that takes events over
+HTTPS only, write to a file or to Kafka and let its agent pick them up.
 
 ## Running as a Service
 
@@ -73,7 +139,7 @@ sudo systemctl enable --now syslogcef
 
 The environment file has three variables; everything else goes through
 `EXTRA_ARGS`, which accepts any command line flag (`--mode`, `--mapping`,
-`--listen`, `--allow-from`, `--send`, `--syslog-header`, `--eps`, `--validate`, `--strict`,
+`--listen`, `--allow-from`, `--send`, the [TLS options](#encrypted-connections-tls), `--syslog-header`, `--eps`, `--validate`, `--strict`,
 `--multiprocess`, `--log-level`, ...):
 
 ```bash

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Encrypted connections: `--listen tls:PORT` receives syslog over TLS and
+  `--send tls://HOST:PORT` forwards over TLS, each on any port. Certificates,
+  keys and the authorities to trust are files you name (`--listen-cert`,
+  `--listen-key`, `--listen-ca`, `--send-ca`, `--send-cert`, `--send-key`).
+  A destination is verified in full by default; `--send-verify ca` leaves out
+  the host name and `--send-verify none` everything.
+- The TCP receiver reads messages that state their length instead of ending with
+  a newline (RFC 5425, RFC 6587), as rsyslog and syslog-ng can send them.
+
+### Changed
+
+- The TCP receiver splits what it receives into messages about three times as
+  fast. Conversion, which takes most of the time, is unchanged.
+
 ### Fixed
 
 - Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very

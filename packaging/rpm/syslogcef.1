@@ -55,10 +55,12 @@ Receive syslog over the network instead of reading files or standard
 input. Accepts
 .BR udp: \fIPORT\fR,
 .BR tcp: \fIPORT\fR,
+.BR tls: \fIPORT\fR,
 or
 .IB PROTO : HOST : PORT
-to bind a specific address (default: all interfaces). TCP accepts
-multiple concurrent connections with newline-delimited messages.
+to bind a specific address (default: all interfaces). TCP and TLS accept
+multiple concurrent connections. Messages end with a newline or state their
+length in front (RFC 5425, RFC 6587).
 Overrides \fIPATHS\fR and
 .BR \-\-tail .
 .TP
@@ -69,6 +71,20 @@ messages only from this IPv4 address or network, such as 10.0.0.0/8. May be
 repeated or hold several separated by commas. Messages and connections from
 elsewhere are refused, with a warning at most every five minutes. Without this
 option every sender that can reach the port is accepted.
+.TP
+.BI \-\-listen\-cert " FILE"
+Certificate of this receiver, required for
+.BR "\-\-listen tls:" \fIPORT\fR.
+A PEM file with the certificate first, then any intermediate ones.
+.TP
+.BI \-\-listen\-key " FILE"
+Private key of
+.BR \-\-listen\-cert ,
+if it is not in the same file. It must not have a passphrase.
+.TP
+.BI \-\-listen\-ca " FILE"
+Accept only senders that present a certificate issued by an authority (CA) in
+this PEM file. Without this option senders are not asked for a certificate.
 .TP
 .BI \-\-mode " MODE"
 Force a specific parser instead of auto-detection. One of
@@ -198,6 +214,9 @@ one datagram per record.
 .BI tcp:// HOST : PORT
 newline-delimited stream with automatic reconnect and backoff.
 .TP
+.BI tls:// HOST : PORT
+the same over TLS 1.2 or newer. See the options below for what is verified.
+.TP
 .BI kafka:// BROKER : PORT / TOPIC
 produce to a Kafka topic; requires the optional dependency
 (\fBpip install syslog2cef[kafka]\fR).
@@ -217,10 +236,38 @@ wait for it and read no input meanwhile; any other run ends with an error
 after four attempts. A record too large for a UDP datagram is sent with its
 long values cut.
 .TP
+.BI \-\-send\-ca " FILE"
+Trust the authorities (CA chain) in this PEM file for
+.BR tls:// ,
+instead of those of the system.
+.TP
+.BI \-\-send\-verify " WHAT"
+What to check about a
+.B tls://
+destination:
+.B full
+(the default) its certificate chain and host name,
+.B ca
+the chain only,
+.B none
+nothing. With
+.B none
+records are encrypted, but anyone could pose as the destination.
+.TP
+.BI \-\-send\-cert " FILE"
+Certificate to present to a
+.B tls://
+destination that asks for one, a PEM file.
+.TP
+.BI \-\-send\-key " FILE"
+Private key of
+.BR \-\-send\-cert ,
+if it is not in the same file. It must not have a passphrase.
+.TP
 .B \-\-syslog\-header
 Put a syslog header in front of each record sent with
 .B \-\-send
-to udp:// or tcp://, for collectors that need one:
+to udp://, tcp:// or tls://, for collectors that need one:
 .IP
 .nf
 <134>Jan 18 11:07:53 fw1 CEF:0|...
@@ -543,6 +590,17 @@ Act as a syslog receiver and forward CEF to an ArcSight connector:
 .nf
 .RS
 syslogcef \-\-listen udp:514 \-\-allow\-from 10.0.0.0/8 \-\-send tcp://siem.example.com:514
+.RE
+.fi
+.PP
+Receive over TLS from senders with a certificate of your own authority, and
+forward over TLS:
+.PP
+.nf
+.RS
+syslogcef \-\-listen tls:6514 \-\-listen\-cert receiver.pem \e
+          \-\-listen\-key receiver.key \-\-listen\-ca ca\-chain.pem \e
+          \-\-send tls://siem.example.com:6514 \-\-send\-ca siem\-ca\-chain.pem
 .RE
 .fi
 .PP

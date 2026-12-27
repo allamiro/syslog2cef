@@ -64,16 +64,19 @@ scope and very welcome.
 
 - **Files / stdin** (default): the converter reads local logs and opens no
   network sockets.
-- **`--listen udp:PORT` / `tcp:PORT`** turns syslog2cef into a network
+- **`--listen udp:PORT` / `tcp:PORT` / `tls:PORT`** turns syslog2cef into a network
   receiver. Received bytes are **unauthenticated and attacker-controllable**.
-  There is no TLS and no source authentication; deploy behind a firewall or
-  on a trusted management network and restrict who can reach the port.
+  UDP and TCP have no encryption and no source authentication; deploy behind
+  a firewall or on a trusted management network and restrict who can reach the
+  port. `tls:` encrypts, and with `--listen-ca` it accepts only senders with a
+  certificate of an authority you name. Without that option senders are not
+  authenticated. Certificate revocation is not checked.
   Without an address the port is open on all network interfaces, so a warning
   is logged at the start. `--allow-from` names the addresses and networks that
   may send, and `--listen udp:HOST:PORT` binds one interface. The source of a
   UDP packet can be forged, and a proxy or container network can replace it
   with its own address, so `--allow-from` does not replace a firewall. The TCP
-  listener bounds each connection's buffer (dropping a connection that sends
+  and TLS listener bounds each connection's buffer (dropping a connection that sends
   1 MiB without a newline) and applies aggregate connection limits, but it is
   not a hardened internet-facing endpoint.
 - **Custom parser patterns** (`--patterns`) are regular expressions supplied
@@ -91,10 +94,12 @@ scope and very welcome.
 
 ### Output / forwarding surfaces
 
-- **`--send udp://` / `tcp://` / `kafka://`** forward converted CEF to a
-  downstream collector. Built-in UDP and TCP forwarding is **plaintext with no
-  TLS or authentication**; use a private network, a VPN, or a TLS-terminating
-  relay for transport security. Kafka security depends on the broker
+- **`--send udp://` / `tcp://` / `tls://` / `kafka://`** forward converted CEF to a
+  downstream collector. UDP and TCP forwarding is **plaintext without
+  authentication**; use `tls://` or a private network. `tls://` verifies the
+  certificate chain and the host name of the destination unless `--send-verify`
+  says otherwise; with `none`, anyone who can intercept the connection can
+  pose as the destination. Kafka security depends on the broker
   configuration you supply.
 
 ### Packaged service privilege model

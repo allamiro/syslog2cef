@@ -82,7 +82,7 @@ each line.
 | **Fills the fields** | Addresses, ports, protocol, action, interfaces, NAT addresses, users and commands are also taken out of plain sentences, such as those of Cisco ASA, sshd, sudo and iptables. |
 | **Keeps CEF and LEEF** | A record inside a syslog message keeps the header of its vendor and is corrected where it breaks the format. |
 | **Learns your formats** | A small JSON file describes a new log format or changes the output. No code needed. |
-| **Receives and forwards** | Reads files, growing files, standard input, UDP and TCP. Sends to UDP, TCP or Kafka, with a rate limit if you want one. |
+| **Receives and forwards** | Reads files, growing files, standard input, UDP, TCP and TLS. Sends to UDP, TCP, TLS or Kafka, with a rate limit if you want one. |
 | **Checks the result** | `--validate` and `--strict` compare each value with the ArcSight field dictionary. |
 | **Expects hostile logs** | Log text cannot forge a field or split a record, and a broken line never stops the stream. |
 | **Stays small** | Python standard library only. `--multiprocess` uses more processor cores for large files. |
@@ -116,9 +116,16 @@ syslogcef /var/log/asa.log /var/log/messages --tail
 # Receive from the network and forward to a SIEM
 syslogcef --listen udp:514 --allow-from 10.0.0.0/8 --send tcp://siem.example.com:514
 
+# The same, encrypted and verified with your own certificates
+syslogcef --listen tls:6514 --listen-cert receiver.pem --listen-key receiver.key --listen-ca ca-chain.pem \
+  --send tls://siem.example.com:6514 --send-ca siem-ca-chain.pem
+
 # See how a line was read, field by field
 syslogcef --explain < sample.log
 ```
+
+[Encrypted connections](https://github.com/allamiro/syslog2cef/blob/main/docs/usage.md#encrypted-connections-tls)
+explains the certificates and how much is verified.
 
 The packages install a service. Choose the input and the output in one file, then
 start it:

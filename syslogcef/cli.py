@@ -744,10 +744,17 @@ def _main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--patterns", action="append", metavar="FILE", help="JSON file of custom parser patterns (named regexes, or the names to read from JSON, CSV or key=value messages); may be given multiple times. See the man page for the format.")
     parser.add_argument("--tail", action="store_true", help="Follow file like tail -f")
     parser.add_argument("--check-patterns", action="store_true", help="Run the examples in the --patterns files, print PASS/FAIL per example and a total, then exit (status 1 if any fail); reads no input")
-    parser.add_argument("--listen", metavar="PROTO:PORT", help="Receive syslog over the network instead of reading files/stdin, e.g. udp:514, tcp:5514, or udp:10.0.0.5:514")
+    parser.add_argument("--listen", metavar="PROTO:PORT", help="Receive syslog over the network instead of reading files/stdin, e.g. udp:514, tcp:5514, tls:6514, or udp:10.0.0.5:514")
     parser.add_argument("--allow-from", action="append", metavar="ADDRESS", help="Read --listen messages only from this address or network, e.g. 10.0.0.0/8; may be repeated or hold several separated by commas")
-    parser.add_argument("--send", metavar="URL", help="Forward CEF records to udp://HOST:PORT, tcp://HOST:PORT (newline-delimited, with reconnect), or kafka://BROKER:PORT/TOPIC (requires the kafka extra)")
-    parser.add_argument("--syslog-header", action="store_true", help="Put a syslog header (time and host of the event) in front of each record sent with --send udp:// or tcp://, for collectors that need one")
+    parser.add_argument("--listen-cert", metavar="FILE", help="Certificate of this receiver for --listen tls:PORT, a PEM file that also holds any intermediate certificates")
+    parser.add_argument("--listen-key", metavar="FILE", help="Private key of --listen-cert, if it is not in the same file")
+    parser.add_argument("--listen-ca", metavar="FILE", help="Accept only senders with a certificate issued by an authority (CA) in this PEM file; without it senders are not asked for one")
+    parser.add_argument("--send", metavar="URL", help="Forward CEF records to udp://HOST:PORT, tcp://HOST:PORT or tls://HOST:PORT (newline-delimited, with reconnect), or kafka://BROKER:PORT/TOPIC (requires the kafka extra)")
+    parser.add_argument("--send-ca", metavar="FILE", help="Trust the authorities (CA chain) in this PEM file for --send tls://, instead of those of the system")
+    parser.add_argument("--send-verify", choices=("full", "ca", "none"), help="What to check about the destination of --send tls://: its certificate chain and host name (full, the default), the chain only (ca, with --send-ca), or nothing (none)")
+    parser.add_argument("--send-cert", metavar="FILE", help="Certificate to present to a destination of --send tls:// that asks for one, a PEM file")
+    parser.add_argument("--send-key", metavar="FILE", help="Private key of --send-cert, if it is not in the same file")
+    parser.add_argument("--syslog-header", action="store_true", help="Put a syslog header (time and host of the event) in front of each record sent with --send udp://, tcp:// or tls://, for collectors that need one")
     parser.add_argument("--eps", type=float, help="Rate-limit --send to at most this many events per second")
     parser.add_argument("--multiprocess", action="store_true", help="Process lines using a process pool")
     parser.add_argument("--pool-size", type=int, help="Number of worker processes for --multiprocess")
@@ -780,9 +787,23 @@ def _main(argv: Optional[list[str]] = None) -> int:
         parser.error("--syslog-header requires --send")
     if args.allow_from and not args.listen:
         parser.error("--allow-from requires --listen")
+    # Certificates that would not be used mean that the connection is not
+    # encrypted although somebody meant it to be.
+    listens_tls = (args.listen or "").lower().startswith("tls:")
+    sends_tls = (args.send or "").lower().startswith("tls:")
+    for option, value in (("--listen-cert", args.listen_cert), ("--listen-key", args.listen_key), ("--listen-ca", args.listen_ca)):
+        if value is not None and not listens_tls:
+            parser.error(f"{option} requires --listen tls:PORT")
+    for option, value in (("--send-ca", args.send_ca), ("--send-verify", args.send_verify), ("--send-cert", args.send_cert), ("--send-key", args.send_key)):
+        if value is not None and not sends_tls:
+            parser.error(f"{option} requires --send tls://HOST:PORT")
+    if listens_tls and args.listen_cert is None:
+        parser.error("--listen tls:PORT requires --listen-cert FILE")
     if args.listen and args.paths:
         parser.error("--listen replaces file input; remove the positional paths")
-    if args.tail and not args.paths:
+    if args.tail and not args.paths and not args.listen:
+        # With --listen it has nothing to follow: the service passes --tail
+        # always, and reads from the network when no file is named.
         parser.error("--tail requires input file paths")
     if args.explain:
         for flag, given in (("--send", args.send), ("--output", args.output), ("--multiprocess", args.multiprocess)):
@@ -888,12 +909,20 @@ def _main(argv: Optional[list[str]] = None) -> int:
             parse_networks(args.allow_from or ["127.0.0.1"])
         except ValueError as exc:
             parser.error(str(exc))
-        if host == "0.0.0.0" and not args.allow_from:
+        listen_tls = None
+        if proto == "tls":
+            from .tls import server_context
+
+            try:
+                listen_tls = server_context(args.listen_cert, args.listen_key, args.listen_ca)
+            except ValueError as exc:
+                parser.error(str(exc))
+        if host == "0.0.0.0" and not args.allow_from and not args.listen_ca:
             logger.warning(
                 "Receiving from every sender that can reach %s port %d; name the ones to accept with --allow-from",
                 proto, port,
             )
-        lines = listen_lines(proto, host, port, allow_from=args.allow_from)
+        lines = listen_lines(proto, host, port, allow_from=args.allow_from, tls=listen_tls)
         outputs = process_lines(lines, mode=args.mode, mapping=mapping, use_multiprocessing=args.multiprocess, pool_size=args.pool_size, validate=args.validate or args.strict, strict=args.strict, pattern_files=args.patterns, explain=args.explain, stats=stats)
     elif args.tail and args.paths:
         outputs = process_lines(follow_files(args.paths, tag_sources=True), mode=args.mode, mapping=mapping, use_multiprocessing=args.multiprocess, pool_size=args.pool_size, validate=args.validate or args.strict, strict=args.strict, pattern_files=args.patterns, explain=args.explain, stats=stats)
@@ -905,7 +934,14 @@ def _main(argv: Optional[list[str]] = None) -> int:
         from .net import create_sender
 
         try:
-            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header, keep_trying=bool(args.tail or args.listen))
+            send_tls = None
+            if sends_tls:
+                from .tls import client_context
+
+                send_tls = client_context(args.send_ca, args.send_verify or "full", args.send_cert, args.send_key)
+                if args.send_verify == "none":
+                    logger.warning("--send-verify none: records are encrypted, but anyone could pose as the destination")
+            sender = create_sender(args.send, eps=args.eps, syslog_header=args.syslog_header, keep_trying=bool(args.tail or args.listen), tls=send_tls)
         except (ValueError, RuntimeError) as exc:
             parser.error(str(exc))
 

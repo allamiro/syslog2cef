@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Encrypted connections: `--listen tls:PORT` receives syslog over TLS and
+  `--send tls://HOST:PORT` forwards over TLS, each on any port. Certificates,
+  keys and the authorities to trust are files you name (`--listen-cert`,
+  `--listen-key`, `--listen-ca`, `--send-ca`, `--send-cert`, `--send-key`).
+  A destination is verified in full by default; `--send-verify ca` leaves out
+  the host name and `--send-verify none` everything. The host name must be among
+  the alternative names of the certificate.
+- The TCP receiver reads messages that state their length instead of ending with
+  a newline (RFC 5425, RFC 6587), as rsyslog and syslog-ng can send them. Such a
+  message stays one event when it holds line breaks, which become `\n` in the
+  record. A stated length above 1 MiB closes the connection.
+
+### Changed
+
+- The TCP receiver splits what it receives into messages about three times as
+  fast. Conversion, which takes most of the time, is unchanged.
+
 ### Fixed
 
 - The name and `msg` of a record no longer start with spaces. `sudo` writes
@@ -18,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The COPR and Debian packages of 0.12.0 build on machines without `git`. A test
   of the packaging scripts needed it, which stopped the build. The converter
   is not affected.
+- The service starts as a network receiver. With `INPUT_FILE=` left empty and
+  `--listen` in `EXTRA_ARGS`, as `syslogcef.conf` describes it, every start since
+  0.3.0 ended with `--tail requires input file paths`. `--tail` together with
+  `--listen` is accepted now and changes nothing.
+- `--listen` on a port that is in use ends the run before the file of `--output`
+  is emptied.
 
 ## [0.12.0] - 2026-12-26
 

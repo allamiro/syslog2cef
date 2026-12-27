@@ -1,4 +1,4 @@
-"""Network input for syslogcef: receive syslog over UDP or TCP.
+"""Network input for syslogcef: receive syslog over UDP, TCP or TLS.
 
 The listener yields raw lines exactly as the rest of the pipeline expects
 them, so ``--listen`` composes with every existing option (mappings, mode
@@ -14,11 +14,14 @@ import re
 import selectors
 import socket
 from datetime import datetime, timezone
-from typing import Callable, Iterable, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Iterable, Iterator, List, Optional, Tuple, Union
 
 import time as _time
 
 from .validation import cef_time
+
+if TYPE_CHECKING:  # loaded only when TLS is used
+    import ssl
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,15 @@ TCP_IDLE_TIMEOUT = 300.0  # seconds without any received data
 ACCEPT_PAUSE = 1.0
 # Seconds between two warnings about senders that --allow-from refuses.
 REFUSED_WARNING_INTERVAL = 300.0
+# Seconds a client has to complete the TLS handshake.
+TLS_HANDSHAKE_TIMEOUT = 30.0
+# A read gives one TLS record. So many are read from one connection before the
+# others have their turn: a sender of small records costs no round for each.
+TLS_READS = 64
+
+# A message that states its length in bytes, so it needs no newline (RFC 5425,
+# RFC 6587). The priority must follow: other lines may start with a number.
+_COUNTED_RE = re.compile(rb"([1-9][0-9]{0,6}) (?=<[0-9]{1,3}>)")
 
 # Asked of the system for UDP, which drops what arrives while the buffer is
 # full. Linux grants at most net.core.rmem_max.
@@ -62,13 +74,13 @@ def _max_connections() -> int:
 
 
 def parse_endpoint(spec: str) -> Tuple[str, str, int]:
-    """Parse ``udp:514``, ``tcp:5514``, or ``udp:10.0.0.5:514``."""
+    """Parse ``udp:514``, ``tcp:5514``, ``tls:6514``, or ``udp:10.0.0.5:514``."""
 
     parts = spec.split(":")
     proto = parts[0].lower()
-    if proto not in ("udp", "tcp") or len(parts) not in (2, 3):
+    if proto not in ("udp", "tcp", "tls") or len(parts) not in (2, 3):
         raise ValueError(
-            f"Invalid endpoint {spec!r}; expected udp:PORT, tcp:PORT, or udp:HOST:PORT"
+            f"Invalid endpoint {spec!r}; expected udp:PORT, tcp:PORT, tls:PORT, or udp:HOST:PORT"
         )
     host = parts[1] if len(parts) == 3 else "0.0.0.0"
     try:
@@ -133,6 +145,7 @@ def listen_lines(
     max_messages: Optional[int] = None,
     ready_callback: Optional[Callable[[int], None]] = None,
     allow_from: Optional[Iterable[str]] = None,
+    tls: Optional[ssl.SSLContext] = None,
 ) -> Iterator[str]:
     """Yield syslog lines received on the given endpoint.
 
@@ -140,13 +153,30 @@ def listen_lines(
     ``None`` listens forever. ``ready_callback`` receives the bound port
     once the socket is listening (useful with port 0). ``allow_from`` names
     the addresses and networks that may send; ``None`` allows every sender.
+    ``tls`` is required for ``proto`` "tls", see
+    :func:`syslogcef.tls.server_context`.
+
+    The port is taken by this call, not when the first line is asked for: a
+    port that cannot be used raises OSError before the caller opens an output.
     """
+
+    if (proto == "tls") != (tls is not None):
+        raise ValueError("proto 'tls' and the tls settings belong together")
 
     senders = _Senders(None if allow_from is None else parse_networks(allow_from))
     if proto == "udp":
-        yield from _listen_udp(host, port, max_messages, ready_callback, senders)
-    else:
-        yield from _listen_tcp(host, port, max_messages, ready_callback, senders)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
+        except OSError:
+            pass  # BSD and macOS refuse a size above their limit; keep the default
+        _bind(sock, proto, host, port)
+        return _listen_udp(sock, max_messages, ready_callback, senders)
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    _bind(server, proto, host, port)
+    return _listen_tcp(server, proto, max_messages, ready_callback, senders, tls)
 
 
 def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
@@ -157,19 +187,12 @@ def _bind(sock: socket.socket, proto: str, host: str, port: int) -> None:
         raise OSError(exc.errno, f"cannot listen on {proto}:{host}:{port}: {exc.strerror}") from exc
 
 
-def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[str]:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, UDP_RECEIVE_BUFFER)
-    except OSError:
-        pass  # BSD and macOS refuse a size above their limit; keep the default
-    _bind(sock, "udp", host, port)
-    if ready_callback:
-        ready_callback(sock.getsockname()[1])
-    logger.info("Listening on udp:%s:%s", *sock.getsockname())
+def _listen_udp(sock, max_messages, ready_callback, senders) -> Iterator[str]:
     count = 0
     try:
+        if ready_callback:
+            ready_callback(sock.getsockname()[1])
+        logger.info("Listening on udp:%s:%s", *sock.getsockname())
         while max_messages is None or count < max_messages:
             data, addr = sock.recvfrom(MAX_DATAGRAM)
             if not senders.allowed(addr[0]):
@@ -184,21 +207,204 @@ def _listen_udp(host, port, max_messages, ready_callback, senders) -> Iterator[s
         sock.close()
 
 
-def _listen_tcp(host, port, max_messages, ready_callback, senders) -> Iterator[str]:
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    _bind(server, "tcp", host, port)
-    server.listen(128)
-    server.setblocking(False)
-    if ready_callback:
-        ready_callback(server.getsockname()[1])
-    logger.info("Listening on tcp:%s:%s", *server.getsockname())
+class _Pending:
+    """What a connection sent of a message that is not complete yet."""
 
-    sel = selectors.DefaultSelector()
-    sel.register(server, selectors.EVENT_READ)
-    buffers: dict[socket.socket, bytes] = {}
+    __slots__ = ("data", "searched", "oversized")
+
+    def __init__(self) -> None:
+        self.data = bytearray()
+        # No newline stands before this place. Without it every read would
+        # search the whole of a long message again.
+        self.searched = 0
+        # The length that a message states, if it is above the limit.
+        self.oversized = 0
+
+    def take(self, chunk: bytes) -> List[bytearray]:
+        """Add what arrived; returns the messages that are complete now.
+
+        A message ends with a newline, or states its length in front. One that
+        states its length is one message, whatever it holds.
+        """
+        data = self.data
+        data += chunk
+        messages = []
+        start, searched, size = 0, self.searched, len(data)
+        while start < size:
+            counted = _COUNTED_RE.match(data, start)
+            if counted:
+                end = counted.end() + int(counted.group(1))
+                if end - start > MAX_TCP_BUFFER:
+                    self.oversized = end - start
+                    break
+                if end > size:
+                    break
+                messages.append(data[counted.end():end])
+                start = searched = end
+                continue
+            end = data.find(b"\n", max(start, searched))
+            if end < 0:
+                searched = size
+                break
+            messages.append(data[start:end])
+            start = searched = end + 1
+        if start:
+            del data[:start]
+        self.searched = max(searched - start, 0)
+        return messages
+
+
+def _split_messages(data: bytes) -> Tuple[List[bytes], bytes]:
+    """The complete messages in ``data``, and what is left of it."""
+    pending = _Pending()
+    return [bytes(message) for message in pending.take(data)], bytes(pending.data)
+
+
+class _Handshakes:
+    """The TLS side of the listener: connections that are not open yet."""
+
+    def __init__(self, context: Optional[ssl.SSLContext], selector: selectors.BaseSelector):
+        self._context = context
+        self._selector = selector
+        self._started: dict[socket.socket, float] = {}
+        self._failed = 0
+        self._last_warning = float("-inf")
+
+    def wrap(self, conn: socket.socket) -> socket.socket:
+        if self._context is None:
+            return conn
+        # A connection that ends without the closing message of TLS is an
+        # error, so that it can be told from one that the sender closed.
+        secured = self._context.wrap_socket(
+            conn, server_side=True, do_handshake_on_connect=False, suppress_ragged_eofs=False,
+        )
+        self._started[secured] = _time.monotonic()
+        return secured
+
+    def __contains__(self, sock: socket.socket) -> bool:
+        return sock in self._started
+
+    def expired(self, now: float) -> List[socket.socket]:
+        return [s for s, t in self._started.items() if now - t > TLS_HANDSHAKE_TIMEOUT]
+
+    def proceed(self, sock: socket.socket) -> None:
+        """Take the next step; raises OSError if the handshake failed."""
+        from ssl import SSLWantReadError, SSLWantWriteError
+
+        try:
+            sock.do_handshake()
+        except SSLWantReadError:
+            self._selector.modify(sock, selectors.EVENT_READ)
+        except SSLWantWriteError:
+            self._selector.modify(sock, selectors.EVENT_WRITE)
+        else:
+            self._selector.modify(sock, selectors.EVENT_READ)
+            del self._started[sock]
+
+    def forget(self, sock: socket.socket) -> None:
+        self._started.pop(sock, None)
+
+    def postpone(self, seconds: float) -> None:
+        """Do not count time in which no client could get an answer."""
+        for sock in self._started:
+            self._started[sock] += seconds
+
+    def failed(self, address: str, reason: object) -> None:
+        """Report a failed handshake; at most one line per interval."""
+        self._failed += 1
+        now = _time.monotonic()
+        if now - self._last_warning > REFUSED_WARNING_INTERVAL:
+            logger.warning(
+                "%d connection(s) without a valid TLS handshake, last from %s: %s",
+                self._failed, address, reason,
+            )
+            self._failed = 0
+            self._last_warning = now
+
+
+def _unfinished(rest: bytes) -> bool:
+    """True if ``rest`` starts a message that states more bytes than came."""
+    return _COUNTED_RE.match(rest) is not None
+
+
+def _peer(sock: socket.socket) -> str:
+    try:
+        return str(sock.getpeername()[0])
+    except OSError:
+        return "a closed connection"
+
+
+def _receive(sock: socket.socket) -> Optional[bytes]:
+    """What has arrived: ``b""`` once the sender closed, None if nothing yet.
+
+    Raises OSError when the connection broke.
+    """
+    try:
+        # At least one whole TLS record (16 KiB): select() would not see a rest
+        # that is decrypted already.
+        return sock.recv(65536)
+    except (BlockingIOError, InterruptedError):
+        return None
+    except OSError as exc:
+        if type(exc).__name__ in ("SSLWantReadError", "SSLWantWriteError"):
+            return None
+        if type(exc).__name__ == "SSLZeroReturnError":
+            return b""
+        raise
+
+
+def _read(sock: socket.socket, secure: bool) -> Tuple[bytes, Optional[bool]]:
+    """What has arrived, and how the connection ended.
+
+    None while it is open, True if the sender closed it, False if it broke.
+    Over TLS somebody on the way can cut a connection, and with it a message:
+    only the sender can end it properly. Without TLS nobody can tell.
+    """
+    parts: List[bytes] = []
+    ended = None
+    for _ in range(TLS_READS if secure else 1):
+        try:
+            data = _receive(sock)
+        except OSError:  # reset, timed out, unreachable
+            ended = not secure
+            break
+        if data is None:
+            break
+        if not data:
+            ended = True
+            break
+        parts.append(data)
+    return b"".join(parts), ended
+
+
+def _listen_tcp(server, proto, max_messages, ready_callback, senders, tls=None) -> Iterator[str]:
+    buffers: dict[socket.socket, _Pending] = {}
     last_seen: dict[socket.socket, float] = {}
+    try:
+        server.listen(128)
+        server.setblocking(False)
+        if ready_callback:
+            ready_callback(server.getsockname()[1])
+        logger.info("Listening on %s:%s:%s", proto, *server.getsockname())
+        sel = selectors.DefaultSelector()
+        sel.register(server, selectors.EVENT_READ)
+        handshakes = _Handshakes(tls, sel)
+    except BaseException:
+        server.close()
+        raise
+
+    def drop(sock: socket.socket) -> bytes:
+        """Close a connection; returns what it sent of an unfinished message."""
+        sel.unregister(sock)
+        sock.close()
+        last_seen.pop(sock, None)
+        handshakes.forget(sock)
+        pending = buffers.pop(sock, None)
+        return bytes(pending.data) if pending is not None else b""
+
     count = 0
+    # When the last round began to pass on what it read.
+    selected = _time.monotonic()
     # -inf, not 0.0: within the first TCP_IDLE_TIMEOUT seconds of process
     # uptime monotonic() is small, and a 0.0 seed would suppress the very
     # first capacity warning. -inf guarantees the first refusal logs.
@@ -215,6 +421,11 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders) -> Iterator[s
             # sees EPIPE). This is inherent to reaping and acceptable —
             # syslog delivery is best-effort and TCP clients reconnect.
             now = _time.monotonic()
+            if now - selected > 1:
+                # The program that takes the lines was busy, for example with
+                # a destination that is down. No client could get an answer
+                # in that time, so it is not theirs.
+                handshakes.postpone(now - selected)
             if accept_after is not None and now >= accept_after:
                 sel.register(server, selectors.EVENT_READ)
                 accept_after = None
@@ -234,11 +445,13 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders) -> Iterator[s
                 # connected) client paused midway through. Unlike the EOF
                 # path — where a client close signals the record is done —
                 # emitting a reap fragment would produce a truncated event.
-                sel.unregister(sock)
-                sock.close()
-                buffers.pop(sock, None)
-                last_seen.pop(sock, None)
-            for key, _events in sel.select(timeout=1):
+                drop(sock)
+            for sock in handshakes.expired(now):
+                handshakes.failed(_peer(sock), "not completed in time")
+                drop(sock)
+            events = sel.select(timeout=1)
+            selected = _time.monotonic()
+            for key, _events in events:
                 sock = key.fileobj
                 if sock is server:
                     try:
@@ -271,47 +484,50 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders) -> Iterator[s
                         conn.close()
                         continue
                     conn.setblocking(False)
+                    try:
+                        conn = handshakes.wrap(conn)
+                    except OSError:  # the client is gone already
+                        conn.close()
+                        continue
                     sel.register(conn, selectors.EVENT_READ)
-                    buffers[conn] = b""
+                    buffers[conn] = _Pending()
                     last_seen[conn] = _time.monotonic()
                     logger.debug("Connection from %s", addr)
                     continue
                 last_seen[sock] = _time.monotonic()
-                try:
-                    data = sock.recv(65536)
-                except (BlockingIOError, InterruptedError):
-                    continue
-                except OSError:  # reset, timed out, unreachable
-                    data = b""
-                if not data:
-                    sel.unregister(sock)
-                    sock.close()
-                    remainder = buffers.pop(sock, b"")
-                    last_seen.pop(sock, None)
-                    line = remainder.decode("utf-8", "replace").strip()
-                    if line:
-                        yield line
-                        count += 1
-                    continue
-                buffers[sock] += data
-                if len(buffers[sock]) > MAX_TCP_BUFFER and b"\n" not in buffers[sock]:
-                    peer = None
+                if sock in handshakes:
                     try:
-                        peer = sock.getpeername()
-                    except OSError:
-                        pass
-                    logger.warning(
-                        "Dropping connection %s: %d bytes without a newline",
-                        peer, len(buffers[sock]),
-                    )
-                    sel.unregister(sock)
-                    sock.close()
-                    buffers.pop(sock, None)
-                    last_seen.pop(sock, None)
-                    continue
-                while b"\n" in buffers[sock]:
-                    raw, buffers[sock] = buffers[sock].split(b"\n", 1)
-                    line = raw.decode("utf-8", "replace").rstrip("\r")
+                        handshakes.proceed(sock)
+                    except OSError as exc:
+                        handshakes.failed(_peer(sock), getattr(exc, "reason", None) or exc)
+                        drop(sock)
+                        continue
+                    if sock in handshakes:
+                        continue
+                    # Messages may have come along with the last step.
+                data, ended = _read(sock, tls is not None)
+                messages: List[Union[bytes, bytearray]] = []
+                if data:
+                    pending = buffers[sock]
+                    messages.extend(pending.take(data))
+                    if pending.oversized:
+                        logger.warning(
+                            "Dropping connection %s: a message of %d bytes is larger than %d",
+                            _peer(sock), pending.oversized, MAX_TCP_BUFFER,
+                        )
+                        drop(sock)
+                    elif len(pending.data) > MAX_TCP_BUFFER:
+                        logger.warning(
+                            "Dropping connection %s: %d bytes without a newline",
+                            _peer(sock), len(pending.data),
+                        )
+                        drop(sock)
+                if ended is not None and sock in buffers:
+                    rest = drop(sock)
+                    if ended and rest.strip() and not _unfinished(rest):
+                        messages.append(rest)
+                for raw in messages:
+                    line = raw.decode("utf-8", "replace").rstrip("\r\n")
                     if line.strip():
                         yield line
                         count += 1
@@ -419,15 +635,16 @@ def shorten_record(record: str, limit: int) -> str:
 
 
 class SyslogSender:
-    """Send CEF records to a syslog destination over UDP or TCP.
+    """Send CEF records to a syslog destination over UDP, TCP or TLS.
 
-    TCP sends are newline-delimited and reconnect with backoff on failure.
+    TCP and TLS sends are newline-delimited and reconnect with backoff on failure.
     After the last of ``RETRY_DELAYS`` :class:`SendError` is raised; with
     ``keep_trying`` the sender waits for the destination instead, for input
     that never ends. A record too large for a UDP datagram is sent with its
     long values cut.
     With ``syslog_header`` each record gets a header, see
-    :func:`with_syslog_header`.
+    :func:`with_syslog_header`. ``tls`` holds the settings for ``proto``
+    "tls", see :func:`syslogcef.tls.client_context`.
     """
 
     RETRY_DELAYS = (0.5, 1.0, 2.0)
@@ -435,18 +652,24 @@ class SyslogSender:
     WAIT_DELAY = 5.0
     # Between two warnings about the same trouble.
     WARN_INTERVAL = 60.0
+    # For the destination to accept or refuse a certificate, and to read the
+    # last records before the connection is closed.
+    TLS_WAIT = 2.0
 
     def __init__(
         self, proto: str, host: str, port: int, *,
         limiter: Optional[RateLimiter] = None, syslog_header: bool = False,
-        keep_trying: bool = False,
+        keep_trying: bool = False, tls: Optional[ssl.SSLContext] = None,
     ):
+        if (proto == "tls") != (tls is not None):
+            raise ValueError("proto 'tls' and the tls settings belong together")
         self.proto = proto
         self.host = host
         self.port = port
         self.limiter = limiter
         self.syslog_header = syslog_header
         self.keep_trying = keep_trying
+        self._tls = tls
         self._last_cut_warning = float("-inf")
         self._sock: Optional[socket.socket] = None
         if proto == "udp":
@@ -454,7 +677,46 @@ class SyslogSender:
 
     def _connect(self) -> socket.socket:
         sock = socket.create_connection((self.host, self.port), timeout=10)
-        return sock
+        if self._tls is None:
+            return sock
+        try:
+            secured = self._tls.wrap_socket(sock, server_hostname=self.host)
+        except BaseException:
+            sock.close()
+            raise
+        try:
+            if secured.version() == "TLSv1.3":
+                self._wait_for_verdict(secured)
+        except BaseException:
+            secured.close()
+            raise
+        return secured
+
+    def _wait_for_verdict(self, sock: socket.socket) -> None:
+        # In TLS 1.3 the connection is open on this side before the
+        # destination has looked at our certificate. A record sent now would
+        # be lost if it refuses. What it sends next is an alert, or a session
+        # ticket once it accepted; some send nothing.
+        with selectors.DefaultSelector() as selector:
+            selector.register(sock, selectors.EVENT_READ)
+            if selector.select(self.TLS_WAIT) and self._read_nothing(sock):
+                raise ConnectionError("the destination closed the connection after the TLS handshake")
+
+    @staticmethod
+    def _read_nothing(sock: socket.socket) -> bool:
+        """True if the peer closed the connection; raises OSError on an alert."""
+        timeout = sock.gettimeout()
+        sock.settimeout(0)
+        try:
+            return not sock.recv(65536)
+        except (BlockingIOError, InterruptedError):
+            return False  # open, with nothing to read
+        except OSError as exc:
+            if type(exc).__name__ in ("SSLWantReadError", "SSLWantWriteError"):
+                return False
+            raise
+        finally:
+            sock.settimeout(timeout)
 
     def send(self, record: str) -> None:
         if self.limiter:
@@ -518,14 +780,7 @@ class SyslogSender:
     def _closed_by_peer(self) -> bool:
         # The first write after the peer closed would succeed, and the record
         # be lost. Not select(), which fails for descriptors above 1023.
-        timeout = self._sock.gettimeout()
-        self._sock.settimeout(0)
-        try:
-            return not self._sock.recv(65536)
-        except (BlockingIOError, InterruptedError):
-            return False  # open, with nothing to read
-        finally:
-            self._sock.settimeout(timeout)
+        return self._read_nothing(self._sock)
 
     def _disconnect(self) -> None:
         if self._sock is not None:
@@ -538,6 +793,14 @@ class SyslogSender:
     def close(self) -> None:
         if self._sock is not None:
             try:
+                if self._tls is not None:
+                    # Says that this is the end and waits for the answer.
+                    # Closing at once can discard records on their way.
+                    try:
+                        self._sock.settimeout(self.TLS_WAIT)
+                        self._sock.unwrap()
+                    except (OSError, ValueError):
+                        pass
                 self._sock.close()
             finally:
                 self._sock = None
@@ -589,29 +852,36 @@ class KafkaSender:
             )
 
 
-def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool = False, keep_trying: bool = False):
-    """Create a sender from udp://host:port, tcp://host:port, or kafka://broker/topic.
+def create_sender(url: str, *, eps: Optional[float] = None, syslog_header: bool = False, keep_trying: bool = False, tls: Optional[ssl.SSLContext] = None):
+    """Create a sender from udp://host:port, tcp://host:port, tls://host:port, or kafka://broker/topic.
 
     ``syslog_header`` puts a syslog header in front of each record sent to a
-    udp:// or tcp:// destination. ``keep_trying`` makes these wait for a
-    destination that is down instead of raising :class:`SendError`.
+    udp://, tcp:// or tls:// destination. ``keep_trying`` makes these wait for
+    a destination that is down instead of raising :class:`SendError`. ``tls``
+    holds the settings for tls://, see :func:`syslogcef.tls.client_context`;
+    without it the destination is verified in full against the authorities of
+    the system.
     """
 
     parsed = urlparse(url)
     limiter = RateLimiter(eps) if eps is not None else None
-    if parsed.scheme in ("udp", "tcp"):
+    if parsed.scheme in ("udp", "tcp", "tls"):
         if not parsed.hostname or not parsed.port:
             raise ValueError(f"Invalid send target {url!r}; expected {parsed.scheme}://HOST:PORT")
-        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter, syslog_header=syslog_header, keep_trying=keep_trying)
+        if parsed.scheme == "tls" and tls is None:
+            from .tls import client_context
+
+            tls = client_context()
+        return SyslogSender(parsed.scheme, parsed.hostname, parsed.port, limiter=limiter, syslog_header=syslog_header, keep_trying=keep_trying, tls=tls)
     if parsed.scheme == "kafka":
         if syslog_header:
-            raise ValueError("a syslog header can only be sent to udp:// or tcp://, not to kafka://")
+            raise ValueError("a syslog header can only be sent to udp://, tcp:// or tls://, not to kafka://")
         topic = parsed.path.lstrip("/")
         if not parsed.hostname or not topic:
             raise ValueError(f"Invalid send target {url!r}; expected kafka://BROKER:PORT/TOPIC")
         broker = f"{parsed.hostname}:{parsed.port or 9092}"
         return KafkaSender(broker, topic, limiter=limiter)
-    raise ValueError(f"Unsupported send scheme {parsed.scheme!r}; use udp://, tcp://, or kafka://")
+    raise ValueError(f"Unsupported send scheme {parsed.scheme!r}; use udp://, tcp://, tls://, or kafka://")
 
 
 __all__ += ["RateLimiter", "SyslogSender", "KafkaSender", "SendError", "create_sender", "shorten_record", "with_syslog_header"]

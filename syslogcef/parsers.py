@@ -106,7 +106,8 @@ RFC5424_RE = re.compile(
     r"(?P<app>[^\s]+)\s"
     r"(?P<procid>[^\s]+)\s"
     r"(?P<msgid>[^\s]+)\s"
-    r"(?P<rest>.*)$"
+    r"(?P<rest>.*)$",
+    re.DOTALL,  # a message may hold line breaks when its length was stated
 )
 
 _RECORD_AFTER_HOST_RE = re.compile(r"<\d+>\d\s\S+\s(?:(?P<host>(?!(?:CEF|LEEF):)\S+)\s)?(?=(?:CEF|LEEF):\s?\d)")

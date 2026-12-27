@@ -1,0 +1,3 @@
+# The certificates of tests/test_tls.py, so that a package build from the
+# source distribution runs those tests too.
+recursive-include tests/tls *

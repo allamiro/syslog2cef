@@ -99,7 +99,8 @@ def normalize(event: ParsedEvent) -> NormalizedEvent:
     ts = ensure_tzaware(event.ts)
     if ts is None or ts < _EARLIEST_TIME:
         ts = datetime.now(timezone.utc)
-    msg = sanitize_message(event.msg)
+    # Without the space that sudo and some relays put in front of the text.
+    msg = sanitize_message(event.msg).lstrip()
     # What happened is in the inner message; the record shows the whole one.
     whole, msg = msg, without_repeat(msg)
     kv = parse_key_value_pairs(msg)

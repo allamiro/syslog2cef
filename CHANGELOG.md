@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The name and `msg` of a record no longer start with spaces. `sudo` writes
+  spaces before the user name, and rsyslog puts a second space before the text
+  when it forwards in RFC 5424 format; both ended up in the record. `cs1` still
+  holds the line as it came.
 - Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very
   rarely, print a traceback and end with status 1.
 - The COPR and Debian packages of 0.12.0 build on machines without `git`. A test

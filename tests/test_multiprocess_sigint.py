@@ -357,3 +357,27 @@ def test_a_chunk_of_long_lines_is_short(monkeypatch):
         chunk, end = cli._take_chunk(feed, block=False)
         sizes.append([len(line) for line in chunk])
     assert sizes == [[60, 60], [60, 500], [1]]
+
+
+def test_interrupt_inside_a_lock_exits_130(monkeypatch):
+    from syslogcef import cli
+
+    def interrupted(argv):
+        lock = threading.Lock()
+        with lock:
+            lock.release()  # as when Ctrl-C arrives while a Condition takes its lock back
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_main", interrupted)
+    assert cli.main([]) == 130
+
+
+def test_other_runtime_errors_are_not_taken_for_an_interrupt(monkeypatch):
+    from syslogcef import cli
+
+    def broken(argv):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(cli, "_main", broken)
+    with pytest.raises(RuntimeError, match="a bug"):
+        cli.main([])

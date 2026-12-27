@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very
+  rarely, print a traceback and end with status 1.
+
 ## [0.12.0] - 2026-12-26
 
 ### Security

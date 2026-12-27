@@ -101,6 +101,14 @@ jobs:
           mkdir "$RUNNER_TEMP/sdist"
           tar -xzf "$RUNNER_TEMP"/dist/*.tar.gz -C "$RUNNER_TEMP/sdist" --strip-components=1
           cd "$RUNNER_TEMP/sdist" && python -m pytest -q
+      - name: Run tests without git
+        # COPR and Debian run the suite of a git archive on machines that have
+        # no git. This image has none either.
+        run: |
+          mkdir "$RUNNER_TEMP/archive"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/archive"
+          docker run --rm -v "$RUNNER_TEMP/archive:/src" -w /src python:3.14-slim sh -c '
+            ! command -v git && pip install -q --root-user-action=ignore pytest setuptools && python -m pytest -q'
 
   rpm:
     # The same Fedora build the release runs (and a Fedora reviewer would):

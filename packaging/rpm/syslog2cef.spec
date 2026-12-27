@@ -38,6 +38,8 @@ BuildArch:      noarch
 BuildRequires:  python%{python3_pkgversion}-devel
 BuildRequires:  pyproject-rpm-macros
 BuildRequires:  systemd-rpm-macros
+# For the tests of the packaging scripts.
+BuildRequires:  git-core
 # The package ships /etc/logrotate.d/syslogcef.
 Requires:       logrotate
 

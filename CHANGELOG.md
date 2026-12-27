@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The COPR and Debian packages of 0.12.0 build on machines without `git`. A test
+  of the packaging scripts needed it, which stopped the build. The converter
+  is not affected.
+
 ## [0.12.0] - 2026-12-26
 
 ### Security

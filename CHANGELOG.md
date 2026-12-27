@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The TCP receiver reads messages that state their length instead of ending with
   a newline (RFC 5425, RFC 6587), as rsyslog and syslog-ng can send them. Such a
   message stays one event when it holds line breaks, which become `\n` in the
-  record.
+  record. A stated length above 1 MiB closes the connection.
 
 ### Changed
 
@@ -28,20 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very
+  rarely, print a traceback and end with status 1.
+- The COPR and Debian packages of 0.12.0 build on machines without `git`. A test
+  of the packaging scripts needed it, which stopped the build. The converter
+  is not affected.
 - The service starts as a network receiver. With `INPUT_FILE=` left empty and
   `--listen` in `EXTRA_ARGS`, as `syslogcef.conf` describes it, every start since
   0.3.0 ended with `--tail requires input file paths`. `--tail` together with
   `--listen` is accepted now and changes nothing.
 - `--listen` on a port that is in use ends the run before the file of `--output`
   is emptied.
-- A TCP message that states a length above 1 MiB closes its connection, as
-  [docs/capacity.md](docs/capacity.md) says. It was read as lines until the
-  next line break.
-- Ctrl-C always ends a run with status 130. With `--multiprocess` it could, very
-  rarely, print a traceback and end with status 1.
-- The COPR and Debian packages of 0.12.0 build on machines without `git`. A test
-  of the packaging scripts needed it, which stopped the build. The converter
-  is not affected.
 
 ## [0.12.0] - 2026-12-26
 

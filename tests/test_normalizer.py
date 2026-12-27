@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
+
 from syslogcef.api import convert_line, normalize_event, parse_syslog
 
 
@@ -121,3 +123,20 @@ def test_parsed_ts_orig_still_wins_over_payload():
         parse_syslog("<166>Jan  1 12:34:56 h app: ts_orig=spoof a=1", now=NOW)
     )
     assert event.as_field_dict()["ts_orig"] == "Jan 1 12:34:56"
+
+
+@pytest.mark.parametrize("line, text", [
+    # sudo puts spaces before the user name
+    ("2026-12-24T10:12:02.310551+00:00 web1 sudo:   deploy : TTY=pts/0 ; PWD=/srv/app ; USER=root ; COMMAND=/usr/bin/id",
+     "deploy : TTY"),
+    # rsyslog forwards RFC 5424 with a second space before the text
+    ("<38>1 2026-12-24T10:11:11+00:00 web1 sshd 2214 - -  Failed password for root from 203.0.113.1 port 52141 ssh2",
+     "Failed password"),
+    ("<13>Dec 24 2026 10:11:11 web1 app: \t  started", "started"),
+])
+def test_the_space_in_front_of_a_message_is_left_out(line, text):
+    record = convert_line(line)
+    assert record.split("|")[5].startswith(text)
+    assert f"|msg={text}" in record
+    # The copy of the line keeps every character.
+    assert record.endswith("cs1=" + line.replace("=", "\\="))

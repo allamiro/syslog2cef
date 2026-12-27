@@ -50,7 +50,7 @@ TLS_HANDSHAKE_TIMEOUT = 30.0
 
 # A message that states its length in bytes, so it needs no newline (RFC 5425,
 # RFC 6587). The priority must follow: other lines may start with a number.
-_COUNTED_RE = re.compile(rb"([1-9][0-9]{0,6}) (?=<)")
+_COUNTED_RE = re.compile(rb"([1-9][0-9]{0,6}) (?=<[0-9]{1,3}>)")
 
 # Asked of the system for UDP, which drops what arrives while the buffer is
 # full. Linux grants at most net.core.rmem_max.
@@ -237,7 +237,11 @@ class _Handshakes:
     def wrap(self, conn: socket.socket) -> socket.socket:
         if self._context is None:
             return conn
-        secured = self._context.wrap_socket(conn, server_side=True, do_handshake_on_connect=False)
+        # A connection that ends without the closing message of TLS is an
+        # error, so that it can be told from one that the sender closed.
+        secured = self._context.wrap_socket(
+            conn, server_side=True, do_handshake_on_connect=False, suppress_ragged_eofs=False,
+        )
         self._started[secured] = _time.monotonic()
         return secured
 
@@ -285,17 +289,22 @@ def _peer(sock: socket.socket) -> str:
 
 
 def _receive(sock: socket.socket) -> Optional[bytes]:
-    """What has arrived: ``b""`` once the sender is gone, None if nothing yet."""
+    """What has arrived: ``b""`` once the sender closed, None if nothing yet.
+
+    Raises OSError when the connection broke.
+    """
     try:
         # At least one whole TLS record (16 KiB): select() would not see a rest
         # that is decrypted already.
         return sock.recv(65536)
     except (BlockingIOError, InterruptedError):
         return None
-    except OSError as exc:  # reset, timed out, unreachable
+    except OSError as exc:
         if type(exc).__name__ in ("SSLWantReadError", "SSLWantWriteError"):
             return None
-        return b""
+        if type(exc).__name__ == "SSLZeroReturnError":
+            return b""
+        raise
 
 
 def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> Iterator[str]:
@@ -417,12 +426,19 @@ def _listen_tcp(host, port, max_messages, ready_callback, senders, tls=None) -> 
                     if sock in handshakes:
                         continue
                     # Messages may have come along with the last step.
-                data = _receive(sock)
+                whole = True
+                try:
+                    data = _receive(sock)
+                except OSError:  # reset, timed out, unreachable
+                    data = b""
+                    # Over TLS somebody on the way can cut a connection, and
+                    # with it a message. Only the sender can end it properly.
+                    whole = tls is None
                 if data is None:
                     continue
                 if not data:
                     line = drop(sock).decode("utf-8", "replace").strip()
-                    if line:
+                    if line and whole:
                         yield line
                         count += 1
                     continue

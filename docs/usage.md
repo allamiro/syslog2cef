@@ -98,6 +98,8 @@ that does not ask for certificates.
 - **New certificates** are read at the start, so restart syslogcef after you
   renew them.
 - **TLS 1.2 or newer** is required on both sides.
+- **A connection that is cut** in the middle of a message leaves no half
+  event: over TLS the rest counts only when the sender closed the connection.
 - **Messages** may end with a newline or state their length in front, as RFC 5425
   has it. Both are recognized. Records are sent with a newline.
 

@@ -170,6 +170,26 @@ def test_senders_are_filtered_before_the_handshake(no_delays):
     assert receiver.lines == []
 
 
+def test_a_cut_connection_leaves_no_half_message():
+    receiver = Receiver(3)
+    context = client_context(ca=ROOT)
+
+    def connect():
+        return context.wrap_socket(socket.create_connection(("127.0.0.1", receiver.port), timeout=5), server_hostname="localhost")
+
+    cut = connect()
+    cut.sendall(b"<13>whole\n<13>only the sta")
+    cut.close()  # without the closing message of TLS, as an attacker would
+    ended = connect()
+    ended.sendall(b"<13>also whole\n<13>last")
+    try:
+        ended.unwrap()
+    except OSError:
+        pass  # the receiver need not answer
+    ended.close()
+    assert receiver.result() == ["<13>whole", "<13>also whole", "<13>last"]
+
+
 # --- messages that state their length (RFC 5425, RFC 6587) --------------------
 
 def counted(text):
@@ -190,7 +210,7 @@ def test_a_counted_message_is_complete_only_with_its_last_byte():
         assert (first + second, rest) == ([b"<13>one", b"<13>two"], b"")
 
 
-@pytest.mark.parametrize("line", [b"2026 a year", b"12 <", b"0 <13>x", b"9999999 <13>x", b"83 apples"])
+@pytest.mark.parametrize("line", [b"2026 a year", b"12 <", b"0 <13>x", b"9999999 <13>x", b"83 apples", b"5 <b>bold</b>", b"7 <1234>x"])
 def test_other_lines_that_start_with_a_number_end_with_a_newline(line):
     if line == b"12 <":
         assert net._split_messages(line + b"13>1234567") == ([], b"12 <13>1234567")

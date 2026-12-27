@@ -107,14 +107,21 @@ def test_over_capacity_connections_are_refused_and_closed(monkeypatch):
 # Idle reaping races the initial recv in a socket-level test, so this checks
 # the listener source instead of relying on timing.
 
-def test_idle_reap_discards_incomplete_fragment():
-    import inspect
+def test_idle_reap_discards_incomplete_fragment(monkeypatch):
+    # The start of a record whose sender paused midway must not become a
+    # truncated event when the connection is closed for being idle. When the
+    # sender itself closes the connection, the rest is a complete record.
+    monkeypatch.setattr(net, "TCP_IDLE_TIMEOUT", 0.3)
 
-    src = inspect.getsource(net._listen_tcp)
-    reap_index = src.index("Closing idle connection")
-    reap_block = src[reap_index:reap_index + 600]
-    # The reap must drop the buffered remainder (an incomplete record the
-    # still-connected client paused midway through) — not yield it, which
-    # would emit a truncated event. The EOF path, by contrast, does flush.
-    assert "buffers.pop(sock" in reap_block
-    assert "yield line" not in reap_block
+    def send(port):
+        paused = socket.create_connection(("127.0.0.1", port), timeout=5)
+        paused.sendall(b"complete\nonly the sta")
+        assert paused.recv(1) == b""  # closed by the listener
+        paused.close()
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as closing:
+            closing.sendall(b"last")
+
+    def ready(port):
+        threading.Thread(target=send, args=(port,), daemon=True).start()
+
+    assert list(net.listen_lines("tcp", "127.0.0.1", 0, max_messages=2, ready_callback=ready)) == ["complete", "last"]

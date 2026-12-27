@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="250" viewBox="0 0 1120 250" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef converting two files</title>
+<desc id="desc">syslogcef converts two log files into one file of CEF records and, with --stats, reports how many lines it read and which parser recognized them.</desc>
+<style>text{font:17px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.p{fill:#34d399;font-weight:700}.c{fill:#f8fafc;font-weight:700}
+@media (prefers-reduced-motion:no-preference){.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}}</style>
+<rect x="1" y="1" width="1118" height="248" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 40V15A13 13 0 0 1 15 2H1105A13 13 0 0 1 1118 15V40Z" fill="#1e293b"/><circle cx="24" cy="21" r="6" fill="#f87171"/><circle cx="44" cy="21" r="6" fill="#fbbf24"/><circle cx="64" cy="21" r="6" fill="#34d399"/>
+<text x="28" y="72" textLength="788.0"><tspan class="p">$ </tspan><tspan class="c">syslogcef /var/log/secure /var/log/firewall.log --output events.cef --stats</tspan></text>
+<text x="28" y="98" textLength="184.2"><tspan class="m">syslogcef: </tspan>4 lines</text>
+<text x="48.468" y="124" textLength="102.3"><tspan class="m">by parser:</tspan></text>
+<text x="68.936" y="150" textLength="102.3">rsyslog  2</text>
+<text x="68.936" y="176" textLength="51.2">kv  1</text>
+<text x="68.936" y="202" textLength="102.3">rfc3164  1</text>
+<text x="48.468" y="228" textLength="348.0"><tspan class="m">unmatched (adaptive or unknown): </tspan>0</text>
+</svg>

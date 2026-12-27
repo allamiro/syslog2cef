@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="640" viewBox="0 0 1120 640" role="img" aria-labelledby="title desc">
+<title id="title">syslogcef explaining how it read a line</title>
+<desc id="desc">With --explain, syslogcef names the parser and the mapping it chose for a line, lists the fields it read, and prints the CEF record.</desc>
+<style>text{font:17px Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#e2e8f0;white-space:pre}
+.t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:600;fill:#94a3b8}
+.m{fill:#94a3b8}.h{fill:#38bdf8;font-weight:700}.s{fill:#7dd3fc}.d{fill:#c4b5fd}.u{fill:#6ee7b7}.a{fill:#fcd34d}
+.p{fill:#34d399;font-weight:700}.c{fill:#f8fafc;font-weight:700}
+@media (prefers-reduced-motion:no-preference){.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:0}}}</style>
+<rect x="1" y="1" width="1118" height="638" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/><path d="M2 40V15A13 13 0 0 1 15 2H1105A13 13 0 0 1 1118 15V40Z" fill="#1e293b"/><circle cx="24" cy="21" r="6" fill="#f87171"/><circle cx="44" cy="21" r="6" fill="#fbbf24"/><circle cx="64" cy="21" r="6" fill="#34d399"/>
+<text x="28" y="72" textLength="501.5"><tspan class="p">$ </tspan><tspan class="c">tail -n 1 /var/log/secure | syslogcef --explain</tspan></text>
+<text x="28" y="98" textLength="102.3"><tspan class="m">--- line 1</tspan></text>
+<text x="28" y="124" textLength="1054.1"><tspan class="m">raw:     </tspan>2026-12-24T10:11:14.201943+00:00 web1 sshd[2214]: Failed password for root from 203.0.113.9 po</text>
+<text x="28" y="150" textLength="133.0">rt 52144 ssh2</text>
+<text x="28" y="176" textLength="163.7"><tspan class="m">parser:  </tspan>rsyslog</text>
+<text x="28" y="202" textLength="102.3"><tspan class="m">pattern: </tspan>-</text>
+<text x="28" y="228" textLength="143.3"><tspan class="m">msg pattern: </tspan>-</text>
+<text x="28" y="254" textLength="194.4"><tspan class="m">mapping: </tspan>auto linux</text>
+<text x="28" y="280" textLength="71.6"><tspan class="m">fields:</tspan></text>
+<text x="48.468" y="306" textLength="122.8"><tspan class="m">act = </tspan>denied</text>
+<text x="48.468" y="332" textLength="102.3"><tspan class="m">app = </tspan>sshd</text>
+<text x="48.468" y="358" textLength="10.2"><tspan class="m">…</tspan></text>
+<text x="48.468" y="384" textLength="122.8"><tspan class="m">duser = </tspan>root</text>
+<text x="48.468" y="410" textLength="133.0"><tspan class="m">dvcpid = </tspan>2214</text>
+<text x="48.468" y="436" textLength="10.2"><tspan class="m">…</tspan></text>
+<text x="48.468" y="462" textLength="112.6"><tspan class="m">spt = </tspan>52144</text>
+<text x="48.468" y="488" textLength="174.0"><tspan class="m">src = </tspan>203.0.113.9</text>
+<text x="48.468" y="514" textLength="10.2"><tspan class="m">…</tspan></text>
+<text x="28" y="540" textLength="1054.1"><tspan class="m">cef:     </tspan><tspan class="h">CEF:0</tspan><tspan class="m">|</tspan>Linux<tspan class="m">|</tspan>Syslog<tspan class="m">|</tspan>auto<tspan class="m">|</tspan>linux.syslog<tspan class="m">|</tspan>Failed password for root from 203.0.113.9 port 52144 ssh2</text>
+<text x="28" y="566" textLength="1054.1"><tspan class="m">|</tspan>3<tspan class="m">|</tspan><tspan class="m">msg=</tspan>Failed password for root from 203.0.113.9 port 52144 ssh2 <tspan class="m">shost=</tspan>web1 <tspan class="m">rt=</tspan>1798107074201 <tspan class="m">sproc=</tspan>sshd</text>
+<text x="38.234" y="592" textLength="1043.9"><tspan class="m">dvcpid=</tspan>2214 <tspan class="m">act=</tspan><tspan class="a">denied </tspan><tspan class="m">src=</tspan><tspan class="s">203.0.113.9 </tspan><tspan class="m">spt=</tspan><tspan class="s">52144 </tspan><tspan class="m">duser=</tspan><tspan class="u">root</tspan><tspan class="m"> cs1Label=rawEvent cs1=2026-12-24T10:11:14.</tspan></text>
+<text x="28" y="618" textLength="890.4"><tspan class="m">201943+00:00 web1 sshd[2214]: Failed password for root from 203.0.113.9 port 52144 ssh2</tspan></text>
+</svg>

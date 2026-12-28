@@ -1,5 +1,6 @@
 Source: syslog2cef
 Section: admin
+Priority: optional
 Maintainer: Tamir Suliman <allamiro@gmail.com>
 Build-Depends:
  debhelper-compat (= 14),

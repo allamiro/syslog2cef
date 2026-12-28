@@ -1,5 +1,5 @@
 Name:           syslog2cef
-Version:        0.12.0
+Version:        0.13.0
 Release:        1%{?dist}
 Summary:        Convert syslog events to ArcSight CEF
 
@@ -112,6 +112,11 @@ install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysusersdir}/syslogcef.conf
 %ghost %dir %attr(0755,root,root) %{_localstatedir}/log/syslogcef
 
 %changelog
+* Mon Dec 28 2026 Tamir Suliman <allamiro@gmail.com> - 0.13.0-1
+- Receive and forward syslog over TLS (--listen tls:PORT, --send tls://HOST:PORT)
+- Read TCP messages that state their length (RFC 5425, RFC 6587)
+- Start the service as a network receiver when INPUT_FILE is empty
+
 * Sat Dec 26 2026 Tamir Suliman <allamiro@gmail.com> - 0.12.0-1
 - Add --allow-from, which limits who may send to a network receiver, and warn
   when a receiver accepts messages from everyone

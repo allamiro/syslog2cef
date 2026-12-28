@@ -1,5 +1,6 @@
-Version: 5
-
-Template: GitHub
-Owner: allamiro
-Project: syslog2cef
+# Version 4, and Priority in debian/control: the lintian of mentors.debian.net
+# warns about a watch file of version 5 and about a missing Priority.
+version=4
+opts="filenamemangle=s%(?:.*?)?v?(\d[\d.]*)\.tar\.gz%@PACKAGE@-$1.tar.gz%" \
+  https://github.com/allamiro/syslog2cef/tags \
+  (?:.*?/)?v?@ANY_VERSION@@ARCHIVE_EXT@
